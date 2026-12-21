@@ -32,6 +32,12 @@ public final class MainActivity extends Activity {
     private Button setCityBtn;
     private TextView profileFeedback;
     private TextView cityModeLabel;
+    private TextView sysThemeStatus;
+    private Button themeCyberCyanBtn;
+    private Button themeCyberCrimsonBtn;
+    private Button themeOsMonoBtn;
+    private Button themeOsWallBtn;
+    private TextView sysThemeNote;
 
     private int dp(float v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }
 
@@ -174,8 +180,72 @@ public final class MainActivity extends Activity {
         pfLp.topMargin = dp(8);
         profileCard.addView(profileFeedback, pfLp);
 
-        // --- 02 // QUICK CONFIG SHORTCUTS ---
-        section(page, "02 // WIDGET CONFIGURATION & PERMISSIONS");
+        // --- 02 // SYSTEM THEME SWITCHER (CYBERDECK FIRST, THEN OS DEFAULTS) ---
+        section(page, "02 // SYSTEM THEME (CYBERDECK / OS)");
+        LinearLayout themeCard = new LinearLayout(this);
+        themeCard.setOrientation(LinearLayout.VERTICAL);
+        themeCard.setPadding(dp(14), dp(14), dp(14), dp(14));
+        themeCard.setBackground(panel(0xFF0C101B, 0x6600E5FF));
+        page.addView(themeCard);
+
+        sysThemeStatus = text("ACTIVE SYSTEM THEME // CHECKING...", 12, CyberStyle.CYAN, true);
+        themeCard.addView(sysThemeStatus);
+
+        TextView cyberGroupLbl = text("CYBERDECK THEMES", 11, CyberStyle.MUTED, true);
+        LinearLayout.LayoutParams cgLp = new LinearLayout.LayoutParams(-1, -2);
+        cgLp.topMargin = dp(10);
+        cgLp.bottomMargin = dp(6);
+        themeCard.addView(cyberGroupLbl, cgLp);
+
+        LinearLayout cyberThemeRow = new LinearLayout(this);
+        cyberThemeRow.setOrientation(LinearLayout.HORIZONTAL);
+        themeCard.addView(cyberThemeRow, new LinearLayout.LayoutParams(-1, dp(44)));
+
+        themeCyberCyanBtn = makeBtn("CYBERDECK // CYAN", CyberStyle.CYAN, 0xFF0E1B28, CyberStyle.CYAN);
+        themeCyberCyanBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { onSelectSystemTheme(SystemThemeManager.ID_CYBER_CYAN); }
+        });
+        LinearLayout.LayoutParams tcL = new LinearLayout.LayoutParams(0, -1, 1f);
+        tcL.rightMargin = dp(8);
+        cyberThemeRow.addView(themeCyberCyanBtn, tcL);
+
+        themeCyberCrimsonBtn = makeBtn("CYBERDECK // CRIMSON", CyberStyle.RED, 0xFF210E16, CyberStyle.RED);
+        themeCyberCrimsonBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { onSelectSystemTheme(SystemThemeManager.ID_CYBER_CRIMSON); }
+        });
+        cyberThemeRow.addView(themeCyberCrimsonBtn, new LinearLayout.LayoutParams(0, -1, 1f));
+
+        TextView osGroupLbl = text("OS DEFAULT THEMES (NOTHING OS / ANDROID)", 11, CyberStyle.MUTED, true);
+        LinearLayout.LayoutParams ogLp = new LinearLayout.LayoutParams(-1, -2);
+        ogLp.topMargin = dp(12);
+        ogLp.bottomMargin = dp(6);
+        themeCard.addView(osGroupLbl, ogLp);
+
+        LinearLayout osThemeRow = new LinearLayout(this);
+        osThemeRow.setOrientation(LinearLayout.HORIZONTAL);
+        themeCard.addView(osThemeRow, new LinearLayout.LayoutParams(-1, dp(44)));
+
+        themeOsMonoBtn = makeBtn("OS // BLACK & WHITE", CyberStyle.TEXT, 0xFF141822, CyberStyle.CONTROL);
+        themeOsMonoBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { onSelectSystemTheme(SystemThemeManager.ID_OS_MONO); }
+        });
+        LinearLayout.LayoutParams toL = new LinearLayout.LayoutParams(0, -1, 1f);
+        toL.rightMargin = dp(8);
+        osThemeRow.addView(themeOsMonoBtn, toL);
+
+        themeOsWallBtn = makeBtn("OS // WALLPAPER", CyberStyle.MUTED, 0xFF0B0F18, CyberStyle.CONTROL);
+        themeOsWallBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { onSelectSystemTheme(SystemThemeManager.ID_OS_WALLPAPER); }
+        });
+        osThemeRow.addView(themeOsWallBtn, new LinearLayout.LayoutParams(0, -1, 1f));
+
+        sysThemeNote = text("", 12, CyberStyle.MUTED, false);
+        LinearLayout.LayoutParams snLp = new LinearLayout.LayoutParams(-1, -2);
+        snLp.topMargin = dp(10);
+        themeCard.addView(sysThemeNote, snLp);
+
+        // --- 03 // QUICK CONFIG SHORTCUTS ---
+        section(page, "03 // WIDGET CONFIGURATION & PERMISSIONS");
 
         TextView sectorBtn = text("CONFIGURE SECTOR // MAP WAYPOINTS", 14, CyberStyle.RED, true);
         sectorBtn.setPadding(dp(13), dp(12), dp(13), dp(12));
@@ -211,8 +281,8 @@ public final class MainActivity extends Activity {
         accessLp.topMargin = dp(10);
         page.addView(stepAccess, accessLp);
 
-        // --- 03 // HOME SCREEN WIDGETS ---
-        section(page, "03 // HOME SCREEN WIDGETS");
+        // --- 04 // HOME SCREEN WIDGETS ---
+        section(page, "04 // HOME SCREEN WIDGETS");
         card(page, "ID BANNER", "4 × 1   •   Customizable callsign, device tag, and status strip");
         card(page, "NIGHT CITY CHRONO", "4 × 2   •   Rajdhani clock, date line, and live monthly calendar");
         card(page, "CYBERWARE VITALS", "2 × 2   •   Battery, temperature, voltage, RAM, and storage");
@@ -225,7 +295,7 @@ public final class MainActivity extends Activity {
         card(page, "STEP COUNTER", "2 × 2   •   Daily steps from the phone motion sensor");
         card(page, "NETRUNNER QUICK DECK", "4 × 1   •   AI, mail, maps, media and settings");
 
-        section(page, "04 // ADD A WIDGET & CUSTOM ICONS");
+        section(page, "05 // ADD A WIDGET & CUSTOM ICONS");
         TextView how = text("Long-press an empty area on your home screen → Widgets → Cyberdeck 2077, then drag any panel onto the page. The pack also ships 64 matching icons in standard ADW/Nova format.", 15, CyberStyle.TEXT, false);
         how.setLineSpacing(dp(5), 1f);
         page.addView(how);
@@ -238,9 +308,58 @@ public final class MainActivity extends Activity {
 
         setContentView(scroll);
         refreshProfileStatus();
+        refreshSystemThemeUi();
         if (checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED) {
             stepAccess.setText("STEP COUNTER ACCESS ENABLED");
         }
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        refreshProfileStatus();
+        refreshSystemThemeUi();
+    }
+
+    private void onSelectSystemTheme(String themeId) {
+        if (!SystemThemeManager.canApplySystemTheme(this)) {
+            sysThemeNote.setTextColor(CyberStyle.RED);
+            sysThemeNote.setText("Grant WRITE_SECURE_SETTINGS via ADB for 1-tap system theme switching, or use Android's Wallpaper & Style settings.");
+            SystemThemeManager.openSystemWallpaperStyleSettings(this);
+            return;
+        }
+        boolean ok = SystemThemeManager.applyTheme(this, themeId);
+        refreshSystemThemeUi();
+        if (ok) {
+            sysThemeNote.setTextColor(CyberStyle.CYAN);
+            sysThemeNote.setText("APPLIED // " + SystemThemeManager.displayName(themeId)
+                    + " — Quick Settings, switches & Material You apps updated.");
+        } else {
+            sysThemeNote.setTextColor(CyberStyle.RED);
+            sysThemeNote.setText("Could not update system theme on this ROM.");
+        }
+    }
+
+    private void refreshSystemThemeUi() {
+        String active = SystemThemeManager.detectActiveTheme(this);
+        sysThemeStatus.setText("ACTIVE SYSTEM THEME  //  " + SystemThemeManager.displayName(active));
+
+        styleThemeBtn(themeCyberCyanBtn, SystemThemeManager.ID_CYBER_CYAN.equals(active), CyberStyle.CYAN, 0xFF0E2333);
+        styleThemeBtn(themeCyberCrimsonBtn, SystemThemeManager.ID_CYBER_CRIMSON.equals(active), CyberStyle.RED, 0xFF290F1A);
+        styleThemeBtn(themeOsMonoBtn, SystemThemeManager.ID_OS_MONO.equals(active), CyberStyle.TEXT, 0xFF1F2430);
+        styleThemeBtn(themeOsWallBtn, SystemThemeManager.ID_OS_WALLPAPER.equals(active), CyberStyle.TEXT, 0xFF1A202D);
+
+        if (!SystemThemeManager.canApplySystemTheme(this)) {
+            sysThemeNote.setTextColor(CyberStyle.MUTED);
+            sysThemeNote.setText("One-time ADB unlock needed for 1-tap system theme switching: adb shell pm grant io.stambeto.cyberdeck2077 android.permission.WRITE_SECURE_SETTINGS");
+        } else if (sysThemeNote.getText().length() == 0) {
+            sysThemeNote.setTextColor(CyberStyle.MUTED);
+            sysThemeNote.setText("1-tap system palette unlocked. Switch anytime between Cyberdeck Cyan/Crimson and stock OS Black & White or Dynamic Wallpaper.");
+        }
+    }
+
+    private void styleThemeBtn(Button b, boolean selected, int accent, int activeFill) {
+        b.setTextColor(selected ? accent : CyberStyle.MUTED);
+        b.setBackground(panel(selected ? activeFill : 0xFF0B0F18, selected ? accent : CyberStyle.CONTROL));
     }
 
     private void saveCallsign() {

@@ -4,7 +4,7 @@
   <img src="https://img.shields.io/badge/Android-12%2B%20(API%2031--37)-00E5FF?style=for-the-badge&logo=android&logoColor=040509" alt="Android 12+" />
   <img src="https://img.shields.io/badge/Widgets-11%20Live%20HUD%20Panels-FF2D55?style=for-the-badge" alt="11 Live HUD Panels" />
   <img src="https://img.shields.io/badge/Dependencies-Zero%20%2F%20Pure%20Java-EBF4FA?style=for-the-badge" alt="Zero Dependencies" />
-  <img src="https://img.shields.io/badge/Release-v1.11.0-00E5FF?style=for-the-badge" alt="v1.11.0" />
+  <img src="https://img.shields.io/badge/Release-v1.12.0-00E5FF?style=for-the-badge" alt="v1.12.0" />
 </p>
 
 > **Jack your Android home screen straight into Night City.**  
@@ -127,7 +127,7 @@ Includes all 11 launch stations, 3 Update 2.0 stations, and Update 2.5's *Cyberp
    - **Sector Map**: Tap the widget header (or open Cyberdeck → `CONFIGURE SECTOR // MAP WAYPOINTS`) to grant Location and save your own waypoints.
    - **Data Shard QR**: Tap the widget header (or `CONFIGURE DATA SHARD // HOTSPOT & WI-FI QR`) to add your Hotspot / Wi-Fi networks locally.
    - **Night FM Sync**: Open **RADIO // NIGHT FM** → tap the sync banner once to enable Notification Access for live track metadata & widget controls.
-   - **1-Click Location & Focus (DND) on Quick Toggles** *(optional ADB power-user unlock)*:
+   - **1-Tap System Theme & Quick Toggles Unlock** *(optional ADB power-user unlock)*: Grants 1-tap **System Theme switching** (`CYBERDECK // CYAN`, `CYBERDECK // CRIMSON`, `OS // BLACK & WHITE`, `OS // WALLPAPER`) across Android Quick Settings & Material You apps, plus 1-click Location & Focus (DND) on Quick Toggles:
      ```bash
      adb shell pm grant io.stambeto.cyberdeck2077 android.permission.WRITE_SECURE_SETTINGS
      adb shell cmd notification allow_dnd io.stambeto.cyberdeck2077
