@@ -1,22 +1,72 @@
 package io.stambeto.cyberdeck2077;
 
-import android.app.Activity;
 import android.Manifest;
-import android.content.pm.PackageManager;
+import android.app.Activity;
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
 import android.content.Intent;
-import android.os.Bundle;
-import android.graphics.Typeface;
+import android.content.pm.PackageManager;
 import android.graphics.drawable.GradientDrawable;
-import android.view.Gravity;
+import android.location.Location;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
+import android.view.WindowInsets;
+import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-/** Setup and preview screen for the Cyberdeck 2077 widgets and icon pack. */
+/** Setup, profile, city weather/chrono configuration, and overview screen for Cyberdeck 2077. */
 public final class MainActivity extends Activity {
+    private static final int REQ_STEPS = 2077;
+    private static final int REQ_GPS_WEATHER = 2078;
+
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private TextView stepAccess;
-    private int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density + 0.5f); }
+    private EditText callsignInput;
+    private EditText cityInput;
+    private Button autoGpsBtn;
+    private Button setCityBtn;
+    private TextView profileFeedback;
+    private TextView cityModeLabel;
+
+    private int dp(float v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }
+
+    private GradientDrawable panel(int fill, int stroke) {
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(fill);
+        bg.setStroke(dp(1), stroke);
+        bg.setCornerRadius(dp(4));
+        return bg;
+    }
+
+    private EditText makeInput(String hint) {
+        EditText e = new EditText(this);
+        e.setHint(hint);
+        e.setHintTextColor(CyberStyle.MUTED);
+        e.setTextColor(CyberStyle.TEXT);
+        e.setTextSize(15);
+        e.setSingleLine(true);
+        e.setTypeface(CyberStyle.fontMedium(this));
+        e.setPadding(dp(12), dp(10), dp(12), dp(10));
+        e.setBackground(panel(0xFF070A12, CyberStyle.CONTROL));
+        return e;
+    }
+
+    private Button makeBtn(String label, int textColor, int fillColor, int borderColor) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setTextSize(13);
+        b.setTextColor(textColor);
+        b.setTypeface(CyberStyle.fontSemiBold(this));
+        b.setAllCaps(false);
+        b.setPadding(dp(10), dp(6), dp(10), dp(6));
+        b.setBackground(panel(fillColor, borderColor));
+        return b;
+    }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -24,122 +74,300 @@ public final class MainActivity extends Activity {
         getWindow().setNavigationBarColor(CyberStyle.BG_DEEP);
         getWindow().getDecorView().setSystemUiVisibility(0);
 
-        ScrollView scroll = new ScrollView(this);
+        final ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setBackgroundColor(CyberStyle.BG_DEEP);
-        LinearLayout page = new LinearLayout(this);
+        final LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(20), dp(28), dp(20), dp(28));
+        page.setPadding(dp(20), dp(24), dp(20), dp(28));
         scroll.addView(page);
 
-        TextView tag = text("NIGHT CITY // PERSONAL SYSTEM", 12, CyberStyle.CYAN, true);
-        tag.setLetterSpacing(0.12f);
-        page.addView(tag);
-        TextView title = text("CYBERDECK\n2077", 42, CyberStyle.TEXT, true);
-        title.setTypeface(CyberStyle.fontChakra(this));
-        title.setLineSpacing(-dp(3), 1f);
-        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(-1, -2);
-        titleLp.topMargin = dp(7);
-        page.addView(title, titleLp);
-        TextView intro = text("A custom icon pack and eleven live home-screen HUD widgets for your Nothing Phone.", 16, CyberStyle.TEXT, false);
-        intro.setLineSpacing(dp(3), 1f);
-        LinearLayout.LayoutParams introLp = new LinearLayout.LayoutParams(-1, -2);
-        introLp.topMargin = dp(10);
-        page.addView(intro, introLp);
-
-        section(page, "01 // HOME SCREEN WIDGETS");
-        card(page, "ID BANNER", "4 × 1   •   Callsign and status strip");
-        card(page, "NIGHT CITY CHRONO", "4 × 2   •   Clock and calendar");
-        card(page, "CYBERWARE VITALS", "2 × 2   •   Battery, memory and storage");
-        card(page, "SECTOR WEATHER", "2 × 2   •   Current weather for Burgas");
-        card(page, "NETRUNNER QUICK DECK", "4 × 1   •   AI, mail, maps, media and settings");
-        card(page, "STEP COUNTER", "2 × 2   •   Daily steps from the phone motion sensor");
-        card(page, "RADIO // NIGHT FM", "4 × 2   •   All 15 Cyberpunk 2077 radio stations with live animated EQ");
-        card(page, "SECTOR // MAP", "2 × 2 → 4 × 2   •   Live GPS Kiroshi minimap, waypoints, drive/walk ETA & Google Maps");
-        card(page, "CYBERWARE // QUICK TOGGLES", "4 × 2   •   Torch, Focus (DND), 5G/Wi-Fi and Location (GPS) HUD switches");
-        card(page, "NEURAL LINK // SELECT AI", "4 × 3 → 4 × 4   •   Perplexity, Gemini, Claude, ChatGPT, Muse & Grok launcher");
-        card(page, "DATA SHARD // QR", "4 × 2   •   Scannable Hotspot & Wi-Fi QR code with privacy auto-hide & fullscreen scan");
-
-        section(page, "02 // ADD A WIDGET");
-        TextView how = text("Long-press an empty area on the home screen → Widgets → Cyberdeck 2077. Drag a panel onto the page. Tap the weather or vitals panel to refresh it.", 15, CyberStyle.TEXT, false);
-        how.setLineSpacing(dp(5), 1f);
-        page.addView(how);
-
-        stepAccess = text("ENABLE STEP COUNTER ACCESS", 14, CyberStyle.CYAN, true);
-        stepAccess.setPadding(dp(13), dp(12), dp(13), dp(12));
-        GradientDrawable accessBg = new GradientDrawable();
-        accessBg.setColor(0xff111521);
-        accessBg.setStroke(dp(1), CyberStyle.CYAN);
-        accessBg.setCornerRadius(dp(3));
-        stepAccess.setBackground(accessBg);
-        stepAccess.setOnClickListener(v -> {
-            if (checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED) {
-                stepAccess.setText("STEP COUNTER ACCESS ENABLED");
-            } else {
-                requestPermissions(new String[]{Manifest.permission.ACTIVITY_RECOGNITION}, 2077);
+        scroll.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                int top = insets.getInsets(WindowInsets.Type.systemBars()).top;
+                int sysBottom = insets.getInsets(WindowInsets.Type.systemBars()).bottom;
+                int imeBottom = insets.getInsets(WindowInsets.Type.ime()).bottom;
+                page.setPadding(dp(20), top + dp(16), dp(20), Math.max(sysBottom, imeBottom) + dp(28));
+                return insets;
             }
         });
-        LinearLayout.LayoutParams accessLp = new LinearLayout.LayoutParams(-1, -2);
-        accessLp.topMargin = dp(12);
-        page.addView(stepAccess, accessLp);
+
+        TextView tag = text("NIGHT CITY // PERSONAL SYSTEM  •  " + CyberStyle.deviceTag(), 12, CyberStyle.CYAN, true);
+        tag.setLetterSpacing(0.10f);
+        page.addView(tag);
+
+        TextView title = text("CYBERDECK\n2077", 42, CyberStyle.TEXT, true);
+        title.setTypeface(CyberStyle.fontBold(this));
+        title.setLineSpacing(-dp(3), 1f);
+        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(-1, -2);
+        titleLp.topMargin = dp(6);
+        page.addView(title, titleLp);
+
+        TextView intro = text("A custom Cyberpunk 2077 icon pack and eleven live home-screen HUD widgets for any Android 12+ phone.", 15, CyberStyle.TEXT, false);
+        intro.setLineSpacing(dp(3), 1f);
+        LinearLayout.LayoutParams introLp = new LinearLayout.LayoutParams(-1, -2);
+        introLp.topMargin = dp(8);
+        page.addView(intro, introLp);
+
+        // --- 01 // PROFILE & WEATHER SECTOR OPTIONS ---
+        section(page, "01 // NETRUNNER PROFILE & WEATHER SECTOR");
+        LinearLayout profileCard = new LinearLayout(this);
+        profileCard.setOrientation(LinearLayout.VERTICAL);
+        profileCard.setPadding(dp(14), dp(14), dp(14), dp(14));
+        profileCard.setBackground(panel(0xFF0C101B, 0x66FF2D55));
+        page.addView(profileCard);
+
+        TextView csLbl = text("CALLSIGN (SHOWN ON ID BANNER WIDGET)", 12, CyberStyle.MUTED, true);
+        profileCard.addView(csLbl);
+
+        LinearLayout csRow = new LinearLayout(this);
+        csRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams csrLp = new LinearLayout.LayoutParams(-1, -2);
+        csrLp.topMargin = dp(6);
+        profileCard.addView(csRow, csrLp);
+
+        callsignInput = makeInput("Callsign (e.g. V, NETRUNNER, JOHNNY)");
+        callsignInput.setText(CyberStyle.callsign(this));
+        csRow.addView(callsignInput, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        Button saveCsBtn = makeBtn("SAVE", CyberStyle.TEXT, 0xFF210E16, CyberStyle.RED);
+        saveCsBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { saveCallsign(); }
+        });
+        LinearLayout.LayoutParams sbLp = new LinearLayout.LayoutParams(dp(78), dp(44));
+        sbLp.leftMargin = dp(8);
+        csRow.addView(saveCsBtn, sbLp);
+
+        // Weather & Chrono City control
+        cityModeLabel = text("", 12, CyberStyle.CYAN, true);
+        LinearLayout.LayoutParams cmLp = new LinearLayout.LayoutParams(-1, -2);
+        cmLp.topMargin = dp(14);
+        profileCard.addView(cityModeLabel, cmLp);
+
+        LinearLayout cityRow = new LinearLayout(this);
+        cityRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams crLp = new LinearLayout.LayoutParams(-1, -2);
+        crLp.topMargin = dp(6);
+        profileCard.addView(cityRow, crLp);
+
+        cityInput = makeInput("Custom city (e.g. Tokyo, London, Burgas)");
+        cityRow.addView(cityInput, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        setCityBtn = makeBtn("SET CITY", CyberStyle.CYAN, 0xFF0E1B28, CyberStyle.CYAN);
+        setCityBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { searchAndSetCity(); }
+        });
+        LinearLayout.LayoutParams scLp = new LinearLayout.LayoutParams(dp(92), dp(44));
+        scLp.leftMargin = dp(8);
+        cityRow.addView(setCityBtn, scLp);
+
+        autoGpsBtn = makeBtn("AUTO-DETECT CITY FROM LIVE GPS", CyberStyle.CYAN, 0xFF0E1B28, CyberStyle.CYAN);
+        autoGpsBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { enableAutoGpsCity(); }
+        });
+        LinearLayout.LayoutParams agLp = new LinearLayout.LayoutParams(-1, dp(42));
+        agLp.topMargin = dp(8);
+        profileCard.addView(autoGpsBtn, agLp);
+
+        profileFeedback = text("", 13, CyberStyle.CYAN, true);
+        LinearLayout.LayoutParams pfLp = new LinearLayout.LayoutParams(-1, -2);
+        pfLp.topMargin = dp(8);
+        profileCard.addView(profileFeedback, pfLp);
+
+        // --- 02 // QUICK CONFIG SHORTCUTS ---
+        section(page, "02 // WIDGET CONFIGURATION & PERMISSIONS");
 
         TextView sectorBtn = text("CONFIGURE SECTOR // MAP WAYPOINTS", 14, CyberStyle.RED, true);
         sectorBtn.setPadding(dp(13), dp(12), dp(13), dp(12));
-        GradientDrawable sectorBg = new GradientDrawable();
-        sectorBg.setColor(0xff1f0c14);
-        sectorBg.setStroke(dp(1), CyberStyle.RED);
-        sectorBg.setCornerRadius(dp(3));
-        sectorBtn.setBackground(sectorBg);
-        sectorBtn.setOnClickListener(v -> startActivity(new Intent(this, SectorConfigActivity.class)));
-        LinearLayout.LayoutParams secLp = new LinearLayout.LayoutParams(-1, -2);
-        secLp.topMargin = dp(10);
-        page.addView(sectorBtn, secLp);
+        sectorBtn.setBackground(panel(0xFF1F0C14, CyberStyle.RED));
+        sectorBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, SectorConfigActivity.class)); }
+        });
+        page.addView(sectorBtn, new LinearLayout.LayoutParams(-1, -2));
 
         TextView qrBtn = text("CONFIGURE DATA SHARD // HOTSPOT & WI-FI QR", 14, CyberStyle.CYAN, true);
         qrBtn.setPadding(dp(13), dp(12), dp(13), dp(12));
-        GradientDrawable qrBg = new GradientDrawable();
-        qrBg.setColor(0xff0e1b28);
-        qrBg.setStroke(dp(1), CyberStyle.CYAN);
-        qrBg.setCornerRadius(dp(3));
-        qrBtn.setBackground(qrBg);
-        qrBtn.setOnClickListener(v -> startActivity(new Intent(this, QrShardConfigActivity.class)));
+        qrBtn.setBackground(panel(0xFF0E1B28, CyberStyle.CYAN));
+        qrBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, QrShardConfigActivity.class)); }
+        });
         LinearLayout.LayoutParams qrLp = new LinearLayout.LayoutParams(-1, -2);
         qrLp.topMargin = dp(10);
         page.addView(qrBtn, qrLp);
 
-        section(page, "03 // CUSTOM ICONS");
-        TextView icons = text("The pack includes 63 matching app icons. Nothing OS 5's Add button sent this pack to a Play Store search, so the launcher did not apply it. The pack remains available to launchers that support the ADW/Nova icon-pack format.", 15, CyberStyle.TEXT, false);
-        icons.setLineSpacing(dp(5), 1f);
-        page.addView(icons);
+        stepAccess = text("ENABLE STEP COUNTER ACCESS", 14, CyberStyle.CYAN, true);
+        stepAccess.setPadding(dp(13), dp(12), dp(13), dp(12));
+        stepAccess.setBackground(panel(0xFF111521, CyberStyle.CYAN));
+        stepAccess.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED) {
+                    stepAccess.setText("STEP COUNTER ACCESS ENABLED");
+                } else {
+                    requestPermissions(new String[]{Manifest.permission.ACTIVITY_RECOGNITION}, REQ_STEPS);
+                }
+            }
+        });
+        LinearLayout.LayoutParams accessLp = new LinearLayout.LayoutParams(-1, -2);
+        accessLp.topMargin = dp(10);
+        page.addView(stepAccess, accessLp);
 
-        TextView footer = text("NEURAL LINK THEME  //  #FF2D55 • #00E5FF  •  NIGHT CITY", 11, CyberStyle.MUTED, true);
+        // --- 03 // HOME SCREEN WIDGETS ---
+        section(page, "03 // HOME SCREEN WIDGETS");
+        card(page, "ID BANNER", "4 × 1   •   Customizable callsign, device tag, and status strip");
+        card(page, "NIGHT CITY CHRONO", "4 × 2   •   Rajdhani clock, date line, and live monthly calendar");
+        card(page, "CYBERWARE VITALS", "2 × 2   •   Battery, temperature, voltage, RAM, and storage");
+        card(page, "SECTOR WEATHER", "2 × 2   •   Live weather via Auto GPS or any custom city worldwide");
+        card(page, "CYBERWARE // QUICK TOGGLES", "4 × 2   •   Torch, Focus (DND), 5G/Wi-Fi, and Location (GPS) HUD switches");
+        card(page, "SECTOR // MAP", "2 × 2 → 4 × 2   •   Live GPS Kiroshi minimap, waypoints, drive/walk ETA & Google Maps");
+        card(page, "NEURAL LINK // SELECT AI", "4 × 3 → 4 × 4   •   Perplexity, Gemini, Claude, ChatGPT, Muse & Grok launcher");
+        card(page, "DATA SHARD // QR", "4 × 2   •   Scannable Hotspot & Wi-Fi QR code with privacy auto-hide & fullscreen scan");
+        card(page, "RADIO // NIGHT FM", "4 × 2   •   All 15 Cyberpunk 2077 radio stations with live animated EQ");
+        card(page, "STEP COUNTER", "2 × 2   •   Daily steps from the phone motion sensor");
+        card(page, "NETRUNNER QUICK DECK", "4 × 1   •   AI, mail, maps, media and settings");
+
+        section(page, "04 // ADD A WIDGET & CUSTOM ICONS");
+        TextView how = text("Long-press an empty area on your home screen → Widgets → Cyberdeck 2077, then drag any panel onto the page. The pack also ships 64 matching icons in standard ADW/Nova format.", 15, CyberStyle.TEXT, false);
+        how.setLineSpacing(dp(5), 1f);
+        page.addView(how);
+
+        TextView footer = text("NEURAL LINK THEME  //  #FF2D55 • #00E5FF  •  " + CyberStyle.osTag(), 11, CyberStyle.MUTED, true);
         footer.setLetterSpacing(0.04f);
         LinearLayout.LayoutParams footLp = new LinearLayout.LayoutParams(-1, -2);
-        footLp.topMargin = dp(30);
+        footLp.topMargin = dp(24);
         page.addView(footer, footLp);
+
         setContentView(scroll);
+        refreshProfileStatus();
         if (checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED) {
             stepAccess.setText("STEP COUNTER ACCESS ENABLED");
         }
     }
 
-    private TextView text(String value, int size, int color, boolean mono) {
+    private void saveCallsign() {
+        String val = callsignInput.getText().toString().trim();
+        if (val.isEmpty()) {
+            profileFeedback.setTextColor(CyberStyle.RED);
+            profileFeedback.setText("Enter a callsign (e.g. V or NETRUNNER).");
+            return;
+        }
+        CyberStyle.setCallsign(this, val);
+        callsignInput.setText(CyberStyle.callsign(this));
+        AppWidgetManager mgr = AppWidgetManager.getInstance(this);
+        NameplateWidgetProvider.updateAll(this, mgr,
+                mgr.getAppWidgetIds(new ComponentName(this, NameplateWidgetProvider.class)));
+        profileFeedback.setTextColor(CyberStyle.CYAN);
+        profileFeedback.setText("CALLSIGN UPDATED // " + CyberStyle.callsign(this));
+    }
+
+    private void enableAutoGpsCity() {
+        if (!SectorGeoClient.hasLocationPermission(this)) {
+            requestPermissions(new String[]{
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+            }, REQ_GPS_WEATHER);
+            return;
+        }
+        CyberStyle.setWeatherAutoGps(this, true);
+        profileFeedback.setTextColor(CyberStyle.CYAN);
+        profileFeedback.setText("DETECTING SECTOR FROM GPS...");
+        refreshProfileStatus();
+
+        new Thread(new Runnable() {
+            @Override public void run() {
+                Location loc = SectorGeoClient.getFreshOrBestLocation(MainActivity.this, 3500L);
+                if (loc != null) {
+                    SectorStore.saveFixIfBetter(MainActivity.this, loc.getLatitude(), loc.getLongitude(), loc.getAccuracy());
+                }
+                if (SectorStore.hasFix(MainActivity.this)) {
+                    SectorGeoClient.ReverseResult rev = SectorGeoClient.reverseGeocode(
+                            SectorStore.userLat(MainActivity.this), SectorStore.userLon(MainActivity.this));
+                    if (rev != null) SectorStore.savePlace(MainActivity.this, rev.city, rev.area);
+                }
+                mainHandler.post(new Runnable() {
+                    @Override public void run() {
+                        refreshCityWidgets();
+                        refreshProfileStatus();
+                        profileFeedback.setTextColor(CyberStyle.CYAN);
+                        profileFeedback.setText("AUTO GPS ACTIVE // SECTOR: " + CyberStyle.city(MainActivity.this));
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private void searchAndSetCity() {
+        final String query = cityInput.getText().toString().trim();
+        if (query.isEmpty()) {
+            profileFeedback.setTextColor(CyberStyle.RED);
+            profileFeedback.setText("Type any city name (e.g. Tokyo, Berlin, New York).");
+            return;
+        }
+        profileFeedback.setTextColor(CyberStyle.CYAN);
+        profileFeedback.setText("SEARCHING CITY // " + query.toUpperCase() + "...");
+
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final SectorGeoClient.PlaceResult res = SectorGeoClient.searchPlace(query, false, 0, 0);
+                mainHandler.post(new Runnable() {
+                    @Override public void run() {
+                        if (res == null) {
+                            profileFeedback.setTextColor(CyberStyle.RED);
+                            profileFeedback.setText("CITY NOT FOUND // Try adding country (e.g. 'Sofia, Bulgaria').");
+                            return;
+                        }
+                        String cityName = res.name.isEmpty() ? query : res.name;
+                        CyberStyle.setCustomCity(MainActivity.this, cityName, res.lat, res.lon);
+                        cityInput.setText("");
+                        refreshCityWidgets();
+                        refreshProfileStatus();
+                        profileFeedback.setTextColor(CyberStyle.CYAN);
+                        profileFeedback.setText("CITY SET // " + CyberStyle.city(MainActivity.this) + " (WEATHER & CHRONO SYNCED)");
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private void refreshCityWidgets() {
+        AppWidgetManager mgr = AppWidgetManager.getInstance(this);
+        WeatherWidgetProvider.updateAll(this, mgr,
+                mgr.getAppWidgetIds(new ComponentName(this, WeatherWidgetProvider.class)), true);
+        ClockCalendarWidgetProvider.updateAll(this, mgr,
+                mgr.getAppWidgetIds(new ComponentName(this, ClockCalendarWidgetProvider.class)));
+    }
+
+    private void refreshProfileStatus() {
+        boolean auto = CyberStyle.weatherAutoGps(this);
+        String city = CyberStyle.city(this);
+        cityModeLabel.setText("WEATHER & CHRONO CITY  //  " + city + (auto ? " (AUTO GPS)" : " (CUSTOM)"));
+        autoGpsBtn.setTextColor(auto ? CyberStyle.CYAN : CyberStyle.MUTED);
+        autoGpsBtn.setBackground(panel(auto ? 0xFF0E1B28 : 0xFF0B0F18, auto ? CyberStyle.CYAN : CyberStyle.CONTROL));
+    }
+
+    private TextView text(String value, int size, int color, boolean heading) {
         TextView v = new TextView(this);
         v.setText(value);
         v.setTextSize(size);
         v.setTextColor(color);
-        v.setTypeface(mono ? CyberStyle.fontSemiBold(this) : CyberStyle.fontMedium(this));
+        v.setTypeface(heading ? CyberStyle.fontSemiBold(this) : CyberStyle.fontMedium(this));
         return v;
     }
 
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
-        if (requestCode == 2077 && stepAccess != null) {
-            boolean granted = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
+        boolean granted = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
+        if (requestCode == REQ_STEPS && stepAccess != null) {
             stepAccess.setText(granted ? "STEP COUNTER ACCESS ENABLED" : "ENABLE STEP COUNTER ACCESS");
             if (granted) {
                 sendBroadcast(new Intent(this, StepsWidgetProvider.class)
                         .setAction("io.stambeto.cyberdeck2077.REFRESH_STEPS"));
+            }
+        } else if (requestCode == REQ_GPS_WEATHER) {
+            if (granted) {
+                enableAutoGpsCity();
+            } else {
+                profileFeedback.setTextColor(CyberStyle.RED);
+                profileFeedback.setText("GPS denied — enter any custom city above instead.");
             }
         }
     }
@@ -148,7 +376,7 @@ public final class MainActivity extends Activity {
         TextView t = text(label, 13, CyberStyle.RED, true);
         t.setLetterSpacing(0.06f);
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
-        p.topMargin = dp(28);
+        p.topMargin = dp(24);
         p.bottomMargin = dp(10);
         parent.addView(t, p);
     }
@@ -166,9 +394,9 @@ public final class MainActivity extends Activity {
         h.setLetterSpacing(0.04f);
         box.addView(h);
         TextView d = text(detail, 13, CyberStyle.MUTED, false);
-        LinearLayout.LayoutParams dp = new LinearLayout.LayoutParams(-1, -2);
-        dp.topMargin = dp(3);
-        box.addView(d, dp);
+        LinearLayout.LayoutParams lpD = new LinearLayout.LayoutParams(-1, -2);
+        lpD.topMargin = dp(3);
+        box.addView(d, lpD);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.bottomMargin = dp(7);
         parent.addView(box, lp);

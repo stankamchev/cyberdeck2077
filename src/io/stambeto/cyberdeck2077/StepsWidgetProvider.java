@@ -71,7 +71,7 @@ public final class StepsWidgetProvider extends AppWidgetProvider {
                 sensorManager.unregisterListener(this);
                 long total = Math.max(0L, (long) event.values[0]);
                 long steps = dailySteps(ctx, total);
-                show(ctx, mgr, ids, "PEDOMETER // A059", "DAILY // STEPS", steps, true);
+                show(ctx, mgr, ids, "PEDOMETER // " + CyberStyle.deviceCode(), "DAILY // STEPS", steps, true);
             }
             @Override public void onAccuracyChanged(Sensor s, int accuracy) { }
         };

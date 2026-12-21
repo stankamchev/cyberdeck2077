@@ -83,10 +83,10 @@ public class NameplateWidgetProvider extends AppWidgetProvider {
         foot.setTextSize(22f);
         foot.setLetterSpacing(0.08f);
         foot.setColor(CyberStyle.CYAN);
-        c.drawText("A059 // ASTEROIDS", 36f, 198f, foot);
+        c.drawText(CyberStyle.deviceTag(), 36f, 198f, foot);
         foot.setColor(CyberStyle.MUTED);
         foot.setTextAlign(Paint.Align.RIGHT);
-        c.drawText("OS.5.0  ::  CYBERDECK HUD", W - 36f, 198f, foot);
+        c.drawText(CyberStyle.osTag(), W - 36f, 198f, foot);
 
         return bmp;
     }

@@ -9,6 +9,7 @@ import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.os.Build;
 
 public final class CyberStyle {
     public static final int BG_MAIN = 0xFF080A10;
@@ -36,6 +37,7 @@ public final class CyberStyle {
     public static final String KEY_CITY = "city";
     public static final String KEY_LAT = "lat";
     public static final String KEY_LON = "lon";
+    public static final String KEY_WEATHER_AUTO_GPS = "weather_auto_gps";
 
     private static volatile Typeface cachedBold;
     private static volatile Typeface cachedSemiBold;
@@ -48,13 +50,70 @@ public final class CyberStyle {
     }
 
     public static String callsign(Context ctx) {
-        String s = prefs(ctx).getString(KEY_CALLSIGN, "STAMBETO");
-        return (s == null || s.trim().isEmpty()) ? "STAMBETO" : s.trim().toUpperCase();
+        String s = prefs(ctx).getString(KEY_CALLSIGN, "");
+        if (s != null && !s.trim().isEmpty()) return s.trim().toUpperCase();
+        return "NETRUNNER";
+    }
+
+    public static void setCallsign(Context ctx, String value) {
+        String clean = value == null ? "" : value.trim().toUpperCase();
+        prefs(ctx).edit().putString(KEY_CALLSIGN, clean).apply();
+    }
+
+    public static boolean weatherAutoGps(Context ctx) {
+        return prefs(ctx).getBoolean(KEY_WEATHER_AUTO_GPS, true);
+    }
+
+    public static void setWeatherAutoGps(Context ctx, boolean enabled) {
+        prefs(ctx).edit().putBoolean(KEY_WEATHER_AUTO_GPS, enabled).apply();
+    }
+
+    public static void setCustomCity(Context ctx, String cityName, double lat, double lon) {
+        prefs(ctx).edit()
+                .putBoolean(KEY_WEATHER_AUTO_GPS, false)
+                .putString(KEY_CITY, cityName == null ? "" : cityName.trim().toUpperCase())
+                .putString(KEY_LAT, String.format(java.util.Locale.US, "%.5f", lat))
+                .putString(KEY_LON, String.format(java.util.Locale.US, "%.5f", lon))
+                .apply();
     }
 
     public static String city(Context ctx) {
-        String s = prefs(ctx).getString(KEY_CITY, "BURGAS");
-        return (s == null || s.trim().isEmpty()) ? "BURGAS" : s.trim().toUpperCase();
+        if (weatherAutoGps(ctx)) {
+            String gpsCity = SectorStore.sectorCity(ctx);
+            if (gpsCity != null && !gpsCity.trim().isEmpty()) {
+                return gpsCity.trim().toUpperCase();
+            }
+        }
+        String custom = prefs(ctx).getString(KEY_CITY, "");
+        if (custom != null && !custom.trim().isEmpty()) {
+            return custom.trim().toUpperCase();
+        }
+        String gpsFallback = SectorStore.sectorCity(ctx);
+        if (gpsFallback != null && !gpsFallback.trim().isEmpty()) {
+            return gpsFallback.trim().toUpperCase();
+        }
+        return "LOCAL";
+    }
+
+    /** Dynamic short hardware model (e.g. A059, PIXEL 9, S24 ULTRA) for Vitals/Steps headers. */
+    public static String deviceCode() {
+        String m = Build.MODEL == null ? "DECK" : Build.MODEL.trim().toUpperCase();
+        if (m.length() > 12) m = m.substring(0, 12).trim();
+        return m.isEmpty() ? "DECK" : m;
+    }
+
+    /** Dynamic hardware identity strip (e.g. A059 // ASTEROIDS on Nothing Phone 3a). */
+    public static String deviceTag() {
+        String m = deviceCode();
+        String d = Build.DEVICE == null ? "" : Build.DEVICE.trim().toUpperCase();
+        if (d.length() > 12) d = d.substring(0, 12).trim();
+        return (d.isEmpty() || d.equals(m)) ? m : (m + " // " + d);
+    }
+
+    /** Dynamic OS badge for Nameplate footer. */
+    public static String osTag() {
+        String rel = Build.VERSION.RELEASE == null ? "12+" : Build.VERSION.RELEASE.trim();
+        return "ANDROID " + rel + "  ::  CYBERDECK HUD";
     }
 
     /** Rajdhani Bold: name, clock, temperature, battery %, step counts, hero numbers & primary tile labels. */

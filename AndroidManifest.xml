@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="io.stambeto.cyberdeck2077"
-    android:versionCode="11"
-    android:versionName="1.10.0">
+    android:versionCode="12"
+    android:versionName="1.11.0">
 
     <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="35" />
 
-    <!-- Only used to fetch public weather telemetry for Burgas from api.open-meteo.com -->
+    <!-- Used to fetch public weather (Open-Meteo), map tiles (Esri), geocoding (Nominatim), and routes (OSRM) -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
@@ -38,7 +38,8 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:label="Cyberdeck 2077">
+            android:label="Cyberdeck 2077"
+            android:windowSoftInputMode="adjustResize|stateHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -118,7 +119,7 @@
             </intent-filter>
         </service>
 
-        <!-- Widget 1: STAMBETO Nameplate Banner (4x1) -->
+        <!-- Widget 1: Customizable Netrunner Nameplate Banner (4x1) -->
         <receiver
             android:name=".NameplateWidgetProvider"
             android:exported="true"

@@ -76,7 +76,7 @@ final class SectorStore {
      * Prevents coarse cell-tower/Wi-Fi jitter right after toggling GPS OFF -> ON from jumping the pin away.
      */
     static boolean saveFixIfBetter(Context ctx, double lat, double lon, float accuracyMeters) {
-        float acc = accuracyMeters > 0f ? accuracyMeters : 50f;
+        float acc = accuracyMeters > 0f ? accuracyMeters : 80f;
         if (!hasFix(ctx)) {
             saveFix(ctx, lat, lon, acc);
             return true;
@@ -84,11 +84,21 @@ final class SectorStore {
         double dist = haversineMeters(userLat(ctx), userLon(ctx), lat, lon);
         float prevAcc = fixAccuracy(ctx);
         long ageMs = System.currentTimeMillis() - fixTime(ctx);
-        // Reject coarse jitter when the new fix is much less accurate AND its error circle still covers our previous spot
-        if (prevAcc < 500f && ageMs < 6 * 3600 * 1000L && acc > prevAcc + 15f && dist <= acc + 40.0) {
+        // Never overwrite a fine fix (<= 35m) with a coarse indoor cell fix (> 50m) unless real travel occurred
+        if (prevAcc <= 35f && acc > 50f && ageMs < 12 * 3600 * 1000L
+                && dist <= Math.max(300.0, acc * 2.5)) {
             return false;
         }
-        // Also ignore tiny sub-20m jitter if accuracy didn't improve
+        // Reject very coarse cell-tower jumps (> 100m accuracy) if within 500m of any existing fix
+        if (prevAcc < 500f && acc > 100f && acc > prevAcc && dist <= 500.0) {
+            return false;
+        }
+        // Reject coarse jitter when the new fix is worse AND within 2-sigma error circle
+        if (prevAcc < 500f && ageMs < 6 * 3600 * 1000L && acc > prevAcc + 15f
+                && dist <= Math.max(180.0, acc * 2.2)) {
+            return false;
+        }
+        // Ignore tiny sub-20m jitter if accuracy didn't improve
         if (prevAcc < 500f && ageMs < 30 * 60 * 1000L && dist < 20.0 && acc > prevAcc) {
             return false;
         }
@@ -226,10 +236,26 @@ final class SectorStore {
         List<Waypoint> list = loadWaypoints(ctx);
         if (list.isEmpty()) return -1;
         int cur = activeIndex(ctx, list.size());
-        // Cycle: -1 (Free Roam) -> 0 -> 1 -> ... -> size-1 -> -1 (Free Roam)
-        int next = (cur + 1 >= list.size()) ? -1 : (cur + 1);
-        setActiveIndex(ctx, next);
-        return next;
+        boolean hasFix = hasFix(ctx);
+        double uLat = userLat(ctx);
+        double uLon = userLon(ctx);
+        double arrR = arrivalRadiusMeters(ctx);
+
+        // Cycle through waypoints that you are NOT already sitting at, returning to -1 (Free-Roam)
+        for (int step = 1; step <= list.size() + 1; step++) {
+            int cand = cur + step;
+            if (cand >= list.size()) {
+                setActiveIndex(ctx, -1);
+                return -1;
+            }
+            Waypoint w = list.get(cand);
+            if (!hasFix || haversineMeters(uLat, uLon, w.lat, w.lon) > arrR) {
+                setActiveIndex(ctx, cand);
+                return cand;
+            }
+        }
+        setActiveIndex(ctx, -1);
+        return -1;
     }
 
     static void saveRoute(Context ctx, String waypointId, String mode,

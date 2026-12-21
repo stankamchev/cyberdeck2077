@@ -9,6 +9,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.location.Location;
 import android.location.LocationManager;
+import android.location.LocationRequest;
 import android.os.CancellationSignal;
 import java.io.BufferedReader;
 import java.io.InputStream;
@@ -132,13 +133,17 @@ final class SectorGeoClient {
             Executor direct = new Executor() {
                 @Override public void execute(Runnable r) { r.run(); }
             };
-            lm.getCurrentLocation(provider, cancel, direct, new Consumer<Location>() {
+            LocationRequest req = new LocationRequest.Builder(0L)
+                    .setQuality(LocationRequest.QUALITY_HIGH_ACCURACY)
+                    .setDurationMillis(timeoutMs)
+                    .build();
+            lm.getCurrentLocation(provider, req, cancel, direct, new Consumer<Location>() {
                 @Override public void accept(Location location) {
                     result[0] = location;
                     latch.countDown();
                 }
             });
-            if (!latch.await(timeoutMs, TimeUnit.MILLISECONDS)) {
+            if (!latch.await(timeoutMs + 400L, TimeUnit.MILLISECONDS)) {
                 cancel.cancel();
             }
             if (result[0] != null) {

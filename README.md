@@ -4,7 +4,7 @@
   <img src="https://img.shields.io/badge/Android-12%2B%20(API%2031--37)-00E5FF?style=for-the-badge&logo=android&logoColor=040509" alt="Android 12+" />
   <img src="https://img.shields.io/badge/Widgets-11%20Live%20HUD%20Panels-FF2D55?style=for-the-badge" alt="11 Live HUD Panels" />
   <img src="https://img.shields.io/badge/Dependencies-Zero%20%2F%20Pure%20Java-EBF4FA?style=for-the-badge" alt="Zero Dependencies" />
-  <img src="https://img.shields.io/badge/Release-v1.10.0-00E5FF?style=for-the-badge" alt="v1.10.0" />
+  <img src="https://img.shields.io/badge/Release-v1.11.0-00E5FF?style=for-the-badge" alt="v1.11.0" />
 </p>
 
 > **Jack your Android home screen straight into Night City.**  
@@ -53,7 +53,7 @@
 - **Built like an actual Cyberdeck OS, not static skins** — every widget is drawn directly on Android `Canvas` with chamfered Neon Crimson (`#FF2D55`) frames, subtle CRT scanlines, aligned Weather-style headers, and bundled **Rajdhani** (`Bold`, `SemiBold`, `Medium`) typography.
 - **Zero bloat. Zero API keys. Zero tracking.** — Pure Java + Android SDK (`aapt2`, `javac`, `d8`, `apksigner`), under a few megabytes, using free public endpoints (Esri Dark Gray map tiles, OpenStreetMap Nominatim, OSRM routing, Open-Meteo weather) and a **100% offline pure-Java QR encoder**.
 - **Adaptive layouts** — resizable widgets automatically match your launcher's exact cell aspect ratio so icons, circles, maps, and toggle switches stay razor-sharp on `2×2`, `4×2`, `4×3`, and `4×4` grids.
-- **Privacy-first by design** — no hardcoded home coordinates, no cloud sync, and optional **Auto-Hide Privacy Shield** on your Hotspot/Wi-Fi QR Data Shard.
+- **Universal Android 12+ plug-and-play** — customizable **Callsign**, automatic **device model & OS detection**, and **Auto GPS or any custom city worldwide** for Weather & Chrono right inside Cyberdeck's setup screen. No hardcoded city, callsign, or coordinates.
 
 ---
 
@@ -123,6 +123,7 @@ Includes all 11 launch stations, 3 Update 2.0 stations, and Update 2.5's *Cyberp
    ```
 3. Long-press your home screen → **Widgets** → **Cyberdeck 2077** and drag any of the **11 HUD panels** onto your pages.
 4. **Optional widget setup**:
+   - **Profile & City**: Open **Cyberdeck 2077** to set your custom **Callsign** (shown on ID Banner) and switch Weather & Chrono between **Auto GPS** or any **Custom City** worldwide.
    - **Sector Map**: Tap the widget header (or open Cyberdeck → `CONFIGURE SECTOR // MAP WAYPOINTS`) to grant Location and save your own waypoints.
    - **Data Shard QR**: Tap the widget header (or `CONFIGURE DATA SHARD // HOTSPOT & WI-FI QR`) to add your Hotspot / Wi-Fi networks locally.
    - **Night FM Sync**: Open **RADIO // NIGHT FM** → tap the sync banner once to enable Notification Access for live track metadata & widget controls.

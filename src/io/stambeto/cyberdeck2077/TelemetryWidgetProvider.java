@@ -91,7 +91,7 @@ public class TelemetryWidgetProvider extends AppWidgetProvider {
 
         // Unified Weather-style header
         CyberStyle.drawWidgetHeader(ctx, c, W,
-                "VITALS // A059",
+                "VITALS // " + CyberStyle.deviceCode(),
                 true, CyberStyle.RED,
                 true, charging ? CyberStyle.CYAN : CyberStyle.RED,
                 null, 0,

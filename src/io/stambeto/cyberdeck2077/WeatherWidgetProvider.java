@@ -11,6 +11,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.location.Location;
 import android.widget.RemoteViews;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -47,8 +48,42 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
             new Thread(() -> {
                 try {
                     SharedPreferences sp = CyberStyle.prefs(appCtx);
-                    String lat = sp.getString(CyberStyle.KEY_LAT, "42.5048");
-                    String lon = sp.getString(CyberStyle.KEY_LON, "27.4747");
+                    String lat = null;
+                    String lon = null;
+
+                    if (CyberStyle.weatherAutoGps(appCtx)) {
+                        Location loc = SectorGeoClient.getBestLastLocation(appCtx);
+                        if (loc != null) {
+                            SectorStore.saveFixIfBetter(appCtx, loc.getLatitude(), loc.getLongitude(), loc.getAccuracy());
+                        }
+                        if (SectorStore.hasFix(appCtx)) {
+                            double uLat = SectorStore.userLat(appCtx);
+                            double uLon = SectorStore.userLon(appCtx);
+                            lat = String.format(Locale.US, "%.5f", uLat);
+                            lon = String.format(Locale.US, "%.5f", uLon);
+                            if (SectorStore.sectorCity(appCtx).isEmpty()) {
+                                SectorGeoClient.ReverseResult rev = SectorGeoClient.reverseGeocode(uLat, uLon);
+                                if (rev != null) SectorStore.savePlace(appCtx, rev.city, rev.area);
+                            }
+                        }
+                    }
+
+                    if (lat == null || lon == null) {
+                        String savedLat = sp.getString(CyberStyle.KEY_LAT, "");
+                        String savedLon = sp.getString(CyberStyle.KEY_LON, "");
+                        if (!savedLat.isEmpty() && !savedLon.isEmpty()) {
+                            lat = savedLat;
+                            lon = savedLon;
+                        }
+                    }
+
+                    if (lat == null || lon == null) {
+                        AppWidgetManager m = AppWidgetManager.getInstance(appCtx);
+                        int[] allIds = m.getAppWidgetIds(new ComponentName(appCtx, WeatherWidgetProvider.class));
+                        renderAndPush(appCtx, m, allIds);
+                        return;
+                    }
+
                     String urlStr = "https://api.open-meteo.com/v1/forecast?latitude=" + lat
                             + "&longitude=" + lon
                             + "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m"
@@ -83,6 +118,8 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
                         AppWidgetManager m = AppWidgetManager.getInstance(appCtx);
                         int[] allIds = m.getAppWidgetIds(new ComponentName(appCtx, WeatherWidgetProvider.class));
                         renderAndPush(appCtx, m, allIds);
+                        ClockCalendarWidgetProvider.updateAll(appCtx, m,
+                                m.getAppWidgetIds(new ComponentName(appCtx, ClockCalendarWidgetProvider.class)));
                     }
                     conn.disconnect();
                 } catch (Exception ignored) {}
@@ -92,16 +129,31 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
 
     private static void renderAndPush(Context ctx, AppWidgetManager mgr, int[] ids) {
         Bitmap bmp = render(ctx);
-        Intent refresh = new Intent(ctx, WeatherWidgetProvider.class);
-        refresh.setAction(ACTION_REFRESH);
-        PendingIntent pi = PendingIntent.getBroadcast(ctx, 103, refresh,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        boolean hasLoc = hasConfiguredLocation(ctx);
+        PendingIntent pi;
+        if (!hasLoc) {
+            Intent open = new Intent(ctx, MainActivity.class);
+            pi = PendingIntent.getActivity(ctx, 103, open,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        } else {
+            Intent refresh = new Intent(ctx, WeatherWidgetProvider.class);
+            refresh.setAction(ACTION_REFRESH);
+            pi = PendingIntent.getBroadcast(ctx, 103, refresh,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        }
         for (int id : ids) {
             RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.widget_weather);
             rv.setImageViewBitmap(R.id.img_weather, bmp);
             rv.setOnClickPendingIntent(R.id.root_weather, pi);
             mgr.updateAppWidget(id, rv);
         }
+    }
+
+    private static boolean hasConfiguredLocation(Context ctx) {
+        if (CyberStyle.weatherAutoGps(ctx) && SectorStore.hasFix(ctx)) return true;
+        SharedPreferences sp = CyberStyle.prefs(ctx);
+        return !sp.getString(CyberStyle.KEY_LAT, "").isEmpty()
+                && !sp.getString(CyberStyle.KEY_LON, "").isEmpty();
     }
 
     private static String codeLabel(int code) {
@@ -127,7 +179,8 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         int code = sp.getInt("wx_code", 0);
         int tmax = sp.getInt("wx_max", 17);
         int tmin = sp.getInt("wx_min", 8);
-        boolean has = sp.getBoolean("wx_has", false);
+        boolean hasLoc = hasConfiguredLocation(ctx);
+        boolean has = sp.getBoolean("wx_has", false) && hasLoc;
 
         // Unified Weather-style header: left title, right red stripes + status dot
         CyberStyle.drawWidgetHeader(ctx, c, W,
@@ -138,13 +191,13 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
                 true);
 
         // Crisp angular geometric weather icon on top-right
-        drawAngularWeatherIcon(c, 356f, 152f, code);
+        drawAngularWeatherIcon(c, 356f, 152f, has ? code : 2);
 
         // Giant crisp ice-white temperature in Rajdhani Bold
         Paint big = new Paint(Paint.ANTI_ALIAS_FLAG);
         big.setTypeface(CyberStyle.fontBold(ctx));
         big.setTextSize(134f);
-        CyberStyle.drawGlitchText(c, temp + "°", 36f, 206f, big, CyberStyle.TEXT, 2.8f);
+        CyberStyle.drawGlitchText(c, has ? (temp + "°") : "--°", 36f, 206f, big, CyberStyle.TEXT, 2.8f);
 
         // Condition banner (Rajdhani SemiBold)
         Path band = CyberStyle.chamferPath(36f, 224f, 276f, 266f, 8f);
@@ -156,7 +209,7 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         cond.setTextSize(23f);
         cond.setLetterSpacing(0.08f);
         cond.setColor(CyberStyle.TEXT);
-        c.drawText(codeLabel(code), 52f, 253f, cond);
+        c.drawText(has ? codeLabel(code) : (hasLoc ? "SYNCING..." : "SET CITY"), 52f, 253f, cond);
 
         // Telemetry grid (Rajdhani Medium #A9B4C8 labels + Rajdhani SemiBold values)
         Paint lbl = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -172,19 +225,19 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
 
         c.drawText("RANGE", 36f, 314f, lbl);
         val.setColor(CyberStyle.TEXT);
-        c.drawText(tmax + "° / " + tmin + "°", 36f, 350f, val);
+        c.drawText(has ? (tmax + "° / " + tmin + "°") : "-- / --", 36f, 350f, val);
 
         c.drawText("HUMIDITY", 256f, 314f, lbl);
         val.setColor(CyberStyle.CYAN);
-        c.drawText(hum + "%", 256f, 350f, val);
+        c.drawText(has ? (hum + "%") : "--%", 256f, 350f, val);
 
         c.drawText("WIND SPD", 36f, 398f, lbl);
         val.setColor(CyberStyle.TEXT);
-        c.drawText(wind + " km/h", 36f, 434f, val);
+        c.drawText(has ? (wind + " km/h") : "-- km/h", 36f, 434f, val);
 
         lbl.setTextAlign(Paint.Align.RIGHT);
         lbl.setColor(has ? CyberStyle.CYAN : CyberStyle.RED);
-        c.drawText(has ? "LIVE FEED" : "TAP SYNC", W - 36f, 434f, lbl);
+        c.drawText(has ? "LIVE FEED" : (hasLoc ? "TAP SYNC" : "TAP SETUP"), W - 36f, 434f, lbl);
 
         CyberStyle.drawHazardStripes(c, 290f, 390f, 444f, 402f, CyberStyle.RED, 9f);
         return bmp;

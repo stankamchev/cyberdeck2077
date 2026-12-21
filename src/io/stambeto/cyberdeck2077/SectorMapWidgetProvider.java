@@ -193,9 +193,19 @@ public final class SectorMapWidgetProvider extends AppWidgetProvider {
 
         // 2. Reverse-geocode current city & street/district
         if (hasFix) {
+            String prevCity = SectorStore.sectorCity(ctx);
             SectorGeoClient.ReverseResult rev = SectorGeoClient.reverseGeocode(uLat, uLon);
             if (rev != null) {
                 SectorStore.savePlace(ctx, rev.city, rev.area);
+                if (CyberStyle.weatherAutoGps(ctx)
+                        && rev.city != null && !rev.city.isEmpty()
+                        && !rev.city.equalsIgnoreCase(prevCity)) {
+                    AppWidgetManager m = AppWidgetManager.getInstance(ctx);
+                    WeatherWidgetProvider.updateAll(ctx, m,
+                            m.getAppWidgetIds(new ComponentName(ctx, WeatherWidgetProvider.class)), true);
+                    ClockCalendarWidgetProvider.updateAll(ctx, m,
+                            m.getAppWidgetIds(new ComponentName(ctx, ClockCalendarWidgetProvider.class)));
+                }
             }
         }
 
@@ -523,20 +533,15 @@ public final class SectorMapWidgetProvider extends AppWidgetProvider {
             p.setTextSize(wide ? 48f : 42f);
             p.setLetterSpacing(0.02f);
             if (arrived) {
-                p.setColor(CyberStyle.CYAN);
-                c.drawText("ON SITE", botPadX, h - 82f, p);
-
-                p.setTypeface(CyberStyle.fontSemiBold(ctx));
-                p.setTextSize(wide ? 22f : 19f);
-                p.setLetterSpacing(0.05f);
+                // Already at this saved place (e.g. HOME) -> show clean Free-Roam status without noisy drift meters
                 p.setColor(CyberStyle.TEXT);
-                c.drawText(clip("AT " + activeWp.label.toUpperCase(), p, leftMax), botPadX, h - 54f, p);
+                p.setTextSize(wide ? 38f : 32f);
+                c.drawText(clip(activeWp.label.toUpperCase(), p, leftMax), botPadX, h - 66f, p);
 
                 p.setTypeface(CyberStyle.fontMedium(ctx));
-                p.setTextSize(19f);
-                p.setColor(CyberStyle.MUTED);
-                c.drawText(clip("ARRIVED // " + SectorStore.formatDistance(distM) + wpCount, p, leftMax),
-                        botPadX, h - 29f, p);
+                p.setTextSize(20f);
+                p.setColor(CyberStyle.CYAN);
+                c.drawText(clip("ON SITE // GPS LOCKED", p, leftMax), botPadX, h - 34f, p);
             } else {
                 p.setColor(CyberStyle.TEXT);
                 c.drawText(SectorStore.formatEta(etaMin), botPadX, h - 82f, p);
