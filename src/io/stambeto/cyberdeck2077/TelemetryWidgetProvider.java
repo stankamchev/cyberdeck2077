@@ -51,7 +51,7 @@ public class TelemetryWidgetProvider extends AppWidgetProvider {
         Bitmap bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(bmp);
 
-        CyberStyle.drawHudPanel(c, W, H, 8f, 34f, 4.5f);
+        CyberStyle.drawHudPanel(c, W, H, 8f, 24f, 4.5f);
 
         // Battery info
         Intent b = ctx.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
@@ -67,7 +67,7 @@ public class TelemetryWidgetProvider extends AppWidgetProvider {
         int battInt = Math.round(battPct * 100f);
         boolean charging = status == BatteryManager.BATTERY_STATUS_CHARGING
                 || status == BatteryManager.BATTERY_STATUS_FULL;
-        int battColor = battInt <= 20 ? CyberStyle.RED : (battInt <= 40 ? CyberStyle.AMBER : CyberStyle.GREEN);
+        int battColor = battInt <= 20 ? CyberStyle.RED : CyberStyle.CYAN;
 
         // RAM info
         ActivityManager am = (ActivityManager) ctx.getSystemService(Context.ACTIVITY_SERVICE);
@@ -89,62 +89,63 @@ public class TelemetryWidgetProvider extends AppWidgetProvider {
         double stUsedGb = (totBytes - availBytes) / (1024.0 * 1024.0 * 1024.0);
         float stFrac = (float) Math.max(0, Math.min(1, stUsedGb / Math.max(0.1, stTotGb)));
 
-        // Header
-        Paint hdr = new Paint(Paint.ANTI_ALIAS_FLAG);
-        hdr.setTypeface(CyberStyle.fontMono(ctx));
-        hdr.setTextSize(20f);
-        hdr.setColor(CyberStyle.YELLOW);
-        hdr.setLetterSpacing(0.10f);
-        c.drawText("VITALS // A059", 36f, 52f, hdr);
-        CyberStyle.drawHazardStripes(c, 315f, 34f, 444f, 48f, charging ? CyberStyle.GREEN : CyberStyle.YELLOW, 10f);
+        // Unified Weather-style header
+        CyberStyle.drawWidgetHeader(ctx, c, W,
+                "VITALS // A059",
+                true, CyberStyle.RED,
+                true, charging ? CyberStyle.CYAN : CyberStyle.RED,
+                null, 0,
+                true);
 
-        Paint div = new Paint();
-        div.setColor(CyberStyle.CONTROL);
-        c.drawRect(34f, 66f, W - 34f, 69f, div);
-
-        // Big Battery readout
+        // Big Battery readout in Rajdhani Bold
         Paint big = new Paint(Paint.ANTI_ALIAS_FLAG);
-        big.setTypeface(CyberStyle.fontChakra(ctx));
-        big.setTextSize(88f);
-        CyberStyle.drawGlitchText(c, battInt + "%", 36f, 160f, big, battColor, 2.2f);
+        big.setTypeface(CyberStyle.fontBold(ctx));
+        big.setTextSize(98f);
+        CyberStyle.drawGlitchText(c, battInt + "%", 36f, 162f, big, battInt <= 20 ? CyberStyle.RED : CyberStyle.TEXT, 2.2f);
 
-        Paint statP = new Paint(hdr);
-        statP.setTextSize(19f);
-        statP.setColor(charging ? CyberStyle.GREEN : CyberStyle.MUTED);
-        c.drawText(charging ? "PWR: CHG" : "PWR: BAT", 280f, 118f, statP);
+        Paint statP = new Paint(Paint.ANTI_ALIAS_FLAG);
+        statP.setTypeface(CyberStyle.fontMedium(ctx));
+        statP.setTextSize(23f);
+        statP.setLetterSpacing(0.06f);
+        statP.setColor(charging ? CyberStyle.CYAN : CyberStyle.MUTED);
+        c.drawText(charging ? "PWR: CHG" : "PWR: BAT", 282f, 114f, statP);
         statP.setColor(CyberStyle.TEXT);
-        c.drawText(String.format(Locale.US, "%.1f°C", temp10 / 10f), 280f, 148f, statP);
+        c.drawText(String.format(Locale.US, "%.1f°C", temp10 / 10f), 282f, 144f, statP);
         statP.setColor(CyberStyle.MUTED);
-        c.drawText(String.format(Locale.US, "%.2f V", voltMv / 1000f), 280f, 178f, statP);
+        c.drawText(String.format(Locale.US, "%.2f V", voltMv / 1000f), 282f, 174f, statP);
 
         CyberStyle.drawSegmentedBar(c, 36f, 190f, 408f, 22f, 16, battPct, battColor);
 
-        // RAM bar
-        Paint lbl = new Paint(hdr);
-        lbl.setTextSize(21f);
+        // RAM bar (Rajdhani SemiBold heading)
+        Paint lbl = new Paint(Paint.ANTI_ALIAS_FLAG);
+        lbl.setTypeface(CyberStyle.fontSemiBold(ctx));
+        lbl.setTextSize(24f);
+        lbl.setLetterSpacing(0.06f);
         lbl.setColor(CyberStyle.CYAN);
-        c.drawText("RAM // MEMORY", 36f, 266f, lbl);
+        c.drawText("RAM // MEMORY", 36f, 264f, lbl);
         lbl.setTextAlign(Paint.Align.RIGHT);
         lbl.setColor(CyberStyle.TEXT);
-        c.drawText(String.format(Locale.US, "%.1f / %.0f GB", ramUsedGb, ramTotGb), W - 36f, 266f, lbl);
-        CyberStyle.drawSegmentedBar(c, 36f, 282f, 408f, 20f, 16, ramFrac, CyberStyle.CYAN);
+        c.drawText(String.format(Locale.US, "%.1f / %.0f GB", ramUsedGb, ramTotGb), W - 36f, 264f, lbl);
+        CyberStyle.drawSegmentedBar(c, 36f, 280f, 408f, 20f, 16, ramFrac, CyberStyle.CYAN);
 
-        // Storage bar
+        // Storage bar (Rajdhani SemiBold heading)
         lbl.setTextAlign(Paint.Align.LEFT);
-        lbl.setColor(CyberStyle.YELLOW);
-        c.drawText("ROM // STORAGE", 36f, 354f, lbl);
+        lbl.setColor(CyberStyle.RED);
+        c.drawText("ROM // STORAGE", 36f, 352f, lbl);
         lbl.setTextAlign(Paint.Align.RIGHT);
         lbl.setColor(CyberStyle.TEXT);
-        c.drawText(String.format(Locale.US, "%.0f / %.0f GB", stUsedGb, stTotGb), W - 36f, 354f, lbl);
-        CyberStyle.drawSegmentedBar(c, 36f, 370f, 408f, 20f, 16, stFrac, CyberStyle.YELLOW);
+        c.drawText(String.format(Locale.US, "%.0f / %.0f GB", stUsedGb, stTotGb), W - 36f, 352f, lbl);
+        CyberStyle.drawSegmentedBar(c, 36f, 368f, 408f, 20f, 16, stFrac, CyberStyle.RED);
 
-        // Footer
-        Paint foot = new Paint(hdr);
-        foot.setTextSize(17f);
+        // Footer (Rajdhani Medium, larger #A9B4C8)
+        Paint foot = new Paint(Paint.ANTI_ALIAS_FLAG);
+        foot.setTypeface(CyberStyle.fontMedium(ctx));
+        foot.setTextSize(22f);
+        foot.setLetterSpacing(0.06f);
         foot.setColor(CyberStyle.MUTED);
         c.drawText("TAP TO RE-SCAN", 36f, 438f, foot);
         foot.setTextAlign(Paint.Align.RIGHT);
-        foot.setColor(CyberStyle.MAGENTA);
+        foot.setColor(CyberStyle.CYAN);
         c.drawText("HEALTH: OK", W - 36f, 438f, foot);
 
         return bmp;

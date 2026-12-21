@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root_neurallink"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#00000000">
+
+    <ImageView
+        android:id="@+id/img_neurallink"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@string/desc_neurallink"
+        android:scaleType="fitXY" />
+
+    <!-- Proportional 3x2 grid hitboxes matching the 1000 x 1040 Canvas panel -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:weightSum="1040">
+
+        <!-- Header (y = 0..108) -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="108" />
+
+        <!-- Row 1: PERPLEXITY | GEMINI | CLAUDE (y = 108..548) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="440"
+            android:orientation="horizontal"
+            android:weightSum="1000">
+
+            <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="34" />
+            <FrameLayout android:id="@+id/nl_slot_0" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="298" android:contentDescription="New chat with Perplexity" />
+            <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="19" />
+            <FrameLayout android:id="@+id/nl_slot_1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="298" android:contentDescription="New chat with Gemini" />
+            <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="19" />
+            <FrameLayout android:id="@+id/nl_slot_2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="298" android:contentDescription="New chat with Claude" />
+            <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="34" />
+        </LinearLayout>
+
+        <!-- Row gap (y = 548..572) -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="24" />
+
+        <!-- Row 2: CHATGPT | MUSE | GROK (y = 572..1012) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="440"
+            android:orientation="horizontal"
+            android:weightSum="1000">
+
+            <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="34" />
+            <FrameLayout android:id="@+id/nl_slot_3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="298" android:contentDescription="New chat with ChatGPT" />
+            <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="19" />
+            <FrameLayout android:id="@+id/nl_slot_4" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="298" android:contentDescription="New chat with Muse" />
+            <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="19" />
+            <FrameLayout android:id="@+id/nl_slot_5" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="298" android:contentDescription="New chat with Grok" />
+            <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="34" />
+        </LinearLayout>
+
+        <!-- Bottom margin (y = 1012..1040) -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="28" />
+    </LinearLayout>
+</FrameLayout>

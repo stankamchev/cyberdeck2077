@@ -46,58 +46,47 @@ public class NameplateWidgetProvider extends AppWidgetProvider {
         Bitmap bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(bmp);
 
-        CyberStyle.drawHudPanel(c, W, H, 8f, 34f, 4.5f);
+        CyberStyle.drawHudPanel(c, W, H, 8f, 24f, 4.5f);
 
-        // Top hazard bar left + telemetry tag right
-        CyberStyle.drawHazardStripes(c, 58f, 18f, 238f, 32f, CyberStyle.YELLOW, 12f);
+        // Unified Weather-style header: title at left (x=36), red stripes + SYS.ONLINE dot on right
+        CyberStyle.drawWidgetHeaderAt(ctx, c, W, 46f, 58f, CyberStyle.HDR_TEXT_SIZE,
+                "NETRUNNER ID // NC 2077",
+                true, CyberStyle.RED,
+                true, CyberStyle.CYAN,
+                "SYS.ONLINE", CyberStyle.CYAN,
+                true);
 
-        Paint meta = new Paint(Paint.ANTI_ALIAS_FLAG);
-        meta.setTypeface(CyberStyle.fontMono(ctx));
-        meta.setTextSize(20f);
-        meta.setColor(CyberStyle.MUTED);
-        meta.setLetterSpacing(0.10f);
-        c.drawText("NC // 2077.05   NETRUNNER ID", 256f, 33f, meta);
-
-        // Online green dot + tag
-        Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
-        dot.setColor(CyberStyle.GREEN);
-        c.drawCircle(805f, 26f, 6.5f, dot);
-        Paint onTxt = new Paint(meta);
-        onTxt.setColor(CyberStyle.GREEN);
-        c.drawText("SYS.ONLINE", 820f, 33f, onTxt);
-
-        // Left vertical electric-yellow bar
+        // Left vertical crimson & cyan accent bar
         Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG);
-        bar.setColor(CyberStyle.YELLOW);
-        c.drawRect(34f, 54f, 46f, 174f, bar);
+        bar.setColor(CyberStyle.RED);
+        c.drawRect(36f, 70f, 46f, 152f, bar);
         bar.setColor(CyberStyle.CYAN);
-        c.drawRect(34f, 180f, 46f, 196f, bar);
+        c.drawRect(36f, 158f, 46f, 170f, bar);
 
-        // Giant Cyberpunk callsign with subtle chromatic glitch edges
+        // Giant Cyberpunk callsign in Rajdhani Bold with subtle chromatic glitch edges
         String name = CyberStyle.callsign(ctx);
         Paint title = new Paint(Paint.ANTI_ALIAS_FLAG);
-        title.setTypeface(CyberStyle.fontChakra(ctx));
-        title.setTextSize(name.length() > 10 ? 78f : 104f);
+        title.setTypeface(CyberStyle.fontBold(ctx));
+        title.setTextSize(name.length() > 10 ? 84f : 112f);
         title.setLetterSpacing(0.14f);
         float textW = title.measureText(name);
         float tx = Math.max(70f, (W - textW) * 0.5f);
-        CyberStyle.drawGlitchText(c, name, tx, 152f, title, CyberStyle.YELLOW, 3.2f);
+        CyberStyle.drawGlitchText(c, name, tx, 150f, title, CyberStyle.TEXT, 3.0f);
 
-        // Subtle horizontal divider & bottom micro-code
+        // Subtle horizontal divider & larger brighter Rajdhani Medium footer
         Paint div = new Paint();
         div.setColor(CyberStyle.CONTROL);
-        c.drawRect(68f, 174f, W - 48f, 176f, div);
+        c.drawRect(36f, 168f, W - 36f, 170f, div);
 
-        Paint foot = new Paint(meta);
-        foot.setTextSize(18f);
+        Paint foot = new Paint(Paint.ANTI_ALIAS_FLAG);
+        foot.setTypeface(CyberStyle.fontMedium(ctx));
+        foot.setTextSize(22f);
+        foot.setLetterSpacing(0.08f);
         foot.setColor(CyberStyle.CYAN);
-        c.drawText("A059 // ASTEROIDS", 68f, 198f, foot);
+        c.drawText("A059 // ASTEROIDS", 36f, 198f, foot);
         foot.setColor(CyberStyle.MUTED);
         foot.setTextAlign(Paint.Align.RIGHT);
-        c.drawText("OS.5.0  ::  CYBERDECK HUD", W - 52f, 198f, foot);
-
-        // Bottom-right hazard micro strip
-        CyberStyle.drawHazardStripes(c, 420f, 186f, 590f, 196f, CyberStyle.RED, 10f);
+        c.drawText("OS.5.0  ::  CYBERDECK HUD", W - 36f, 198f, foot);
 
         return bmp;
     }

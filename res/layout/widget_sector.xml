@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root_sector"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#00000000">
+
+    <ImageView
+        android:id="@+id/img_sector"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@string/desc_sector"
+        android:scaleType="fitXY" />
+
+    <!-- 3 clean proportional tap zones: Header = Config, Map/Right-Footer = Google Maps, Left-Footer = Cycle Waypoint -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:weightSum="100">
+
+        <FrameLayout
+            android:id="@+id/sector_header_tap"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="18"
+            android:contentDescription="Open Sector Map setup and waypoints" />
+
+        <FrameLayout
+            android:id="@+id/sector_map_tap"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="55"
+            android:contentDescription="Navigate in Google Maps" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="27"
+            android:orientation="horizontal"
+            android:weightSum="100">
+
+            <FrameLayout
+                android:id="@+id/sector_eta_tap"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="56"
+                android:contentDescription="Cycle saved waypoint or refresh GPS" />
+
+            <FrameLayout
+                android:id="@+id/sector_nav_tap"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="44"
+                android:contentDescription="Launch Google Maps navigation" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

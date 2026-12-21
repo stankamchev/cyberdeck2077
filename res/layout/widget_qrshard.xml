@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root_qrshard"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#00000000">
+
+    <ImageView
+        android:id="@+id/img_qrshard"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@string/desc_qrshard"
+        android:scaleType="fitXY" />
+
+    <!-- Proportional hitboxes: header -> config, QR -> fullscreen scan, info -> cycle, button -> show/hide -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:weightSum="1000">
+
+        <!-- Header strip (15%): tap to open Hotspot/Wi-Fi shard settings -->
+        <FrameLayout
+            android:id="@+id/qr_header_tap"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="150"
+            android:contentDescription="Configure Hotspot and Wi-Fi QR shards" />
+
+        <!-- Main body (85%) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="850"
+            android:orientation="horizontal"
+            android:weightSum="1000">
+
+            <!-- Left QR code area (39%): tap for bright fullscreen scanner -->
+            <FrameLayout
+                android:id="@+id/qr_code_tap"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="390"
+                android:contentDescription="Open fullscreen QR scanner view" />
+
+            <!-- Right telemetry + action button (61%) -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="610"
+                android:orientation="vertical"
+                android:weightSum="1000">
+
+                <!-- Upper info / SSID area (60%): tap to switch saved shards -->
+                <FrameLayout
+                    android:id="@+id/qr_info_tap"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="600"
+                    android:contentDescription="Cycle saved Hotspot and Wi-Fi shards" />
+
+                <!-- Lower action button area (40%): TAP TO SHOW / HIDE / SCAN -->
+                <FrameLayout
+                    android:id="@+id/qr_action_tap"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="400"
+                    android:contentDescription="Show or hide QR code" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

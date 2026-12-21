@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root_quicktoggles"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#00000000">
+
+    <ImageView
+        android:id="@+id/img_quicktoggles"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@string/desc_quicktoggles"
+        android:scaleType="fitXY" />
+
+    <!-- Proportional hitboxes matching adaptive Cyberware Quick Toggles panel -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:weightSum="1000">
+
+        <!-- Header strip (15%) -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="150" />
+
+        <!-- 4 full-width equal toggle cards (73%) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="730"
+            android:orientation="horizontal"
+            android:weightSum="1000">
+
+            <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="24" />
+
+            <FrameLayout
+                android:id="@+id/qt_torch"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="228"
+                android:contentDescription="Toggle Torch flashlight" />
+
+            <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="13" />
+
+            <FrameLayout
+                android:id="@+id/qt_focus"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="228"
+                android:contentDescription="Toggle Focus Do Not Disturb" />
+
+            <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="14" />
+
+            <FrameLayout
+                android:id="@+id/qt_wifi"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="228"
+                android:contentDescription="Open Wi-Fi quick panel" />
+
+            <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="13" />
+
+            <FrameLayout
+                android:id="@+id/qt_location"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="228"
+                android:contentDescription="Toggle Location GPS" />
+
+            <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="24" />
+        </LinearLayout>
+
+        <!-- Footer strip (12%) -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="120" />
+    </LinearLayout>
+</FrameLayout>

@@ -35,13 +35,13 @@ public final class MainActivity extends Activity {
         TextView tag = text("NIGHT CITY // PERSONAL SYSTEM", 12, CyberStyle.CYAN, true);
         tag.setLetterSpacing(0.12f);
         page.addView(tag);
-        TextView title = text("CYBERDECK\n2077", 42, CyberStyle.YELLOW, true);
+        TextView title = text("CYBERDECK\n2077", 42, CyberStyle.TEXT, true);
         title.setTypeface(CyberStyle.fontChakra(this));
         title.setLineSpacing(-dp(3), 1f);
         LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(-1, -2);
         titleLp.topMargin = dp(7);
         page.addView(title, titleLp);
-        TextView intro = text("A custom icon pack and seven live home-screen HUD widgets for your Nothing Phone.", 16, CyberStyle.TEXT, false);
+        TextView intro = text("A custom icon pack and eleven live home-screen HUD widgets for your Nothing Phone.", 16, CyberStyle.TEXT, false);
         intro.setLineSpacing(dp(3), 1f);
         LinearLayout.LayoutParams introLp = new LinearLayout.LayoutParams(-1, -2);
         introLp.topMargin = dp(10);
@@ -55,6 +55,10 @@ public final class MainActivity extends Activity {
         card(page, "NETRUNNER QUICK DECK", "4 × 1   •   AI, mail, maps, media and settings");
         card(page, "STEP COUNTER", "2 × 2   •   Daily steps from the phone motion sensor");
         card(page, "RADIO // NIGHT FM", "4 × 2   •   All 15 Cyberpunk 2077 radio stations with live animated EQ");
+        card(page, "SECTOR // MAP", "2 × 2 → 4 × 2   •   Live GPS Kiroshi minimap, waypoints, drive/walk ETA & Google Maps");
+        card(page, "CYBERWARE // QUICK TOGGLES", "4 × 2   •   Torch, Focus (DND), 5G/Wi-Fi and Location (GPS) HUD switches");
+        card(page, "NEURAL LINK // SELECT AI", "4 × 3 → 4 × 4   •   Perplexity, Gemini, Claude, ChatGPT, Muse & Grok launcher");
+        card(page, "DATA SHARD // QR", "4 × 2   •   Scannable Hotspot & Wi-Fi QR code with privacy auto-hide & fullscreen scan");
 
         section(page, "02 // ADD A WIDGET");
         TextView how = text("Long-press an empty area on the home screen → Widgets → Cyberdeck 2077. Drag a panel onto the page. Tap the weather or vitals panel to refresh it.", 15, CyberStyle.TEXT, false);
@@ -79,12 +83,36 @@ public final class MainActivity extends Activity {
         accessLp.topMargin = dp(12);
         page.addView(stepAccess, accessLp);
 
+        TextView sectorBtn = text("CONFIGURE SECTOR // MAP WAYPOINTS", 14, CyberStyle.RED, true);
+        sectorBtn.setPadding(dp(13), dp(12), dp(13), dp(12));
+        GradientDrawable sectorBg = new GradientDrawable();
+        sectorBg.setColor(0xff1f0c14);
+        sectorBg.setStroke(dp(1), CyberStyle.RED);
+        sectorBg.setCornerRadius(dp(3));
+        sectorBtn.setBackground(sectorBg);
+        sectorBtn.setOnClickListener(v -> startActivity(new Intent(this, SectorConfigActivity.class)));
+        LinearLayout.LayoutParams secLp = new LinearLayout.LayoutParams(-1, -2);
+        secLp.topMargin = dp(10);
+        page.addView(sectorBtn, secLp);
+
+        TextView qrBtn = text("CONFIGURE DATA SHARD // HOTSPOT & WI-FI QR", 14, CyberStyle.CYAN, true);
+        qrBtn.setPadding(dp(13), dp(12), dp(13), dp(12));
+        GradientDrawable qrBg = new GradientDrawable();
+        qrBg.setColor(0xff0e1b28);
+        qrBg.setStroke(dp(1), CyberStyle.CYAN);
+        qrBg.setCornerRadius(dp(3));
+        qrBtn.setBackground(qrBg);
+        qrBtn.setOnClickListener(v -> startActivity(new Intent(this, QrShardConfigActivity.class)));
+        LinearLayout.LayoutParams qrLp = new LinearLayout.LayoutParams(-1, -2);
+        qrLp.topMargin = dp(10);
+        page.addView(qrBtn, qrLp);
+
         section(page, "03 // CUSTOM ICONS");
         TextView icons = text("The pack includes 63 matching app icons. Nothing OS 5's Add button sent this pack to a Play Store search, so the launcher did not apply it. The pack remains available to launchers that support the ADW/Nova icon-pack format.", 15, CyberStyle.TEXT, false);
         icons.setLineSpacing(dp(5), 1f);
         page.addView(icons);
 
-        TextView footer = text("SYSTEM COLORS  //  #F2E600  •  WALLPAPER  //  NIGHT CITY", 11, CyberStyle.MUTED, true);
+        TextView footer = text("NEURAL LINK THEME  //  #FF2D55 • #00E5FF  •  NIGHT CITY", 11, CyberStyle.MUTED, true);
         footer.setLetterSpacing(0.04f);
         LinearLayout.LayoutParams footLp = new LinearLayout.LayoutParams(-1, -2);
         footLp.topMargin = dp(30);
@@ -100,7 +128,7 @@ public final class MainActivity extends Activity {
         v.setText(value);
         v.setTextSize(size);
         v.setTextColor(color);
-        v.setTypeface(mono ? Typeface.MONOSPACE : Typeface.DEFAULT);
+        v.setTypeface(mono ? CyberStyle.fontSemiBold(this) : CyberStyle.fontMedium(this));
         return v;
     }
 
@@ -117,7 +145,7 @@ public final class MainActivity extends Activity {
     }
 
     private void section(LinearLayout parent, String label) {
-        TextView t = text(label, 13, CyberStyle.YELLOW, true);
+        TextView t = text(label, 13, CyberStyle.RED, true);
         t.setLetterSpacing(0.06f);
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
         p.topMargin = dp(28);
@@ -131,7 +159,7 @@ public final class MainActivity extends Activity {
         box.setPadding(dp(14), dp(11), dp(14), dp(11));
         GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 new int[]{0xff111521, 0xff090b12});
-        bg.setStroke(dp(1), 0xff293044);
+        bg.setStroke(dp(1), 0x55ff2d55);
         bg.setCornerRadius(dp(3));
         box.setBackground(bg);
         TextView h = text(heading, 14, CyberStyle.CYAN, true);

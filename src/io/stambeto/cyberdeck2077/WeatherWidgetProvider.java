@@ -119,7 +119,7 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         Bitmap bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(bmp);
 
-        CyberStyle.drawHudPanel(c, W, H, 8f, 34f, 4.5f);
+        CyberStyle.drawHudPanel(c, W, H, 8f, 24f, 4.5f);
         SharedPreferences sp = CyberStyle.prefs(ctx);
         int temp = sp.getInt("wx_temp", 16);
         int hum = sp.getInt("wx_hum", 66);
@@ -129,95 +129,194 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         int tmin = sp.getInt("wx_min", 8);
         boolean has = sp.getBoolean("wx_has", false);
 
-        Paint mono = new Paint(Paint.ANTI_ALIAS_FLAG);
-        mono.setTypeface(CyberStyle.fontMono(ctx));
-        mono.setTextSize(20f);
-        mono.setColor(CyberStyle.CYAN);
-        mono.setLetterSpacing(0.10f);
-        c.drawText("WX // " + CyberStyle.city(ctx), 36f, 52f, mono);
+        // Unified Weather-style header: left title, right red stripes + status dot
+        CyberStyle.drawWidgetHeader(ctx, c, W,
+                "WX // " + CyberStyle.city(ctx),
+                true, CyberStyle.RED,
+                true, has ? CyberStyle.CYAN : CyberStyle.RED,
+                null, 0,
+                true);
 
-        Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
-        dot.setColor(has ? CyberStyle.GREEN : CyberStyle.AMBER);
-        c.drawCircle(436f, 44f, 7f, dot);
+        // Crisp angular geometric weather icon on top-right
+        drawAngularWeatherIcon(c, 356f, 152f, code);
 
-        Paint div = new Paint();
-        div.setColor(CyberStyle.CONTROL);
-        c.drawRect(34f, 66f, W - 34f, 69f, div);
-
-        // Crisp geometric sun/cloud icon on top-right
-        Paint iconP = new Paint(Paint.ANTI_ALIAS_FLAG);
-        iconP.setStyle(Paint.Style.STROKE);
-        iconP.setStrokeWidth(7f);
-        iconP.setColor(code <= 1 ? CyberStyle.YELLOW : CyberStyle.CYAN);
-        float ix = 356f, iy = 158f;
-        if (code <= 1) {
-            c.drawCircle(ix, iy, 30f, iconP);
-            for (int a = 0; a < 8; a++) {
-                double rad = Math.toRadians(a * 45);
-                c.drawLine(ix + (float) Math.cos(rad) * 42f, iy + (float) Math.sin(rad) * 42f,
-                        ix + (float) Math.cos(rad) * 58f, iy + (float) Math.sin(rad) * 58f, iconP);
-            }
-        } else {
-            Path cloud = new Path();
-            cloud.moveTo(ix - 48f, iy + 22f);
-            cloud.lineTo(ix + 48f, iy + 22f);
-            cloud.lineTo(ix + 54f, iy + 2f);
-            cloud.lineTo(ix + 22f, iy - 22f);
-            cloud.lineTo(ix - 18f, iy - 26f);
-            cloud.lineTo(ix - 48f, iy - 2f);
-            cloud.close();
-            c.drawPath(cloud, iconP);
-            if (code >= 50) {
-                Paint r = new Paint(iconP);
-                r.setStrokeWidth(5f);
-                r.setColor(CyberStyle.YELLOW);
-                c.drawLine(ix - 24f, iy + 32f, ix - 34f, iy + 50f, r);
-                c.drawLine(ix, iy + 32f, ix - 10f, iy + 50f, r);
-                c.drawLine(ix + 24f, iy + 32f, ix + 14f, iy + 50f, r);
-            }
-        }
-
-        // Giant electric yellow temperature
+        // Giant crisp ice-white temperature in Rajdhani Bold
         Paint big = new Paint(Paint.ANTI_ALIAS_FLAG);
-        big.setTypeface(CyberStyle.fontChakra(ctx));
-        big.setTextSize(128f);
-        CyberStyle.drawGlitchText(c, temp + "°", 36f, 206f, big, CyberStyle.YELLOW, 2.8f);
+        big.setTypeface(CyberStyle.fontBold(ctx));
+        big.setTextSize(134f);
+        CyberStyle.drawGlitchText(c, temp + "°", 36f, 206f, big, CyberStyle.TEXT, 2.8f);
 
-        // Condition banner
-        Path band = CyberStyle.chamferPath(36f, 232f, 270f, 270f, 8f);
+        // Condition banner (Rajdhani SemiBold)
+        Path band = CyberStyle.chamferPath(36f, 224f, 276f, 266f, 8f);
         Paint bp = new Paint(Paint.ANTI_ALIAS_FLAG);
         bp.setColor(CyberStyle.CONTROL);
         c.drawPath(band, bp);
-        Paint cond = new Paint(mono);
-        cond.setTextSize(20f);
+        Paint cond = new Paint(Paint.ANTI_ALIAS_FLAG);
+        cond.setTypeface(CyberStyle.fontSemiBold(ctx));
+        cond.setTextSize(23f);
+        cond.setLetterSpacing(0.08f);
         cond.setColor(CyberStyle.TEXT);
-        c.drawText(codeLabel(code), 52f, 258f, cond);
+        c.drawText(codeLabel(code), 52f, 253f, cond);
 
-        // Telemetry grid
-        Paint lbl = new Paint(mono);
-        lbl.setTextSize(18f);
+        // Telemetry grid (Rajdhani Medium #A9B4C8 labels + Rajdhani SemiBold values)
+        Paint lbl = new Paint(Paint.ANTI_ALIAS_FLAG);
+        lbl.setTypeface(CyberStyle.fontMedium(ctx));
+        lbl.setTextSize(22f);
+        lbl.setLetterSpacing(0.08f);
         lbl.setColor(CyberStyle.MUTED);
-        Paint val = new Paint(mono);
-        val.setTextSize(28f);
-        val.setColor(CyberStyle.CYAN);
 
-        c.drawText("RANGE", 36f, 324f, lbl);
+        Paint val = new Paint(Paint.ANTI_ALIAS_FLAG);
+        val.setTypeface(CyberStyle.fontSemiBold(ctx));
+        val.setTextSize(32f);
+        val.setLetterSpacing(0.04f);
+
+        c.drawText("RANGE", 36f, 314f, lbl);
         val.setColor(CyberStyle.TEXT);
-        c.drawText(tmax + "° / " + tmin + "°", 36f, 358f, val);
+        c.drawText(tmax + "° / " + tmin + "°", 36f, 350f, val);
 
-        c.drawText("HUMIDITY", 256f, 324f, lbl);
+        c.drawText("HUMIDITY", 256f, 314f, lbl);
         val.setColor(CyberStyle.CYAN);
-        c.drawText(hum + "%", 256f, 358f, val);
+        c.drawText(hum + "%", 256f, 350f, val);
 
-        c.drawText("WIND SPD", 36f, 404f, lbl);
-        val.setColor(CyberStyle.YELLOW);
-        c.drawText(wind + " km/h", 36f, 438f, val);
+        c.drawText("WIND SPD", 36f, 398f, lbl);
+        val.setColor(CyberStyle.TEXT);
+        c.drawText(wind + " km/h", 36f, 434f, val);
 
         lbl.setTextAlign(Paint.Align.RIGHT);
-        lbl.setColor(has ? CyberStyle.GREEN : CyberStyle.AMBER);
+        lbl.setColor(has ? CyberStyle.CYAN : CyberStyle.RED);
         c.drawText(has ? "LIVE FEED" : "TAP SYNC", W - 36f, 434f, lbl);
 
-        CyberStyle.drawHazardStripes(c, 286f, 392f, 444f, 404f, CyberStyle.YELLOW, 10f);
+        CyberStyle.drawHazardStripes(c, 290f, 390f, 444f, 402f, CyberStyle.RED, 9f);
         return bmp;
+    }
+
+    /** Crisp angular faceted Cyberpunk weather icons (cyan outline, matching faceted geometry). */
+    private static void drawAngularWeatherIcon(Canvas c, float ix, float iy, int code) {
+        Paint outline = new Paint(Paint.ANTI_ALIAS_FLAG);
+        outline.setStyle(Paint.Style.STROKE);
+        outline.setStrokeWidth(6.5f);
+        outline.setStrokeJoin(Paint.Join.MITER);
+        outline.setStrokeCap(Paint.Cap.SQUARE);
+        outline.setColor(CyberStyle.CYAN);
+
+        if (code == 0) {
+            // Clear sky: faceted octagon sun + 8 angular rays
+            drawAngularOctagon(c, ix, iy, 28f, outline);
+            for (int a = 0; a < 8; a++) {
+                double rad = Math.toRadians(a * 45);
+                float r0 = (a % 2 == 0) ? 39f : 37f;
+                float r1 = (a % 2 == 0) ? 56f : 49f;
+                c.drawLine(ix + (float) Math.cos(rad) * r0, iy + (float) Math.sin(rad) * r0,
+                        ix + (float) Math.cos(rad) * r1, iy + (float) Math.sin(rad) * r1, outline);
+            }
+        } else if (code == 1 || code == 2) {
+            // Partly cloudy: faceted sun peeking behind upper-right of angular 3-bump cloud
+            float sx = ix + 24f, sy = iy - 22f;
+            Paint sunP = new Paint(outline);
+            sunP.setStrokeWidth(5f);
+            drawAngularOctagon(c, sx, sy, 18f, sunP);
+            int[] angles = {-90, -45, 0, 45};
+            for (int deg : angles) {
+                double rad = Math.toRadians(deg);
+                c.drawLine(sx + (float) Math.cos(rad) * 26f, sy + (float) Math.sin(rad) * 26f,
+                        sx + (float) Math.cos(rad) * 35f, sy + (float) Math.sin(rad) * 35f, sunP);
+            }
+            // Mask behind cloud so sun rays cleanly sit behind the faceted cloud
+            Path cloud = buildAngularCloud(ix - 6f, iy + 6f, 0.94f);
+            Paint mask = new Paint(Paint.ANTI_ALIAS_FLAG);
+            mask.setStyle(Paint.Style.FILL);
+            mask.setColor(0xFF0A0F1C);
+            c.drawPath(cloud, mask);
+            c.drawPath(cloud, outline);
+        } else if (code <= 3) {
+            // Cloudy / Overcast: unmistakable angular faceted cloud (flat bottom + 3 faceted bumps)
+            c.drawPath(buildAngularCloud(ix, iy + 4f, 1.0f), outline);
+        } else if (code <= 48) {
+            // Fog / Mist: angular cloud + 3 stepped horizontal mist bars
+            c.drawPath(buildAngularCloud(ix, iy - 6f, 0.88f), outline);
+            Paint mist = new Paint(outline);
+            mist.setStrokeWidth(5f);
+            c.drawLine(ix - 42f, iy + 28f, ix + 26f, iy + 28f, mist);
+            c.drawLine(ix - 26f, iy + 41f, ix + 44f, iy + 41f, mist);
+            c.drawLine(ix - 38f, iy + 54f, ix + 18f, iy + 54f, mist);
+        } else if (code <= 67 || (code >= 80 && code <= 82)) {
+            // Rain / Showers: angular cloud + crisp diagonal cyan rain streaks
+            c.drawPath(buildAngularCloud(ix, iy - 8f, 0.92f), outline);
+            Paint drop = new Paint(outline);
+            drop.setStrokeWidth(5f);
+            drop.setColor(CyberStyle.CYAN);
+            c.drawLine(ix - 28f, iy + 25f, ix - 36f, iy + 45f, drop);
+            c.drawLine(ix - 4f, iy + 25f, ix - 12f, iy + 49f, drop);
+            c.drawLine(ix + 20f, iy + 25f, ix + 12f, iy + 45f, drop);
+        } else if (code <= 77) {
+            // Snow: angular cloud + 3 crisp faceted diamond snowflakes
+            c.drawPath(buildAngularCloud(ix, iy - 8f, 0.92f), outline);
+            Paint flake = new Paint(outline);
+            flake.setStrokeWidth(4.5f);
+            flake.setColor(CyberStyle.TEXT);
+            drawDiamondFlake(c, ix - 26f, iy + 36f, 7f, flake);
+            drawDiamondFlake(c, ix, iy + 44f, 7f, flake);
+            drawDiamondFlake(c, ix + 26f, iy + 36f, 7f, flake);
+        } else {
+            // Storm: angular cloud + sharp angular lightning bolt
+            c.drawPath(buildAngularCloud(ix, iy - 10f, 0.92f), outline);
+            Paint bolt = new Paint(outline);
+            bolt.setStrokeWidth(5.5f);
+            bolt.setColor(CyberStyle.RED);
+            Path zig = new Path();
+            zig.moveTo(ix + 6f, iy + 18f);
+            zig.lineTo(ix - 10f, iy + 36f);
+            zig.lineTo(ix + 4f, iy + 36f);
+            zig.lineTo(ix - 8f, iy + 56f);
+            c.drawPath(zig, bolt);
+        }
+    }
+
+    /** Recognizable angular faceted cloud: flat bottom, 3 distinct faceted bumps on top, chamfered ends. */
+    private static Path buildAngularCloud(float cx, float cy, float s) {
+        Path p = new Path();
+        // Flat horizontal bottom
+        p.moveTo(cx - 46f * s, cy + 20f * s);
+        // Left chamfered rise -> Bump 1 (left shoulder)
+        p.lineTo(cx - 56f * s, cy + 10f * s);
+        p.lineTo(cx - 56f * s, cy - 2f * s);
+        p.lineTo(cx - 44f * s, cy - 14f * s);
+        p.lineTo(cx - 26f * s, cy - 14f * s);
+        // Valley into Bump 2 (tall center dome)
+        p.lineTo(cx - 20f * s, cy - 8f * s);
+        p.lineTo(cx - 10f * s, cy - 28f * s);
+        p.lineTo(cx + 16f * s, cy - 28f * s);
+        // Valley into Bump 3 (right shoulder)
+        p.lineTo(cx + 26f * s, cy - 10f * s);
+        p.lineTo(cx + 42f * s, cy - 10f * s);
+        // Right chamfered drop -> flat bottom
+        p.lineTo(cx + 54f * s, cy + 2f * s);
+        p.lineTo(cx + 54f * s, cy + 11f * s);
+        p.lineTo(cx + 45f * s, cy + 20f * s);
+        p.close();
+        return p;
+    }
+
+    private static void drawAngularOctagon(Canvas c, float cx, float cy, float r, Paint p) {
+        Path oct = new Path();
+        for (int i = 0; i < 8; i++) {
+            double rad = Math.toRadians(i * 45.0 + 22.5);
+            float x = cx + (float) Math.cos(rad) * r;
+            float y = cy + (float) Math.sin(rad) * r;
+            if (i == 0) oct.moveTo(x, y);
+            else oct.lineTo(x, y);
+        }
+        oct.close();
+        c.drawPath(oct, p);
+    }
+
+    private static void drawDiamondFlake(Canvas c, float cx, float cy, float r, Paint p) {
+        Path d = new Path();
+        d.moveTo(cx, cy - r);
+        d.lineTo(cx + r, cy);
+        d.lineTo(cx, cy + r);
+        d.lineTo(cx - r, cy);
+        d.close();
+        c.drawPath(d, p);
     }
 }

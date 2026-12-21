@@ -58,61 +58,80 @@ public class ClockCalendarWidgetProvider extends AppWidgetProvider {
         Bitmap bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(bmp);
 
-        CyberStyle.drawHudPanel(c, W, H, 8f, 40f, 5f);
+        CyberStyle.drawHudPanel(c, W, H, 8f, 24f, 4.5f);
 
-        // Top HUD header strip
-        CyberStyle.drawHazardStripes(c, 58f, 20f, 195f, 34f, CyberStyle.YELLOW, 12f);
+        // Unified Weather-style header: left title (x=36), right red stripes + cyan dot + SYNC
+        CyberStyle.drawWidgetHeader(ctx, c, W,
+                "CHRONO // " + CyberStyle.city(ctx),
+                true, CyberStyle.RED,
+                true, CyberStyle.CYAN,
+                "TIME.SYNC", CyberStyle.CYAN,
+                true);
 
-        Paint mono = new Paint(Paint.ANTI_ALIAS_FLAG);
-        mono.setTypeface(CyberStyle.fontMono(ctx));
-        mono.setTextSize(20f);
-        mono.setColor(CyberStyle.CYAN);
-        mono.setLetterSpacing(0.08f);
-        c.drawText("CHRONO // " + CyberStyle.city(ctx), 214f, 34f, mono);
-
-        // Divider between live TextClock (left) and mini calendar (right)
+        // Divider between live clock (left) and mini calendar (right)
         Paint div = new Paint();
         div.setColor(CyberStyle.CONTROL);
-        c.drawRect(518f, 56f, 522f, H - 56f, div);
+        c.drawRect(518f, 82f, 521f, H - 36f, div);
         Paint tick = new Paint();
-        tick.setColor(CyberStyle.YELLOW);
-        c.drawRect(516f, 70f, 524f, 130f, tick);
-        tick.setColor(CyberStyle.MAGENTA);
-        c.drawRect(516f, H - 110f, 524f, H - 70f, tick);
+        tick.setColor(CyberStyle.CYAN);
+        c.drawRect(516f, 88f, 523f, 138f, tick);
+        tick.setColor(CyberStyle.RED);
+        c.drawRect(516f, H - 88f, 523f, H - 48f, tick);
 
-        // Left side decorative footer tags underneath TextClock
-        Paint sub = new Paint(mono);
-        sub.setTextSize(19f);
-        sub.setColor(CyberStyle.MUTED);
-        c.drawText("SECTOR // 01   TIME.SYNC", 42f, H - 62f, sub);
-        CyberStyle.drawSegmentedBar(c, 42f, H - 46f, 390f, 12f, 16, 0.72f, CyberStyle.YELLOW);
-
-        // Right side: Full Month Calendar rendered in Cyberpunk 2077 style
+        // Left side: Live Rajdhani Bold digital clock + Rajdhani Medium date line
         Calendar cal = Calendar.getInstance();
+        String timeStr = new SimpleDateFormat("HH:mm", Locale.US).format(cal.getTime());
+        String dateStr = new SimpleDateFormat("EEE // dd MMM yyyy", Locale.US)
+                .format(cal.getTime()).toUpperCase(Locale.US);
+
+        Paint clkP = new Paint(Paint.ANTI_ALIAS_FLAG);
+        clkP.setTypeface(CyberStyle.fontBold(ctx));
+        clkP.setTextSize(172f);
+        clkP.setLetterSpacing(0.03f);
+        CyberStyle.drawGlitchText(c, timeStr, 36f, 244f, clkP, CyberStyle.TEXT, 3.0f);
+
+        Paint dateP = new Paint(Paint.ANTI_ALIAS_FLAG);
+        dateP.setTypeface(CyberStyle.fontMedium(ctx));
+        dateP.setTextSize(34f);
+        dateP.setLetterSpacing(0.08f);
+        dateP.setColor(CyberStyle.MUTED);
+        c.drawText(dateStr, 40f, 304f, dateP);
+
+        // Left side decorative footer tags underneath date (Rajdhani Medium, larger #A9B4C8)
+        Paint sub = new Paint(Paint.ANTI_ALIAS_FLAG);
+        sub.setTypeface(CyberStyle.fontMedium(ctx));
+        sub.setTextSize(23f);
+        sub.setLetterSpacing(0.08f);
+        sub.setColor(CyberStyle.MUTED);
+        c.drawText("SECTOR // 01   LIVE CHRONO", 36f, H - 56f, sub);
+        CyberStyle.drawSegmentedBar(c, 36f, H - 40f, 420f, 12f, 16, 0.72f, CyberStyle.CYAN);
+
+        // Right side: Full Month Calendar rendered in Rajdhani
         int today = cal.get(Calendar.DAY_OF_MONTH);
         int maxDay = cal.getActualMaximum(Calendar.DAY_OF_MONTH);
         String monthLabel = new SimpleDateFormat("MMMM // yyyy", Locale.US).format(cal.getTime()).toUpperCase(Locale.US);
 
         Paint mTitle = new Paint(Paint.ANTI_ALIAS_FLAG);
-        mTitle.setTypeface(CyberStyle.fontChakra(ctx));
+        mTitle.setTypeface(CyberStyle.fontSemiBold(ctx));
         mTitle.setTextSize(30f);
-        mTitle.setColor(CyberStyle.YELLOW);
-        mTitle.setLetterSpacing(0.10f);
-        c.drawText(monthLabel, 550f, 90f, mTitle);
+        mTitle.setColor(CyberStyle.TEXT);
+        mTitle.setLetterSpacing(0.08f);
+        c.drawText(monthLabel, 548f, 108f, mTitle);
 
         Paint mLine = new Paint();
-        mLine.setColor(CyberStyle.YELLOW);
-        c.drawRect(550f, 102f, 948f, 105f, mLine);
+        mLine.setColor(CyberStyle.RED);
+        c.drawRect(548f, 118f, 956f, 121f, mLine);
 
-        // Weekday headers (Mon-Sun)
+        // Weekday headers (Mon-Sun) in Rajdhani Medium
         String[] days = {"M", "T", "W", "T", "F", "S", "S"};
-        Paint hdr = new Paint(mono);
-        hdr.setTextSize(20f);
+        Paint hdr = new Paint(Paint.ANTI_ALIAS_FLAG);
+        hdr.setTypeface(CyberStyle.fontMedium(ctx));
+        hdr.setTextSize(23f);
         hdr.setTextAlign(Paint.Align.CENTER);
         hdr.setColor(CyberStyle.CYAN);
         float startX = 562f, colW = 58f;
         for (int i = 0; i < 7; i++) {
-            c.drawText(days[i], startX + i * colW + 16f, 140f, hdr);
+            c.drawText(days[i], startX + i * colW + 16f, 154f, hdr);
         }
 
         // First day offset (Mon = 0 .. Sun = 6)
@@ -122,19 +141,19 @@ public class ClockCalendarWidgetProvider extends AppWidgetProvider {
         int offset = (dow == Calendar.SUNDAY) ? 6 : (dow - 2);
 
         Paint dayP = new Paint(Paint.ANTI_ALIAS_FLAG);
-        dayP.setTypeface(CyberStyle.fontRajdhani(ctx));
-        dayP.setTextSize(28f);
+        dayP.setTypeface(CyberStyle.fontSemiBold(ctx));
+        dayP.setTextSize(29f);
         dayP.setTextAlign(Paint.Align.CENTER);
 
         int row = 0, col = offset;
-        float rowStartY = 186f, rowH = 44f;
+        float rowStartY = 198f, rowH = 42f;
         for (int d = 1; d <= maxDay; d++) {
             float cx = startX + col * colW + 16f;
             float cy = rowStartY + row * rowH;
             if (d == today) {
                 Path box = CyberStyle.chamferPath(cx - 21f, cy - 26f, cx + 21f, cy + 10f, 6f);
                 Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
-                bg.setColor(CyberStyle.YELLOW);
+                bg.setColor(CyberStyle.CYAN);
                 c.drawPath(box, bg);
                 dayP.setColor(CyberStyle.BG_DEEP);
             } else if (col >= 5) {

@@ -4,12 +4,12 @@
     <color name="bg_deep">#040509</color>
     <color name="panel">#111521</color>
     <color name="control">#293044</color>
-    <color name="text_main">#f5f0d0</color>
-    <color name="text_muted">#9b987f</color>
+    <color name="text_main">#ebf4fa</color>
+    <color name="text_muted">#a9b4c8</color>
     <color name="yellow">#f2e600</color>
     <color name="cyan">#00e5ff</color>
     <color name="magenta">#ff3ea5</color>
     <color name="red">#ff2d55</color>
-    <color name="green">#91db70</color>
-    <color name="amber">#ffb000</color>
+    <color name="green">#00e5ff</color>
+    <color name="amber">#ff2d55</color>
 </resources>

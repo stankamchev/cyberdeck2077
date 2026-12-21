@@ -18,7 +18,7 @@ public class QuickDeckWidgetProvider extends AppWidgetProvider {
     private static final String[] LABELS = {"AI", "MAIL", "MAPS", "MEDIA", "SYS"};
     private static final String[] CODES  = {"01", "02", "03", "04", "05"};
     private static final int[] ACCENTS   = {
-            CyberStyle.YELLOW, CyberStyle.CYAN, CyberStyle.GREEN, CyberStyle.MAGENTA, CyberStyle.YELLOW
+            CyberStyle.CYAN, CyberStyle.RED, CyberStyle.CYAN, CyberStyle.RED, CyberStyle.CYAN
     };
     private static final int[] SLOT_IDS  = {R.id.slot_0, R.id.slot_1, R.id.slot_2, R.id.slot_3, R.id.slot_4};
 
@@ -85,14 +85,14 @@ public class QuickDeckWidgetProvider extends AppWidgetProvider {
         stroke.setStrokeWidth(2.6f);
 
         Paint lbl = new Paint(Paint.ANTI_ALIAS_FLAG);
-        lbl.setTypeface(CyberStyle.fontChakra(ctx));
-        lbl.setTextSize(34f);
+        lbl.setTypeface(CyberStyle.fontBold(ctx));
+        lbl.setTextSize(38f);
         lbl.setTextAlign(Paint.Align.CENTER);
         lbl.setLetterSpacing(0.08f);
 
         Paint code = new Paint(Paint.ANTI_ALIAS_FLAG);
-        code.setTypeface(CyberStyle.fontMono(ctx));
-        code.setTextSize(16f);
+        code.setTypeface(CyberStyle.fontMedium(ctx));
+        code.setTextSize(22f);
 
         for (int i = 0; i < 5; i++) {
             float x0 = padX + i * (slotW + gap);
@@ -112,7 +112,7 @@ public class QuickDeckWidgetProvider extends AppWidgetProvider {
             code.setColor(CyberStyle.MUTED);
             c.drawText("[" + CODES[i] + "]", x0 + 18f, y0 + 36f, code);
 
-            lbl.setColor(i == 0 || i == 4 ? CyberStyle.YELLOW : CyberStyle.TEXT);
+            lbl.setColor(CyberStyle.TEXT);
             c.drawText(LABELS[i], (x0 + x1) * 0.5f, y1 - 38f, lbl);
 
             // Bottom micro bar

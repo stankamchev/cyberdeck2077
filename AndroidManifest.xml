@@ -1,15 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="io.stambeto.cyberdeck2077"
-    android:versionCode="5"
-    android:versionName="1.4.0">
+    android:versionCode="11"
+    android:versionName="1.10.0">
 
     <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="35" />
 
     <!-- Only used to fetch public weather telemetry for Burgas from api.open-meteo.com -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
 
     <queries>
         <intent>
@@ -19,6 +26,7 @@
     </queries>
 
     <application
+        android:name=".CyberdeckApp"
         android:label="Cyberdeck 2077"
         android:icon="@drawable/ic_cp_cyberdeck"
         android:roundIcon="@drawable/ic_cp_cyberdeck"
@@ -68,6 +76,37 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".SectorConfigActivity"
+            android:exported="true"
+            android:label="SECTOR // MAP"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+
+        <activity
+            android:name=".QrShardConfigActivity"
+            android:exported="true"
+            android:label="DATA SHARD // QR"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+
+        <activity
+            android:name=".QrShardScanActivity"
+            android:exported="false"
+            android:label="QR SCANNER" />
+
+        <activity
+            android:name=".QuickToggleBridgeActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <activity
+            android:name=".NeuralLinkLaunchActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <service
             android:name=".RadioMediaListenerService"
@@ -163,6 +202,7 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="io.stambeto.cyberdeck2077.REFRESH_STEPS" />
+                <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
                 <action android:name="android.intent.action.DATE_CHANGED" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
@@ -187,6 +227,77 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_radio_info" />
+        </receiver>
+
+        <!-- Widget 8: Cyber // Sector Map (2x2 -> 4x2 resizable) -->
+        <receiver
+            android:name=".SectorMapWidgetProvider"
+            android:exported="true"
+            android:label="CYBER // Sector Map">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="io.stambeto.cyberdeck2077.SECTOR_REFRESH" />
+                <action android:name="io.stambeto.cyberdeck2077.SECTOR_CYCLE" />
+                <action android:name="io.stambeto.cyberdeck2077.SECTOR_NAVIGATE" />
+                <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
+                <action android:name="android.location.MODE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_sector_info" />
+        </receiver>
+
+        <!-- Widget 9: Cyberware // Quick Toggles (4x2) -->
+        <receiver
+            android:name=".QuickTogglesWidgetProvider"
+            android:exported="true"
+            android:label="CYBER // Quick Toggles">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="io.stambeto.cyberdeck2077.QT_TORCH" />
+                <action android:name="io.stambeto.cyberdeck2077.QT_FOCUS" />
+                <action android:name="io.stambeto.cyberdeck2077.QT_WIFI" />
+                <action android:name="io.stambeto.cyberdeck2077.QT_LOCATION" />
+                <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
+                <action android:name="android.app.action.INTERRUPTION_FILTER_CHANGED" />
+                <action android:name="android.net.wifi.WIFI_STATE_CHANGED" />
+                <action android:name="android.location.MODE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_quicktoggles_info" />
+        </receiver>
+
+        <!-- Widget 10: Neural Link // Select AI (4x3 -> 4x4) -->
+        <receiver
+            android:name=".NeuralLinkWidgetProvider"
+            android:exported="true"
+            android:label="CYBER // Neural Link">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="io.stambeto.cyberdeck2077.NL_LAUNCH" />
+                <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_neurallink_info" />
+        </receiver>
+
+        <!-- Widget 11: Data Shard // QR (4x2) -->
+        <receiver
+            android:name=".QrShardWidgetProvider"
+            android:exported="true"
+            android:label="CYBER // Data Shard QR">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="io.stambeto.cyberdeck2077.QR_TOGGLE_SHOW" />
+                <action android:name="io.stambeto.cyberdeck2077.QR_CYCLE" />
+                <action android:name="io.stambeto.cyberdeck2077.QR_AUTO_HIDE" />
+                <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_qrshard_info" />
         </receiver>
 
         <receiver

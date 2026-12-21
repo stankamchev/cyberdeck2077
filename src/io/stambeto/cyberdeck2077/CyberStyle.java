@@ -13,22 +13,33 @@ import android.graphics.Typeface;
 public final class CyberStyle {
     public static final int BG_MAIN = 0xFF080A10;
     public static final int BG_DEEP = 0xFF040509;
-    public static final int PANEL   = 0xFF111521;
-    public static final int CONTROL = 0xFF293044;
-    public static final int TEXT    = 0xFFF5F0D0;
-    public static final int MUTED   = 0xFF9B987F;
+    public static final int PANEL   = 0xFF0E1424;
+    public static final int CONTROL = 0xFF233248;
+    public static final int TEXT    = 0xFFEBF4FA;
+    public static final int MUTED   = 0xFFA9B4C8;
+    public static final int OFF_UI  = 0xFF6B7488;
     public static final int YELLOW  = 0xFFF2E600;
     public static final int CYAN    = 0xFF00E5FF;
     public static final int MAGENTA = 0xFFFF3EA5;
     public static final int RED     = 0xFFFF2D55;
-    public static final int GREEN   = 0xFF91DB70;
-    public static final int AMBER   = 0xFFFFB000;
+    public static final int GREEN   = 0xFF00E5FF;
+    public static final int AMBER   = 0xFFFF2D55;
+
+    /** Shared Weather-style header metrics so every widget aligns identically. */
+    public static final float HDR_PAD_X = 36f;
+    public static final float HDR_BASELINE_Y = 52f;
+    public static final float HDR_DIVIDER_Y = 66f;
+    public static final float HDR_TEXT_SIZE = 25f;
 
     public static final String PREFS = "cyberdeck_prefs";
     public static final String KEY_CALLSIGN = "callsign";
     public static final String KEY_CITY = "city";
     public static final String KEY_LAT = "lat";
     public static final String KEY_LON = "lon";
+
+    private static volatile Typeface cachedBold;
+    private static volatile Typeface cachedSemiBold;
+    private static volatile Typeface cachedMedium;
 
     private CyberStyle() {}
 
@@ -46,29 +57,49 @@ public final class CyberStyle {
         return (s == null || s.trim().isEmpty()) ? "BURGAS" : s.trim().toUpperCase();
     }
 
-    public static Typeface fontChakra(Context ctx) {
+    /** Rajdhani Bold: name, clock, temperature, battery %, step counts, hero numbers & primary tile labels. */
+    public static Typeface fontBold(Context ctx) {
+        Typeface tf = cachedBold;
+        if (tf != null) return tf;
         try {
-            return Typeface.createFromAsset(ctx.getAssets(), "fonts/ChakraPetch-Bold.ttf");
+            tf = Typeface.createFromAsset(ctx.getAssets(), "fonts/Rajdhani-Bold.ttf");
+            cachedBold = tf;
+            return tf;
         } catch (Exception e) {
             return Typeface.DEFAULT_BOLD;
         }
     }
 
-    public static Typeface fontRajdhani(Context ctx) {
+    /** Rajdhani SemiBold: widget headers, section headings, month titles, toggle states. */
+    public static Typeface fontSemiBold(Context ctx) {
+        Typeface tf = cachedSemiBold;
+        if (tf != null) return tf;
         try {
-            return Typeface.createFromAsset(ctx.getAssets(), "fonts/Rajdhani-Bold.ttf");
+            tf = Typeface.createFromAsset(ctx.getAssets(), "fonts/Rajdhani-SemiBold.ttf");
+            cachedSemiBold = tf;
+            return tf;
         } catch (Exception e) {
-            return Typeface.DEFAULT_BOLD;
+            return fontBold(ctx);
         }
     }
 
-    public static Typeface fontMono(Context ctx) {
+    /** Rajdhani Medium: small labels, telemetry captions, dates, descriptions, footers. */
+    public static Typeface fontMedium(Context ctx) {
+        Typeface tf = cachedMedium;
+        if (tf != null) return tf;
         try {
-            return Typeface.createFromAsset(ctx.getAssets(), "fonts/Electrolize-Regular.ttf");
+            tf = Typeface.createFromAsset(ctx.getAssets(), "fonts/Rajdhani-Medium.ttf");
+            cachedMedium = tf;
+            return tf;
         } catch (Exception e) {
-            return Typeface.MONOSPACE;
+            return Typeface.DEFAULT;
         }
     }
+
+    // Legacy aliases mapped cleanly to Rajdhani weights
+    public static Typeface fontChakra(Context ctx) { return fontBold(ctx); }
+    public static Typeface fontRajdhani(Context ctx) { return fontBold(ctx); }
+    public static Typeface fontMono(Context ctx) { return fontMedium(ctx); }
 
     public static Path chamferPath(float x0, float y0, float x1, float y1, float ch) {
         Path p = new Path();
@@ -96,47 +127,121 @@ public final class CyberStyle {
         return p;
     }
 
+    /** Clean single-border Neon Crimson chamfered HUD frame (no inner outline nesting). */
     public static void drawHudPanel(Canvas c, float w, float h, float pad, float ch, float strokeW) {
         float x0 = pad, y0 = pad, x1 = w - pad, y1 = h - pad;
-        Path outer = chamferPathAsym(x0, y0, x1, y1, ch, ch);
+        float corner = Math.min(ch, 24f);
+        Path outer = chamferPath(x0, y0, x1, y1, corner);
 
-        // Dark translucent-feel solid OLED card gradient
         Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-        fill.setShader(new LinearGradient(0, y0, 0, y1, 0xF2121726, 0xF507090F, Shader.TileMode.CLAMP));
+        fill.setShader(new LinearGradient(0, y0, 0, y1, 0xF20D1322, 0xF5060912, Shader.TileMode.CLAMP));
         c.drawPath(outer, fill);
 
         // Subtle CRT scanlines clipped inside panel
         c.save();
         c.clipPath(outer);
         Paint scan = new Paint();
-        scan.setColor(0x0EFFFFFF);
-        for (float y = y0; y < y1; y += 5f) {
-            c.drawRect(x0, y, x1, y + 1.4f, scan);
-        }
-        // Subtle diagonal cyber grid sheen in top-right
-        Paint grid = new Paint(Paint.ANTI_ALIAS_FLAG);
-        grid.setColor(0x18293044);
-        grid.setStrokeWidth(1.2f);
-        for (float x = x0 + 20f; x < x1 + h; x += 38f) {
-            c.drawLine(x, y0, x - h * 0.6f, y1, grid);
+        scan.setColor(0x0BFFFFFF);
+        for (float y = y0; y < y1; y += 6f) {
+            c.drawRect(x0, y, x1, y + 1.5f, scan);
         }
         c.restore();
 
-        // Inner hairline rim in #293044
-        Path inner = chamferPathAsym(x0 + strokeW * 2.2f, y0 + strokeW * 2.2f,
-                x1 - strokeW * 2.2f, y1 - strokeW * 2.2f, ch * 0.7f, ch * 0.7f);
-        Paint innerP = new Paint(Paint.ANTI_ALIAS_FLAG);
-        innerP.setStyle(Paint.Style.STROKE);
-        innerP.setStrokeWidth(1.5f);
-        innerP.setColor(0x99293044);
-        c.drawPath(inner, innerP);
-
-        // Restrained 45° gradient border (#ff2d55 -> #f2e600)
+        // Single Neon Crimson Red outer border
         Paint border = new Paint(Paint.ANTI_ALIAS_FLAG);
         border.setStyle(Paint.Style.STROKE);
         border.setStrokeWidth(strokeW);
-        border.setShader(new LinearGradient(x0, y0, x1, y1, RED, YELLOW, Shader.TileMode.CLAMP));
+        border.setColor(RED);
         c.drawPath(outer, border);
+
+        // Top & bottom crimson tech notch rails
+        Paint notch = new Paint(Paint.ANTI_ALIAS_FLAG);
+        notch.setColor(RED);
+        float nw = (x1 - x0) * 0.36f;
+        float nx0 = (x0 + x1 - nw) * 0.5f;
+        c.drawRect(nx0, y0 - 1.5f, nx0 + nw, y0 + strokeW * 1.15f, notch);
+        c.drawRect(nx0, y1 - strokeW * 1.15f, nx0 + nw, y1 + 1.5f, notch);
+    }
+
+    /**
+     * Unified Weather-style HUD header:
+     * - Left-aligned Rajdhani SemiBold title at x=36, baseline y=52 (or custom baselineY)
+     * - Right-aligned red hazard stripes + optional status dot & status text
+     * - Clean horizontal divider underneath
+     */
+    public static void drawWidgetHeader(Context ctx, Canvas c, float w,
+                                        String title,
+                                        boolean drawStripes, int stripeColor,
+                                        boolean drawDot, int dotColor,
+                                        String statusText, int statusColor,
+                                        boolean drawDivider) {
+        drawWidgetHeaderAt(ctx, c, w, HDR_BASELINE_Y, HDR_DIVIDER_Y, HDR_TEXT_SIZE,
+                title, drawStripes, stripeColor, drawDot, dotColor, statusText, statusColor, drawDivider);
+    }
+
+    public static void drawWidgetHeaderAt(Context ctx, Canvas c, float w,
+                                          float baselineY, float dividerY, float textSize,
+                                          String title,
+                                          boolean drawStripes, int stripeColor,
+                                          boolean drawDot, int dotColor,
+                                          String statusText, int statusColor,
+                                          boolean drawDivider) {
+        Paint hp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        hp.setTypeface(fontSemiBold(ctx));
+        hp.setTextSize(textSize);
+        hp.setLetterSpacing(0.08f);
+
+        float rightCursor = w - HDR_PAD_X;
+        float midY = baselineY - textSize * 0.30f;
+
+        // 1. Optional right-aligned status text
+        if (statusText != null && !statusText.isEmpty()) {
+            hp.setTextAlign(Paint.Align.RIGHT);
+            hp.setTextSize(textSize - 2f);
+            hp.setColor(statusColor);
+            c.drawText(statusText, rightCursor, baselineY, hp);
+            rightCursor -= hp.measureText(statusText) + 14f;
+        }
+
+        // 2. Optional status dot
+        if (drawDot) {
+            Paint dp = new Paint(Paint.ANTI_ALIAS_FLAG);
+            dp.setColor(dotColor);
+            float r = 6.5f;
+            c.drawCircle(rightCursor - r, midY, r, dp);
+            rightCursor -= (r * 2f + 16f);
+        }
+
+        // 3. Optional right-aligned hazard stripes
+        if (drawStripes) {
+            float stripeW = w >= 720f ? 116f : 72f;
+            float sx0 = rightCursor - stripeW;
+            if (sx0 > w * 0.45f) {
+                drawHazardStripes(c, sx0, midY - 6f, rightCursor, midY + 6f, stripeColor, 8.5f);
+                rightCursor = sx0 - 16f;
+            }
+        }
+
+        // 4. Left-aligned title (clamped to never collide with right elements)
+        hp.setTextAlign(Paint.Align.LEFT);
+        hp.setTextSize(textSize);
+        hp.setColor(CYAN);
+        float maxTitleW = Math.max(80f, rightCursor - HDR_PAD_X);
+        String out = title == null ? "" : title;
+        if (hp.measureText(out) > maxTitleW) {
+            while (out.length() > 1 && hp.measureText(out + "…") > maxTitleW) {
+                out = out.substring(0, out.length() - 1);
+            }
+            out = out + "…";
+        }
+        c.drawText(out, HDR_PAD_X, baselineY, hp);
+
+        // 5. Divider line
+        if (drawDivider) {
+            Paint div = new Paint();
+            div.setColor(CONTROL);
+            c.drawRect(34f, dividerY, w - 34f, dividerY + 2.5f, div);
+        }
     }
 
     public static void drawHazardStripes(Canvas c, float x0, float y0, float x1, float y1, int color, float stripeW) {
@@ -162,8 +267,8 @@ public final class CyberStyle {
         gp.setColor(CYAN);
         gp.setAlpha(155);
         c.drawText(text, x - dx, y, gp);
-        gp.setColor(MAGENTA);
-        gp.setAlpha(135);
+        gp.setColor(RED);
+        gp.setAlpha(140);
         c.drawText(text, x + dx, y, gp);
         gp.setColor(mainCol);
         gp.setAlpha(255);

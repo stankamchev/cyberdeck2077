@@ -24,7 +24,17 @@ public class BootAndRefreshReceiver extends BroadcastReceiver {
                 mgr.getAppWidgetIds(new ComponentName(ctx, WeatherWidgetProvider.class)), true);
         QuickDeckWidgetProvider.updateAll(ctx, mgr,
                 mgr.getAppWidgetIds(new ComponentName(ctx, QuickDeckWidgetProvider.class)));
+        StepsWidgetProvider.refresh(ctx, mgr,
+                mgr.getAppWidgetIds(new ComponentName(ctx, StepsWidgetProvider.class)));
         RadioWidgetProvider.updateAll(ctx, mgr,
                 mgr.getAppWidgetIds(new ComponentName(ctx, RadioWidgetProvider.class)));
+        SectorMapWidgetProvider.updateAll(ctx, mgr,
+                mgr.getAppWidgetIds(new ComponentName(ctx, SectorMapWidgetProvider.class)), true);
+        QuickTogglesWidgetProvider.updateAll(ctx, mgr,
+                mgr.getAppWidgetIds(new ComponentName(ctx, QuickTogglesWidgetProvider.class)));
+        NeuralLinkWidgetProvider.updateAll(ctx, mgr,
+                mgr.getAppWidgetIds(new ComponentName(ctx, NeuralLinkWidgetProvider.class)), -1);
+        QrShardWidgetProvider.updateAll(ctx, mgr,
+                mgr.getAppWidgetIds(new ComponentName(ctx, QrShardWidgetProvider.class)));
     }
 }

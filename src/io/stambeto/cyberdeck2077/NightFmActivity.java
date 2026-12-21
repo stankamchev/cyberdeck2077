@@ -84,7 +84,7 @@ public final class NightFmActivity extends Activity {
         t.setText(value);
         t.setTextSize(size);
         t.setTextColor(color);
-        t.setTypeface(mono ? CyberStyle.fontMono(this) : Typeface.DEFAULT);
+        t.setTypeface(mono ? CyberStyle.fontSemiBold(this) : CyberStyle.fontMedium(this));
         return t;
     }
 
@@ -111,7 +111,7 @@ public final class NightFmActivity extends Activity {
         masthead.setLetterSpacing(0.10f);
         page.addView(masthead);
 
-        TextView title = text("RADIO // NIGHT FM", 30, CyberStyle.YELLOW, true);
+        TextView title = text("RADIO // NIGHT FM", 30, CyberStyle.TEXT, true);
         title.setTypeface(CyberStyle.fontChakra(this));
         LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(-1, -2);
         titleLp.topMargin = dp(4);
@@ -121,7 +121,7 @@ public final class NightFmActivity extends Activity {
         LinearLayout deck = new LinearLayout(this);
         deck.setOrientation(LinearLayout.VERTICAL);
         deck.setPadding(dp(14), dp(14), dp(14), dp(14));
-        deck.setBackground(panel(0xFF0E1320, CyberStyle.CYAN));
+        deck.setBackground(panel(0xFF0E1320, CyberStyle.RED));
         LinearLayout.LayoutParams deckLp = new LinearLayout.LayoutParams(-1, -2);
         deckLp.topMargin = dp(12);
         page.addView(deck, deckLp);
@@ -143,16 +143,16 @@ public final class NightFmActivity extends Activity {
         heroInfo.setOrientation(LinearLayout.VERTICAL);
         heroRow.addView(heroInfo, new LinearLayout.LayoutParams(0, -2, 1f));
 
-        heroStation = text("88.9 PACIFIC DREAMS", 18, CyberStyle.YELLOW, true);
+        heroStation = text("88.9 PACIFIC DREAMS", 18, CyberStyle.TEXT, true);
         heroStation.setTypeface(CyberStyle.fontChakra(this));
         heroInfo.addView(heroStation);
 
-        heroTrack = text("Chill lounge and instrumental atmospheres.", 13, CyberStyle.TEXT, false);
+        heroTrack = text("Chill lounge and instrumental atmospheres.", 13, CyberStyle.MUTED, false);
         LinearLayout.LayoutParams trkLp = new LinearLayout.LayoutParams(-1, -2);
         trkLp.topMargin = dp(3);
         heroInfo.addView(heroTrack, trkLp);
 
-        heroStatus = text("TAP PLAY TO TUNE IN", 11, CyberStyle.YELLOW, true);
+        heroStatus = text("TAP PLAY TO TUNE IN", 11, CyberStyle.CYAN, true);
         heroStatus.setLetterSpacing(0.08f);
         LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(-1, -2);
         stLp.topMargin = dp(6);
@@ -172,7 +172,7 @@ public final class NightFmActivity extends Activity {
         ctrlLp.topMargin = dp(10);
         deck.addView(controls, ctrlLp);
 
-        heroPrev = makeDeckButton("|◀  PREV", CyberStyle.YELLOW, CyberStyle.CONTROL);
+        heroPrev = makeDeckButton("|◀  PREV", CyberStyle.CYAN, CyberStyle.CONTROL);
         heroPrev.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 RadioMediaListenerService.handleControl(NightFmActivity.this, RadioContract.ACTION_PREVIOUS);
@@ -192,7 +192,7 @@ public final class NightFmActivity extends Activity {
         bMid.rightMargin = dp(6);
         controls.addView(heroToggle, bMid);
 
-        heroNext = makeDeckButton("NEXT  ▶|", CyberStyle.YELLOW, CyberStyle.CONTROL);
+        heroNext = makeDeckButton("NEXT  ▶|", CyberStyle.CYAN, CyberStyle.CONTROL);
         heroNext.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 RadioMediaListenerService.handleControl(NightFmActivity.this, RadioContract.ACTION_NEXT);
@@ -217,7 +217,7 @@ public final class NightFmActivity extends Activity {
         page.addView(syncBanner, syncLp);
 
         // 15 Official Cyberpunk 2077 Stations Section
-        TextView heading = text("CYBERPUNK 2077 FREQUENCIES  //  15 STATIONS", 12, CyberStyle.YELLOW, true);
+        TextView heading = text("CYBERPUNK 2077 FREQUENCIES  //  15 STATIONS", 12, CyberStyle.RED, true);
         heading.setLetterSpacing(0.06f);
         LinearLayout.LayoutParams headLp = new LinearLayout.LayoutParams(-1, -2);
         headLp.topMargin = dp(18);
@@ -268,24 +268,24 @@ public final class NightFmActivity extends Activity {
         if (state == RadioContract.STATE_LOADING) {
             heroTrack.setText("Loading " + s.name + " OST playlist in YouTube Music...");
             heroStatus.setText("STREAM // CONNECTING...");
-            heroStatus.setTextColor(CyberStyle.AMBER);
+            heroStatus.setTextColor(CyberStyle.RED);
             heroToggle.setText("Ⅱ  PAUSE");
-            heroToggle.setTextColor(CyberStyle.AMBER);
-            heroToggle.setBackground(panel(0xFF1F1A12, CyberStyle.AMBER));
+            heroToggle.setTextColor(CyberStyle.RED);
+            heroToggle.setBackground(panel(0xFF210E16, CyberStyle.RED));
         } else if (state == RadioContract.STATE_PLAYING) {
             String line = title.isEmpty()
                     ? s.genre + " • Cyberpunk 2077 OST"
                     : (artist.isEmpty() ? title : title + "  •  " + artist);
             heroTrack.setText(line);
             heroStatus.setText("STREAM // CONNECTED");
-            heroStatus.setTextColor(CyberStyle.GREEN);
+            heroStatus.setTextColor(CyberStyle.CYAN);
             heroToggle.setText("Ⅱ  PAUSE");
-            heroToggle.setTextColor(CyberStyle.MAGENTA);
-            heroToggle.setBackground(panel(0xFF211120, CyberStyle.MAGENTA));
+            heroToggle.setTextColor(CyberStyle.RED);
+            heroToggle.setBackground(panel(0xFF210E16, CyberStyle.RED));
         } else {
             heroTrack.setText(s.description);
             heroStatus.setText("TAP PLAY TO TUNE IN");
-            heroStatus.setTextColor(CyberStyle.YELLOW);
+            heroStatus.setTextColor(CyberStyle.CYAN);
             heroToggle.setText("▶  PLAY");
             heroToggle.setTextColor(CyberStyle.CYAN);
             heroToggle.setBackground(panel(0xFF111829, CyberStyle.CYAN));
@@ -309,8 +309,8 @@ public final class NightFmActivity extends Activity {
             card.setGravity(Gravity.CENTER_VERTICAL);
             card.setPadding(dp(10), dp(10), dp(10), dp(10));
             int border = isPlayingHere ? CyberStyle.CYAN
-                    : (isLoadingHere ? CyberStyle.AMBER
-                    : (isCurrent ? CyberStyle.YELLOW : CyberStyle.CONTROL));
+                    : (isLoadingHere ? CyberStyle.RED
+                    : (isCurrent ? CyberStyle.RED : CyberStyle.CONTROL));
             card.setBackground(panel(isCurrent ? 0xFF131928 : 0xFF0B0F18, border));
             LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(-1, -2);
             cardLp.bottomMargin = dp(8);
@@ -332,11 +332,11 @@ public final class NightFmActivity extends Activity {
             card.addView(info, new LinearLayout.LayoutParams(0, -2, 1f));
 
             TextView nameView = text(s.displayTitle().toUpperCase(), 14,
-                    isCurrent ? CyberStyle.YELLOW : CyberStyle.TEXT, true);
+                    isCurrent ? CyberStyle.CYAN : CyberStyle.TEXT, true);
             nameView.setTypeface(CyberStyle.fontChakra(this));
             info.addView(nameView);
 
-            TextView genreView = text(s.genre.toUpperCase(), 10, CyberStyle.MAGENTA, true);
+            TextView genreView = text(s.genre.toUpperCase(), 10, CyberStyle.RED, true);
             genreView.setLetterSpacing(0.05f);
             LinearLayout.LayoutParams gLp = new LinearLayout.LayoutParams(-1, -2);
             gLp.topMargin = dp(2);
@@ -350,12 +350,12 @@ public final class NightFmActivity extends Activity {
             Button btn = new Button(this);
             if (isLoadingHere) {
                 btn.setText("Ⅱ");
-                btn.setTextColor(CyberStyle.AMBER);
-                btn.setBackground(panel(0xFF1F1A12, CyberStyle.AMBER));
+                btn.setTextColor(CyberStyle.RED);
+                btn.setBackground(panel(0xFF210E16, CyberStyle.RED));
             } else if (isPlayingHere) {
                 btn.setText("Ⅱ");
-                btn.setTextColor(CyberStyle.MAGENTA);
-                btn.setBackground(panel(0xFF211120, CyberStyle.MAGENTA));
+                btn.setTextColor(CyberStyle.RED);
+                btn.setBackground(panel(0xFF210E16, CyberStyle.RED));
             } else {
                 btn.setText("▶");
                 btn.setTextColor(CyberStyle.CYAN);

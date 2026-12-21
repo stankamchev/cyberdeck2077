@@ -92,39 +92,29 @@ public final class RadioWidgetProvider extends AppWidgetProvider {
                                  int state, Bitmap art) {
         Bitmap bitmap = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(bitmap);
-        CyberStyle.drawHudPanel(c, W, H, 7f, 27f, 4f);
+        CyberStyle.drawHudPanel(c, W, H, 7f, 24f, 4.5f);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-
-        // Header bar (y = 0..64)
-        p.setColor(CyberStyle.MAGENTA);
-        c.drawRect(26, 29, 72, 37, p);
-
-        p.setTypeface(CyberStyle.fontMono(ctx));
-        p.setTextSize(19);
-        p.setLetterSpacing(0.10f);
-        p.setColor(CyberStyle.YELLOW);
-        c.drawText("RADIO // NIGHT FM", 86, 47, p);
 
         int dotCol;
         String badge;
         if (state == RadioContract.STATE_PLAYING) {
-            dotCol = CyberStyle.GREEN;
+            dotCol = CyberStyle.CYAN;
             badge = "ON AIR";
         } else if (state == RadioContract.STATE_LOADING) {
-            dotCol = CyberStyle.AMBER;
+            dotCol = CyberStyle.RED;
             badge = "LOADING";
         } else {
             dotCol = CyberStyle.MUTED;
             badge = "STANDBY";
         }
-        p.setTextSize(15);
-        p.setLetterSpacing(0.08f);
-        p.setTextAlign(Paint.Align.RIGHT);
-        p.setColor(dotCol);
-        float badgeW = p.measureText(badge);
-        c.drawText(badge, 968, 46, p);
-        p.setTextAlign(Paint.Align.LEFT);
-        c.drawCircle(968 - badgeW - 16, 40, 6.5f, p);
+
+        // Unified Weather-style header: title at left (x=36), red stripes + status dot + badge on right
+        CyberStyle.drawWidgetHeader(ctx, c, W,
+                "RADIO // NIGHT FM",
+                true, CyberStyle.RED,
+                true, dotCol,
+                badge, dotCol,
+                true);
 
         // Actual Cyberpunk station artwork (x = 32..212, y = 72..252, 180 x 180)
         float ax = 32, ay = 72, as = 180;
@@ -159,22 +149,23 @@ public final class RadioWidgetProvider extends AppWidgetProvider {
             tertiaryLine = station.description;
         }
 
-        p.setTypeface(CyberStyle.fontChakra(ctx));
-        p.setTextSize(37);
+        p.setTypeface(CyberStyle.fontBold(ctx));
+        p.setTextSize(40);
         p.setLetterSpacing(0.03f);
         p.setColor(CyberStyle.TEXT);
         c.drawText(clip(primaryLine, p, 728), 236, 113, p);
 
-        p.setTypeface(CyberStyle.fontMono(ctx));
-        p.setTextSize(20);
+        p.setTypeface(CyberStyle.fontSemiBold(ctx));
+        p.setTextSize(24);
         p.setLetterSpacing(0.05f);
-        p.setColor(state == RadioContract.STATE_LOADING ? CyberStyle.AMBER : CyberStyle.CYAN);
+        p.setColor(state == RadioContract.STATE_LOADING ? CyberStyle.RED : CyberStyle.CYAN);
         c.drawText(clip(secondaryLine, p, 728), 236, 148, p);
 
-        p.setTextSize(15);
+        p.setTypeface(CyberStyle.fontMedium(ctx));
+        p.setTextSize(20);
         p.setLetterSpacing(0.04f);
         p.setColor(CyberStyle.MUTED);
-        c.drawText(clip(tertiaryLine, p, 728), 236, 179, p);
+        c.drawText(clip(tertiaryLine, p, 728), 236, 180, p);
 
         // Recessed bay behind the animated ViewFlipper blue/pink equalizer (x = 234..968, y = 196..258)
         p.setColor(0xAA060912);
@@ -187,33 +178,33 @@ public final class RadioWidgetProvider extends AppWidgetProvider {
 
         // Dedicated transport controls row (y = 276..364) — strictly above footer!
         boolean showPause = (state == RadioContract.STATE_PLAYING || state == RadioContract.STATE_LOADING);
-        drawControlButton(ctx, c, p, 32, 276, 330, 364, "|◀", "PREV", false, CyberStyle.YELLOW);
+        drawControlButton(ctx, c, p, 32, 276, 330, 364, "|◀", "PREV", false, CyberStyle.CYAN);
         drawControlButton(ctx, c, p, 344, 276, 656, 364,
                 showPause ? "Ⅱ" : "▶",
                 state == RadioContract.STATE_LOADING ? "PAUSE • LOADING" : (showPause ? "PAUSE" : "PLAY"),
                 true,
-                state == RadioContract.STATE_LOADING ? CyberStyle.AMBER
-                        : (showPause ? CyberStyle.MAGENTA : CyberStyle.CYAN));
-        drawControlButton(ctx, c, p, 670, 276, 968, 364, "▶|", "NEXT", false, CyberStyle.YELLOW);
+                state == RadioContract.STATE_LOADING ? CyberStyle.RED
+                        : (showPause ? CyberStyle.RED : CyberStyle.CYAN));
+        drawControlButton(ctx, c, p, 670, 276, 968, 364, "▶|", "NEXT", false, CyberStyle.CYAN);
 
         // Footer divider & clean status strip (y = 382..446)
-        p.setColor(CyberStyle.CONTROL);
+        p.setColor(0x55FF2D55);
         c.drawRect(26, 382, 974, 384, p);
 
-        p.setTypeface(CyberStyle.fontMono(ctx));
-        p.setTextSize(16);
+        p.setTypeface(CyberStyle.fontMedium(ctx));
+        p.setTextSize(21);
         p.setLetterSpacing(0.08f);
         String footerText;
         int footerCol;
         if (state == RadioContract.STATE_PLAYING) {
             footerText = "STREAM // CONNECTED";
-            footerCol = CyberStyle.GREEN;
+            footerCol = CyberStyle.CYAN;
         } else if (state == RadioContract.STATE_LOADING) {
             footerText = "STREAM // CONNECTING...";
-            footerCol = CyberStyle.AMBER;
+            footerCol = CyberStyle.RED;
         } else {
             footerText = "TAP PLAY TO TUNE IN";
-            footerCol = CyberStyle.YELLOW;
+            footerCol = CyberStyle.TEXT;
         }
         p.setColor(footerCol);
         c.drawText(footerText, 36, 424, p);
@@ -241,17 +232,17 @@ public final class RadioWidgetProvider extends AppWidgetProvider {
 
         float cx = (x0 + x1) * 0.5f;
         p.setTextAlign(Paint.Align.CENTER);
-        p.setTypeface(CyberStyle.fontChakra(ctx));
+        p.setTypeface(CyberStyle.fontBold(ctx));
         p.setTextSize(primary ? 34 : 26);
         p.setLetterSpacing(0f);
         p.setColor(accent);
         c.drawText(glyph, cx, y0 + 46, p);
 
-        p.setTypeface(CyberStyle.fontMono(ctx));
-        p.setTextSize(14);
+        p.setTypeface(CyberStyle.fontMedium(ctx));
+        p.setTextSize(19);
         p.setLetterSpacing(0.08f);
         p.setColor(primary ? CyberStyle.TEXT : CyberStyle.MUTED);
-        c.drawText(label, cx, y0 + 74, p);
+        c.drawText(label, cx, y0 + 75, p);
         p.setTextAlign(Paint.Align.LEFT);
     }
 

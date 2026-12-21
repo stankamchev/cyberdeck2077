@@ -36,6 +36,7 @@ public final class StepsWidgetProvider extends AppWidgetProvider {
     @Override public void onReceive(Context ctx, Intent intent) {
         super.onReceive(ctx, intent);
         if (ACTION_REFRESH.equals(intent.getAction())
+                || "io.stambeto.cyberdeck2077.REFRESH_ALL".equals(intent.getAction())
                 || Intent.ACTION_DATE_CHANGED.equals(intent.getAction())
                 || Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) {
             AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
@@ -44,7 +45,7 @@ public final class StepsWidgetProvider extends AppWidgetProvider {
         }
     }
 
-    private static void refresh(Context ctx, AppWidgetManager mgr, int[] ids) {
+    static void refresh(Context ctx, AppWidgetManager mgr, int[] ids) {
         if (ids == null || ids.length == 0) return;
         if (ctx.checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION)
                 != PackageManager.PERMISSION_GRANTED) {
@@ -124,42 +125,45 @@ public final class StepsWidgetProvider extends AppWidgetProvider {
         int w = 480, h = 480;
         Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(bmp);
-        CyberStyle.drawHudPanel(c, w, h, 8f, 34f, 4.5f);
+        CyberStyle.drawHudPanel(c, w, h, 8f, 24f, 4.5f);
+
+        // Unified Weather-style header
+        CyberStyle.drawWidgetHeader(ctx, c, w,
+                title,
+                true, CyberStyle.RED,
+                true, hasData ? CyberStyle.CYAN : CyberStyle.RED,
+                null, 0,
+                true);
 
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setTypeface(CyberStyle.fontMono(ctx));
-        p.setTextSize(20f);
-        p.setColor(CyberStyle.YELLOW);
-        p.setLetterSpacing(0.06f);
-        c.drawText(title, 36f, 52f, p);
-
-        p.setColor(CyberStyle.CONTROL);
-        c.drawRect(34f, 66f, w - 34f, 69f, p);
-        p.setTextSize(17f);
-        p.setColor(CyberStyle.CYAN);
-        c.drawText(subtitle, 36f, 101f, p);
-
-        p.setTypeface(CyberStyle.fontChakra(ctx));
-        p.setTextSize(91f);
-        p.setColor(hasData ? CyberStyle.YELLOW : CyberStyle.MUTED);
-        String count = hasData ? String.format(Locale.US, "%,d", steps) : "----";
-        CyberStyle.drawGlitchText(c, count, 35f, 211f, p, p.getColor(), 2f);
-
-        p.setTypeface(CyberStyle.fontMono(ctx));
-        p.setTextSize(17f);
-        p.setColor(CyberStyle.TEXT);
-        c.drawText("GOAL  //  8,000", 36f, 256f, p);
-        CyberStyle.drawSegmentedBar(c, 36f, 273f, 408f, 20f, 16,
-                hasData ? Math.min(1f, steps / (float) DAILY_GOAL) : 0f,
-                hasData ? CyberStyle.GREEN : CyberStyle.CONTROL);
-
-        p.setTextSize(15f);
+        p.setTypeface(CyberStyle.fontMedium(ctx));
+        p.setTextSize(23f);
+        p.setLetterSpacing(0.07f);
         p.setColor(CyberStyle.MUTED);
-        c.drawText(hasData ? "TAP TO RESCAN" : "TAP TO RETRY", 36f, 331f, p);
-        p.setColor(CyberStyle.MAGENTA);
+        c.drawText(subtitle, 36f, 108f, p);
+
+        p.setTypeface(CyberStyle.fontBold(ctx));
+        p.setTextSize(108f);
+        p.setColor(hasData ? CyberStyle.TEXT : CyberStyle.MUTED);
+        String count = hasData ? String.format(Locale.US, "%,d", steps) : "----";
+        CyberStyle.drawGlitchText(c, count, 35f, 224f, p, p.getColor(), 2f);
+
+        p.setTypeface(CyberStyle.fontSemiBold(ctx));
+        p.setTextSize(24f);
+        p.setColor(CyberStyle.TEXT);
+        c.drawText("GOAL  //  8,000", 36f, 282f, p);
+        CyberStyle.drawSegmentedBar(c, 36f, 302f, 408f, 22f, 16,
+                hasData ? Math.min(1f, steps / (float) DAILY_GOAL) : 0f,
+                hasData ? CyberStyle.CYAN : CyberStyle.CONTROL);
+
+        p.setTypeface(CyberStyle.fontMedium(ctx));
+        p.setTextSize(21f);
+        p.setColor(CyberStyle.MUTED);
+        c.drawText(hasData ? "TAP TO RESCAN" : "TAP TO RETRY", 36f, 384f, p);
+        p.setColor(CyberStyle.CYAN);
         String tail = hasData ? "SINCE FIRST SYNC" : "CHECK ACCESS";
         float tw = p.measureText(tail);
-        c.drawText(tail, w - 36f - tw, 331f, p);
+        c.drawText(tail, w - 36f - tw, 384f, p);
         return bmp;
     }
 }
