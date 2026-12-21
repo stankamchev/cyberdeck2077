@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_main">#080a10</color>
+    <color name="bg_deep">#040509</color>
+    <color name="panel">#111521</color>
+    <color name="control">#293044</color>
+    <color name="text_main">#f5f0d0</color>
+    <color name="text_muted">#9b987f</color>
+    <color name="yellow">#f2e600</color>
+    <color name="cyan">#00e5ff</color>
+    <color name="magenta">#ff3ea5</color>
+    <color name="red">#ff2d55</color>
+    <color name="green">#91db70</color>
+    <color name="amber">#ffb000</color>
+</resources>

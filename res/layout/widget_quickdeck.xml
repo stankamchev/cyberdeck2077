@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root_quickdeck"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:padding="2dp">
+
+    <ImageView
+        android:id="@+id/img_quickdeck_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:contentDescription="Quick Deck HUD" />
+
+    <!-- 5 transparent clickable hit zones aligned to the 5 Canvas-drawn slots -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="horizontal"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp">
+
+        <ImageView android:id="@+id/slot_0" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:contentDescription="AI" />
+        <ImageView android:id="@+id/slot_1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:contentDescription="Mail" />
+        <ImageView android:id="@+id/slot_2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:contentDescription="Maps" />
+        <ImageView android:id="@+id/slot_3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:contentDescription="Music" />
+        <ImageView android:id="@+id/slot_4" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:contentDescription="Settings" />
+    </LinearLayout>
+</FrameLayout>

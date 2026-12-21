@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root_clock"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:padding="2dp">
+
+    <!-- Custom chamfered HUD background + mini calendar rendered on Canvas -->
+    <ImageView
+        android:id="@+id/img_clock_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:contentDescription="Night City Chrono background" />
+
+    <!-- Live minute-exact Cyberpunk digital clock overlaid on left half -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="10dp"
+        android:paddingTop="18dp"
+        android:paddingBottom="18dp">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1.15"
+            android:orientation="vertical"
+            android:gravity="center_vertical|start">
+
+            <TextClock
+                android:id="@+id/live_clock"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:format12Hour="HH:mm"
+                android:format24Hour="HH:mm"
+                android:textColor="#f2e600"
+                android:textSize="46sp"
+                android:fontFamily="sans-serif-condensed"
+                android:textStyle="bold"
+                android:includeFontPadding="false"
+                android:shadowColor="#00e5ff"
+                android:shadowDx="-2"
+                android:shadowDy="0"
+                android:shadowRadius="1" />
+
+            <TextClock
+                android:id="@+id/live_date"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:format12Hour="EEE // dd MMM yyyy"
+                android:format24Hour="EEE // dd MMM yyyy"
+                android:textAllCaps="true"
+                android:textColor="#f5f0d0"
+                android:textSize="11sp"
+                android:letterSpacing="0.08"
+                android:fontFamily="monospace"
+                android:layout_marginTop="4dp" />
+        </LinearLayout>
+
+        <!-- Right half reserved for the Canvas-drawn mini calendar -->
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1.0" />
+    </LinearLayout>
+</FrameLayout>

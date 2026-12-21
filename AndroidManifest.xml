@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="io.stambeto.cyberdeck2077"
+    android:versionCode="5"
+    android:versionName="1.4.0">
+
+    <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="35" />
+
+    <!-- Only used to fetch public weather telemetry for Burgas from api.open-meteo.com -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+    <application
+        android:label="Cyberdeck 2077"
+        android:icon="@drawable/ic_cp_cyberdeck"
+        android:roundIcon="@drawable/ic_cp_cyberdeck"
+        android:allowBackup="true"
+        android:supportsRtl="false"
+        android:usesCleartextTraffic="true"
+        android:theme="@style/CyberTheme">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:label="Cyberdeck 2077">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Also advertise as ADW/Nova/Nothing compatible Icon Pack -->
+            <intent-filter>
+                <action android:name="org.adw.launcher.THEMES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.novalauncher.THEME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.anddoes.launcher.THEME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.teslacoilsw.launcher.THEME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="org.adw.launcher.icons.ACTION_PICK_ICON" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".NightFmActivity"
+            android:exported="true"
+            android:label="RADIO // NIGHT FM"
+            android:icon="@drawable/ic_cp_radio">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".RadioMediaListenerService"
+            android:label="NIGHT FM Media Sync"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- Widget 1: STAMBETO Nameplate Banner (4x1) -->
+        <receiver
+            android:name=".NameplateWidgetProvider"
+            android:exported="true"
+            android:label="CYBER // ID Banner">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_nameplate_info" />
+        </receiver>
+
+        <!-- Widget 2: Night City Chrono + Calendar (4x2) -->
+        <receiver
+            android:name=".ClockCalendarWidgetProvider"
+            android:exported="true"
+            android:label="CYBER // Chrono + Cal">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_clock_info" />
+        </receiver>
+
+        <!-- Widget 3: Cyberware Telemetry (2x2) -->
+        <receiver
+            android:name=".TelemetryWidgetProvider"
+            android:exported="true"
+            android:label="CYBER // Vitals HUD">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
+                <action android:name="android.intent.action.ACTION_POWER_CONNECTED" />
+                <action android:name="android.intent.action.ACTION_POWER_DISCONNECTED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_telemetry_info" />
+        </receiver>
+
+        <!-- Widget 4: Sector Weather (2x2) -->
+        <receiver
+            android:name=".WeatherWidgetProvider"
+            android:exported="true"
+            android:label="CYBER // Sector Weather">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
+                <action android:name="io.stambeto.cyberdeck2077.REFRESH_WEATHER" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_weather_info" />
+        </receiver>
+
+        <!-- Widget 5: Netrunner Quick Deck (4x1) -->
+        <receiver
+            android:name=".QuickDeckWidgetProvider"
+            android:exported="true"
+            android:label="CYBER // Quick Deck">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_quickdeck_info" />
+        </receiver>
+
+        <!-- Widget 6: daily step counter (2x2) -->
+        <receiver
+            android:name=".StepsWidgetProvider"
+            android:exported="true"
+            android:label="CYBER // Step Counter">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="io.stambeto.cyberdeck2077.REFRESH_STEPS" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_steps_info" />
+        </receiver>
+
+        <!-- Widget 7: Radio // Night FM (4x2) -->
+        <receiver
+            android:name=".RadioWidgetProvider"
+            android:exported="true"
+            android:label="RADIO // NIGHT FM">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="io.stambeto.cyberdeck2077.RADIO_STATE" />
+                <action android:name="io.stambeto.cyberdeck2077.RADIO_PREVIOUS" />
+                <action android:name="io.stambeto.cyberdeck2077.RADIO_TOGGLE" />
+                <action android:name="io.stambeto.cyberdeck2077.RADIO_NEXT" />
+                <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_radio_info" />
+        </receiver>
+
+        <receiver
+            android:name=".BootAndRefreshReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

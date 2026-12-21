@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <iconback img1="ic_cp_back" />
+    <iconmask img1="ic_cp_mask" />
+    <iconupon img1="ic_cp_upon" />
+    <scale factor="0.72" />
+    <item component="ComponentInfo{com.google.android.dialer/.extensions.GoogleDialtactsActivity}" drawable="ic_cp_phone" />
+    <item component="ComponentInfo{com.google.android.apps.messaging/.ui.ConversationListActivity}" drawable="ic_cp_sms" />
+    <item component="ComponentInfo{com.google.android.contacts/com.android.contacts.activities.PeopleActivity}" drawable="ic_cp_contacts" />
+    <item component="ComponentInfo{com.nothing.camera/.activity.CameraActivity}" drawable="ic_cp_camera" />
+    <item component="ComponentInfo{com.android.settings/.Settings}" drawable="ic_cp_settings" />
+    <item component="ComponentInfo{com.android.chrome/com.google.android.apps.chrome.Main}" drawable="ic_cp_chrome" />
+    <item component="ComponentInfo{com.brave.browser/com.google.android.apps.chrome.Main}" drawable="ic_cp_brave" />
+    <item component="ComponentInfo{com.opera.gx/.MainActivity}" drawable="ic_cp_operagx" />
+    <item component="ComponentInfo{com.viber.voip/.WelcomeActivity}" drawable="ic_cp_viber" />
+    <item component="ComponentInfo{com.instagram.android/.activity.MainTabActivity}" drawable="ic_cp_instagram" />
+    <item component="ComponentInfo{com.twitter.android/com.x.android.main.MainActivity}" drawable="ic_cp_x" />
+    <item component="ComponentInfo{com.facebook.aura/.main.AuraMainActivity}" drawable="ic_cp_facebook" />
+    <item component="ComponentInfo{com.google.android.gm/.ConversationListActivityGmail}" drawable="ic_cp_gmail" />
+    <item component="ComponentInfo{com.microsoft.office.outlook/.MainActivity}" drawable="ic_cp_outlook" />
+    <item component="ComponentInfo{com.google.android.apps.tachyon/.MainActivity}" drawable="ic_cp_meet" />
+    <item component="ComponentInfo{com.openai.chatgpt/.MainActivity}" drawable="ic_cp_chatgpt" />
+    <item component="ComponentInfo{com.anthropic.claude/.mainactivity.MainActivity}" drawable="ic_cp_claude" />
+    <item component="ComponentInfo{com.google.android.apps.bard/.shellapp.BardEntryPointActivity}" drawable="ic_cp_gemini" />
+    <item component="ComponentInfo{ai.x.grok/.main.GrokActivity}" drawable="ic_cp_grok" />
+    <item component="ComponentInfo{ai.perplexity.app.android/.ui.main.MainActivity}" drawable="ic_cp_perplexity" />
+    <item component="ComponentInfo{com.google.android.apps.labs.language.tailwind/.MainActivityDev}" drawable="ic_cp_notebooklm" />
+    <item component="ComponentInfo{com.google.android.youtube/.app.honeycomb.Shell$HomeActivity}" drawable="ic_cp_youtube" />
+    <item component="ComponentInfo{com.google.android.apps.youtube.music/.activities.MusicActivity}" drawable="ic_cp_ytmusic" />
+    <item component="ComponentInfo{org.videolan.vlc/.StartActivity}" drawable="ic_cp_vlc" />
+    <item component="ComponentInfo{com.shazam.android/.activities.SplashActivity}" drawable="ic_cp_shazam" />
+    <item component="ComponentInfo{com.google.android.apps.photos/.home.HomeActivity}" drawable="ic_cp_photos" />
+    <item component="ComponentInfo{com.nothing.gallery/.activity.EntryActivity}" drawable="ic_cp_gallery" />
+    <item component="ComponentInfo{com.nothing.soundrecorder/.MainActivity}" drawable="ic_cp_recorder" />
+    <item component="ComponentInfo{grit.storytel.app/.MainActivity}" drawable="ic_cp_storytel" />
+    <item component="ComponentInfo{com.google.android.apps.walletnfcrel/com.google.commerce.tapandpay.android.wallet.WalletActivity}" drawable="ic_cp_wallet" />
+    <item component="ComponentInfo{com.pluxeegroup.consumers.global/.MainActivity}" drawable="ic_cp_pluxee" />
+    <item component="ComponentInfo{bg.billa.app/digital.riag.appsolution.MainActivity}" drawable="ic_cp_billa" />
+    <item component="ComponentInfo{com.lidl.eci.lidlplus/es.lidlplus.i18n.StandardLauncher}" drawable="ic_cp_lidl" />
+    <item component="ComponentInfo{de.aboutyou.mobile.app/.MainActivity}" drawable="ic_cp_aboutyou" />
+    <item component="ComponentInfo{de.aboutyou.outlet.app/.MainActivity}" drawable="ic_cp_aboutyou_out" />
+    <item component="ComponentInfo{pl.modivo.modivoapp/.MainActivity}" drawable="ic_cp_modivo" />
+    <item component="ComponentInfo{md.obsidian/.MainActivity}" drawable="ic_cp_obsidian" />
+    <item component="ComponentInfo{com.azure.authenticator/.ui.LaunchActivity}" drawable="ic_cp_auth" />
+    <item component="ComponentInfo{com.google.android.apps.maps/com.google.android.maps.MapsActivity}" drawable="ic_cp_maps" />
+    <item component="ComponentInfo{com.waze/.FreeMapAppActivity}" drawable="ic_cp_waze" />
+    <item component="ComponentInfo{com.google.android.apps.translate/.TranslateActivity}" drawable="ic_cp_translate" />
+    <item component="ComponentInfo{com.google.android.apps.docs/.app.NewMainProxyActivity}" drawable="ic_cp_docs" />
+    <item component="ComponentInfo{com.google.android.apps.docs.editors.sheets/com.google.android.apps.docs.app.NewMainProxyActivity}" drawable="ic_cp_sheets" />
+    <item component="ComponentInfo{com.google.android.keep/.activities.BrowseActivity}" drawable="ic_cp_keep" />
+    <item component="ComponentInfo{com.google.android.apps.nbu.files/.home.HomeActivity}" drawable="ic_cp_files" />
+    <item component="ComponentInfo{com.google.android.apps.subscriptions.red/.LauncherActivity}" drawable="ic_cp_one" />
+    <item component="ComponentInfo{com.android.vending/.AssetBrowserActivity}" drawable="ic_cp_play" />
+    <item component="ComponentInfo{com.android.calculator/com.android.calculator2.Calculator}" drawable="ic_cp_calc" />
+    <item component="ComponentInfo{com.google.android.calendar/com.android.calendar.AllInOneActivity}" drawable="ic_cp_calendar" />
+    <item component="ComponentInfo{com.google.android.deskclock/com.android.deskclock.DeskClock}" drawable="ic_cp_clock" />
+    <item component="ComponentInfo{com.google.android.googlequicksearchbox/.SearchActivity}" drawable="ic_cp_search" />
+    <item component="ComponentInfo{com.google.android.apps.safetyhub/.LauncherActivity}" drawable="ic_cp_safety" />
+    <item component="ComponentInfo{com.valvesoftware.android.steam.community/.MainActivity}" drawable="ic_cp_steam" />
+    <item component="ComponentInfo{com.google.android.play.games/com.google.android.gms.games.ui.destination.main.MainActivity}" drawable="ic_cp_playgames" />
+    <item component="ComponentInfo{com.nothing.weather/.ui.main.MainActivity}" drawable="ic_cp_weather" />
+    <item component="ComponentInfo{com.nothing.glyph/.MainActivity}" drawable="ic_cp_glyph" />
+    <item component="ComponentInfo{com.nothing.ntessentialspace/.MainActivity}" drawable="ic_cp_essential" />
+    <item component="ComponentInfo{com.nothing.essentialapps/.MainActivity}" drawable="ic_cp_essential_apps" />
+    <item component="ComponentInfo{com.nothing.smartcenter/.host.MainActivity}" drawable="ic_cp_nothingx" />
+    <item component="ComponentInfo{com.appslab.nothing.widgetspro/.MainActivity}" drawable="ic_cp_widgetspro" />
+    <item component="ComponentInfo{com.jndapp.nothing.widgets.pack/.MainActivity}" drawable="ic_cp_everythingw" />
+    <item component="ComponentInfo{com.android.stk/.StkMain}" drawable="ic_cp_stk" />
+    <item component="ComponentInfo{io.stambeto.cyberdeck2077/.NightFmActivity}" drawable="ic_cp_radio" />
+    <item component="ComponentInfo{io.stambeto.cyberdeck2077/.MainActivity}" drawable="ic_cp_cyberdeck" />
+</resources>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Cyberdeck 2077</string>
+    <string name="icon_pack_title">Cyberdeck 2077</string>
+    <string name="desc_nameplate">Chamfered Cyberpunk 2077 callsign banner with hazard stripes and live sync indicator.</string>
+    <string name="desc_clock">Live electric-yellow Night City clock with integrated calendar and 45-degree gradient frame.</string>
+    <string name="desc_telemetry">Live battery, temperature, voltage, RAM, and storage HUD gauges.</string>
+    <string name="desc_weather">Live weather telemetry for your sector with custom vector HUD icon.</string>
+    <string name="desc_quickdeck">5-slot chamfered Cyberpunk quick-launch deck (AI, Mail, Maps, Music, Settings).</string>
+    <string name="desc_steps">Live daily step counter from Android\'s step-counter sensor. Tap to refresh.</string>
+    <string name="desc_radio">RADIO // NIGHT FM: all 15 Cyberpunk 2077 radio stations with station art, live animated equalizer, and playback controls.</string>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="280dp"
+    android:minHeight="60dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="1"
+    android:minResizeWidth="220dp"
+    android:minResizeHeight="50dp"
+    android:updatePeriodMillis="3600000"
+    android:initialLayout="@layout/widget_quickdeck"
+    android:previewImage="@drawable/ic_cp_widgetspro"
+    android:description="@string/desc_quickdeck"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen" />
