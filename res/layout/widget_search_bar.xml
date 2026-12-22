@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root_search_bar"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#00000000">
+
+    <ImageView
+        android:id="@+id/img_search_bar"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@string/desc_search_bar"
+        android:scaleType="fitCenter" />
+
+    <!-- Proportional 4x1 hitboxes: Main Search (66%), Voice Mic (17%), Visual Lens Scan (17%) -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="horizontal"
+        android:weightSum="1000">
+
+        <FrameLayout
+            android:id="@+id/search_bar_query_tap"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="660"
+            android:contentDescription="Search the web" />
+
+        <FrameLayout
+            android:id="@+id/search_bar_voice_tap"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="125"
+            android:contentDescription="Voice search" />
+
+        <FrameLayout
+            android:id="@+id/search_bar_lens_tap"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="215"
+            android:contentDescription="Visual search and Lens scanner" />
+    </LinearLayout>
+</FrameLayout>

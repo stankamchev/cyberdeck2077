@@ -2,14 +2,82 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root_clock"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:padding="2dp">
+    android:layout_height="match_parent">
 
-    <!-- Full Rajdhani Bold clock, Rajdhani Medium date line, and calendar rendered on Canvas -->
+    <!-- Full Rajdhani Bold clock, Rajdhani Medium date line, and interactive calendar rendered on Canvas -->
     <ImageView
         android:id="@+id/img_clock_bg"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:scaleType="fitXY"
+        android:scaleType="fitCenter"
         android:contentDescription="Night City Chrono" />
+
+    <!-- Proportional hitboxes: left -> Clock app, right header -> Prev / Today / Next month, right grid -> Calendar -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="horizontal"
+        android:weightSum="1000">
+
+        <!-- Left half: clock & date (52%) -->
+        <FrameLayout
+            android:id="@+id/clock_left_tap"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="520"
+            android:contentDescription="Open Clock app" />
+
+        <!-- Right half: calendar with Prev/Next month buttons (48%) -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="480"
+            android:orientation="vertical"
+            android:weightSum="1000">
+
+            <!-- Top widget header padding (15%) -->
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="150" />
+
+            <!-- Month switcher row (14%): Prev | Month Title (reset to Today) | Next -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="140"
+                android:orientation="horizontal"
+                android:weightSum="100">
+
+                <FrameLayout
+                    android:id="@+id/cal_prev_month"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="24"
+                    android:contentDescription="Previous month" />
+
+                <FrameLayout
+                    android:id="@+id/cal_today_month"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="52"
+                    android:contentDescription="Return to current month" />
+
+                <FrameLayout
+                    android:id="@+id/cal_next_month"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="24"
+                    android:contentDescription="Next month" />
+            </LinearLayout>
+
+            <!-- Calendar days grid (71%) -->
+            <FrameLayout
+                android:id="@+id/cal_grid_tap"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="710"
+                android:contentDescription="Open Calendar app" />
+        </LinearLayout>
+    </LinearLayout>
 </FrameLayout>

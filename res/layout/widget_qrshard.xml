@@ -10,7 +10,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:contentDescription="@string/desc_qrshard"
-        android:scaleType="fitXY" />
+        android:scaleType="fitCenter" />
 
     <!-- Proportional hitboxes: header -> config, QR -> fullscreen scan, info -> cycle, button -> show/hide -->
     <LinearLayout

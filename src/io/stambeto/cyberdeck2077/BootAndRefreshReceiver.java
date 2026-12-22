@@ -26,8 +26,6 @@ public class BootAndRefreshReceiver extends BroadcastReceiver {
                 mgr.getAppWidgetIds(new ComponentName(ctx, QuickDeckWidgetProvider.class)));
         StepsWidgetProvider.refresh(ctx, mgr,
                 mgr.getAppWidgetIds(new ComponentName(ctx, StepsWidgetProvider.class)));
-        RadioWidgetProvider.updateAll(ctx, mgr,
-                mgr.getAppWidgetIds(new ComponentName(ctx, RadioWidgetProvider.class)));
         SectorMapWidgetProvider.updateAll(ctx, mgr,
                 mgr.getAppWidgetIds(new ComponentName(ctx, SectorMapWidgetProvider.class)), true);
         QuickTogglesWidgetProvider.updateAll(ctx, mgr,
@@ -36,5 +34,19 @@ public class BootAndRefreshReceiver extends BroadcastReceiver {
                 mgr.getAppWidgetIds(new ComponentName(ctx, NeuralLinkWidgetProvider.class)), -1);
         QrShardWidgetProvider.updateAll(ctx, mgr,
                 mgr.getAppWidgetIds(new ComponentName(ctx, QrShardWidgetProvider.class)));
+        NeuralLoadWidgetProvider.updateAll(ctx, mgr,
+                mgr.getAppWidgetIds(new ComponentName(ctx, NeuralLoadWidgetProvider.class)));
+        AnalogWatchWidgetProvider.updateAll(ctx, mgr,
+                mgr.getAppWidgetIds(new ComponentName(ctx, AnalogWatchWidgetProvider.class)));
+        DockWidgetProvider.updateAll(ctx, mgr,
+                mgr.getAppWidgetIds(new ComponentName(ctx, DockWidgetProvider.class)));
+        AirPodsWidgetProvider.updateAll(ctx, mgr,
+                mgr.getAppWidgetIds(new ComponentName(ctx, AirPodsWidgetProvider.class)));
+        BlackwallWidgetProvider.updateAll(ctx, mgr,
+                mgr.getAppWidgetIds(new ComponentName(ctx, BlackwallWidgetProvider.class)));
+        SignalWidgetProvider.updateAll(ctx, mgr,
+                mgr.getAppWidgetIds(new ComponentName(ctx, SignalWidgetProvider.class)), true);
+        SearchBarWidgetProvider.updateAll(ctx, mgr,
+                mgr.getAppWidgetIds(new ComponentName(ctx, SearchBarWidgetProvider.class)));
     }
 }

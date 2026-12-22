@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root_dock"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/img_dock_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitCenter"
+        android:contentDescription="Cyberdeck Dock Bar HUD" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="horizontal"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp">
+
+        <ImageView android:id="@+id/dock_slot_0" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:contentDescription="Dock Slot 1" />
+        <ImageView android:id="@+id/dock_slot_1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:contentDescription="Dock Slot 2" />
+        <ImageView android:id="@+id/dock_slot_2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:contentDescription="Dock Slot 3" />
+        <ImageView android:id="@+id/dock_slot_3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:contentDescription="Dock Slot 4" />
+        <ImageView android:id="@+id/dock_slot_4" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:contentDescription="Dock Slot 5" />
+    </LinearLayout>
+</FrameLayout>

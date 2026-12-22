@@ -1,0 +1,262 @@
+package io.stambeto.cyberdeck2077;
+
+import android.Manifest;
+import android.app.NotificationManager;
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Central plain-English catalog of all 18 Cyberdeck widgets for the Admin Dashboard & Detail pages. */
+public final class WidgetRegistry {
+    public static final String CAT_ESSENTIALS = "ESSENTIALS";
+    public static final String CAT_PRIVACY    = "PRIVACY & NETWORK";
+    public static final String CAT_MEDIA      = "MEDIA & GEAR";
+    public static final String CAT_SHORTCUTS  = "SHORTCUTS & TOOLS";
+
+    public static final class Entry {
+        public final String id;
+        public final String category;
+        public final String title;
+        public final String pickerName;
+        public final String sizes;
+        public final String summary;
+        public final String whatItDoes;
+        public final String howToUse;
+        public final Class<?> providerClass;
+
+        Entry(String id, String category, String title, String pickerName, String sizes,
+              String summary, String whatItDoes, String howToUse, Class<?> providerClass) {
+            this.id = id;
+            this.category = category;
+            this.title = title;
+            this.pickerName = pickerName;
+            this.sizes = sizes;
+            this.summary = summary;
+            this.whatItDoes = whatItDoes;
+            this.howToUse = howToUse;
+            this.providerClass = providerClass;
+        }
+    }
+
+    private static final Entry[] ALL = new Entry[]{
+            // --- ESSENTIALS ---
+            new Entry("nameplate", CAT_ESSENTIALS,
+                    "Name Banner", "CYBER // ID Banner", "4×1",
+                    "Shows your custom name or callsign across the top of your screen.",
+                    "A clean cyberpunk banner displaying your chosen name along with your phone model and Android version.",
+                    "• Change the displayed name right here in settings.\n• Tap the banner on your home screen anytime to open this dashboard.",
+                    NameplateWidgetProvider.class),
+
+            new Entry("clock", CAT_ESSENTIALS,
+                    "Clock & Calendar", "CYBER // Chrono + Cal", "4×2",
+                    "Live digital clock, today's date, and an interactive monthly calendar.",
+                    "Shows the exact current time, date, your city name, and a full monthly calendar with today highlighted.",
+                    "• Tap the left clock side to open your Clock / Alarms app.\n• Tap < or > arrows to browse previous and next months.\n• Tap the month name to jump straight back to today.",
+                    ClockCalendarWidgetProvider.class),
+
+            new Entry("analog", CAT_ESSENTIALS,
+                    "Analog Watch", "CYBER // Analog Watch", "2×2",
+                    "Glowing cyberpunk watch face with date window and digital time bar.",
+                    "A tactical analog watch face that updates every minute, complete with glowing hands, a small date box, and a digital time strip underneath.",
+                    "• Tap anywhere on the watch to open your Clock & Alarms app.",
+                    AnalogWatchWidgetProvider.class),
+
+            new Entry("weather", CAT_ESSENTIALS,
+                    "Weather", "CYBER // Sector Weather", "2×2",
+                    "Live temperature, feels-like, wind, humidity, and sunset time.",
+                    "Shows live weather for your current GPS location or any city in the world you pick below.",
+                    "• Tap the widget anytime to refresh the forecast.\n• Use the city setting below to switch between automatic GPS or a fixed city.",
+                    WeatherWidgetProvider.class),
+
+            new Entry("vitals", CAT_ESSENTIALS,
+                    "Battery & Storage", "CYBER // Vitals HUD", "2×2",
+                    "Battery level, charging temperature, memory (RAM), and free storage.",
+                    "Gives you a quick check on your phone's battery charge, battery temperature, voltage, memory usage, and storage space.",
+                    "• Tap anywhere on the widget to refresh the numbers immediately.",
+                    TelemetryWidgetProvider.class),
+
+            new Entry("steps", CAT_ESSENTIALS,
+                    "Step Counter", "CYBER // Step Counter", "2×2 to 4×2",
+                    "Daily steps, walking distance, calories burned, and goal progress.",
+                    "Reads your phone's built-in motion sensor to count your steps today and estimates distance walked and calories burned. Stretch it to 4×2 for the full circular goal gauge and 24-hour activity graph.",
+                    "• Allow Step Counter access below so it can read your daily steps.\n• Tap the widget anytime to update your step count right away.\n• Resize wider (4×2) for the full MK.II activity graph layout.",
+                    StepsWidgetProvider.class),
+
+            // --- PRIVACY & NETWORK ---
+            new Entry("blackwall", CAT_PRIVACY,
+                    "Privacy Shield (Blackwall)", "CYBER // Blackwall", "4×2 (compact) to 4×4 (tall)",
+                    "One-tap privacy lockdown: GPS off, ad/tracker blocker, sync off, and optional internet kill switch.",
+                    "Protects your privacy with one button. Turning it ON switches off GPS, enables an encrypted ad & tracker blocker, and stops apps from syncing in the background — then restores everything when you turn it OFF.",
+                    "• Tap ENGAGE / DISENGAGE to turn full privacy mode on or off.\n• Tap any of the 4 switches (Location, DNS Shield, BG Sync, Net Kill) to control them one by one.\n• Resize taller (4×3 or 4×4) for the full shield & timer, or shorter (4×2) for a compact panel.",
+                    BlackwallWidgetProvider.class),
+
+            new Entry("signal", CAT_PRIVACY,
+                    "Network & Signal", "CYBER // Signal", "4×2 (main), 4×1 (strip), 2×2 (tile)",
+                    "5G / Wi-Fi signal strength, live traffic speed, ping test, and daily/monthly data used.",
+                    "Monitors your live mobile or Wi-Fi connection strength, real-time traffic graph, internet response time (ping), and how much data you've used today and this month.",
+                    "• Tap the body of the widget to run a fresh ping check right now.\n• Tap the top header to open Android's quick Internet panel.\n• Resize it to 4×2 (full graph), 4×1 (single strip), or 2×2 (compact tile).",
+                    SignalWidgetProvider.class),
+
+            new Entry("toggles", CAT_PRIVACY,
+                    "Quick Toggles", "CYBER // Quick Toggles", "4×2",
+                    "One-tap switches for Flashlight, Do Not Disturb, Internet, and Location.",
+                    "Puts your four most-used phone switches right on your home screen with clear ON/OFF lights that stay synced even if you change them from the top shade.",
+                    "• Tap TORCH to turn the flashlight on or off.\n• Tap FOCUS to turn Do Not Disturb on or off.\n• Tap 5G / WI-FI to open Android's floating Internet switcher.\n• Tap LOCATION to turn GPS on or off.",
+                    QuickTogglesWidgetProvider.class),
+
+            new Entry("qr", CAT_PRIVACY,
+                    "Wi-Fi & Hotspot QR", "CYBER // Data Shard QR", "4×2",
+                    "Scannable QR code so friends can join your Hotspot or Wi-Fi in one scan.",
+                    "Creates a real scannable QR code for your mobile hotspot or home Wi-Fi, hidden behind a privacy lock until you tap to show it.",
+                    "• Tap TAP TO SHOW to reveal the QR code (it hides itself again after 5 minutes).\n• Tap the QR code to open a bright fullscreen version for easy scanning.\n• Tap the network name to switch between saved networks, or tap the top bar to edit them.",
+                    QrShardWidgetProvider.class),
+
+            new Entry("neuralload", CAT_PRIVACY,
+                    "Screen Time (Neural Load)", "CYBER // Neural Load", "4×2",
+                    "Today's screen time vs your daily limit, top 3 apps, and 1-tap Focus Mode.",
+                    "Tracks how long you've been on your phone today, compares it to yesterday, highlights your top 3 apps, and warns you if you pass your daily limit.",
+                    "• Set your daily limit (2h to 8h) right here in settings.\n• Tap FOCUS MODE on the right to silence notifications immediately.\n• Tap the left side to refresh your screen time, or the top bar to open these settings.",
+                    NeuralLoadWidgetProvider.class),
+
+            // --- MEDIA & GEAR ---
+            new Entry("buds", CAT_MEDIA,
+                    "Earbuds Control", "CYBER // Buds HUD", "2×2 (mini), 4×1 (strip), 4×2 (rings)",
+                    "Earbuds battery, volume, and ANC / Play controls for CMF, Nothing, Sony, Rail, AirPods & more.",
+                    "Shows live battery levels and controls for your wireless earbuds. On CMF and Nothing buds it reads Left, Right, and Case battery plus lets you switch ANC / Ambient / Off. On Sony, Skullcandy Rail, AirPods, and other buds it shows battery, volume, and Play/Pause.",
+                    "• Tap the battery ring or pills to sync fresh battery numbers.\n• Tap the device name / top left to open Bluetooth settings.\n• Tap - / + for volume, and the middle button for ANC (CMF/Nothing) or Play/Pause (all other buds).\n• Resize to 4×2 for 3 big circular gauges, 4×1 for a minimal bar, or 2×2 for a compact square.",
+                    AirPodsWidgetProvider.class),
+
+            // --- SHORTCUTS & TOOLS ---
+            new Entry("dock", CAT_SHORTCUTS,
+                    "5-App Dock Bar", "CYBER // Dock Bar", "4×1",
+                    "Glowing 5-app bottom launcher bar where you can pick any 5 apps you want.",
+                    "A sleek glowing shortcut bar for your 5 favorite apps (defaults to Phone, Browser, Messages, Camera, and Settings), highlighting the last app you opened.",
+                    "• Tap any of the 5 tiles to open that app immediately.\n• Tap 'Choose Your 5 Dock Apps' below to customize any slot to any app on your phone.",
+                    DockWidgetProvider.class),
+
+            new Entry("sector", CAT_SHORTCUTS,
+                    "Map & Directions", "CYBER // Sector Map", "2×2 to 4×2",
+                    "Live dark-mode minimap with saved places, walking/driving time, and Google Maps launch.",
+                    "Displays a real dark-cyan map around your live location, lets you save favorite places, and shows your walking or driving time to them.",
+                    "• Tap the top bar to switch between your saved places.\n• Tap the bottom right to open directions in Google Maps.\n• Tap 'Manage Saved Places' below to add or edit locations.",
+                    SectorMapWidgetProvider.class),
+
+            new Entry("neurallink", CAT_SHORTCUTS,
+                    "AI Launcher", "CYBER // Neural Link", "4×3 to 4×4",
+                    "6-button launcher for Perplexity, Gemini, Claude, ChatGPT, Muse, and Grok.",
+                    "Gives you one-tap access to your six AI assistants in a matching glowing grid that flashes when you launch a chat.",
+                    "• Tap any AI card to jump straight into that app (or its website if the app isn't installed).",
+                    NeuralLinkWidgetProvider.class),
+
+            new Entry("quickdeck", CAT_SHORTCUTS,
+                    "Quick Deck", "CYBER // Quick Deck", "4×1",
+                    "5 fast shortcuts for AI, Mail, Maps, Media, and Settings.",
+                    "A compact 5-slot launcher bar that automatically finds your installed AI, Mail, Maps, Music, and Settings apps.",
+                    "• Tap any slot (AI, MAIL, MAPS, MEDIA, SYS) to launch that category right away.",
+                    QuickDeckWidgetProvider.class),
+
+            new Entry("searchbar", CAT_SHORTCUTS,
+                    "Netrunner Search Bar", "CYBER // Search Bar", "4×1",
+                    "Cyberpunk web search bar with one-tap Google Search, Voice Search, and Lens visual scan.",
+                    "Replaces the stock search bar with a glowing MK.II armored search terminal featuring dedicated Voice and Lens scanner buttons.",
+                    "• Tap the search box to open Google Search right away.\n• Tap VOICE to search with your voice.\n• Tap SCAN to open Google Lens / visual scanner.",
+                    SearchBarWidgetProvider.class)
+    };
+
+    private WidgetRegistry() {}
+
+    public static Entry[] all() {
+        return ALL;
+    }
+
+    public static Entry findById(String id) {
+        if (id == null) return ALL[0];
+        for (Entry e : ALL) {
+            if (e.id.equals(id)) return e;
+        }
+        return ALL[0];
+    }
+
+    public static List<Entry> byCategory(String cat) {
+        List<Entry> out = new ArrayList<>();
+        for (Entry e : ALL) {
+            if (e.category.equals(cat)) out.add(e);
+        }
+        return out;
+    }
+
+    public static int placedCount(Context ctx, Entry e) {
+        try {
+            AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
+            int[] ids = mgr.getAppWidgetIds(new ComponentName(ctx, e.providerClass));
+            return ids == null ? 0 : ids.length;
+        } catch (Exception ex) {
+            return 0;
+        }
+    }
+
+    public static int totalPlacedWidgets(Context ctx) {
+        int count = 0;
+        for (Entry e : ALL) count += placedCount(ctx, e);
+        return count;
+    }
+
+    /** Returns a short plain-English setup notice if a widget needs a permission, or null if ready. */
+    public static String setupNeededReason(Context ctx, Entry e) {
+        if ("buds".equals(e.id) && !AirPodsManager.hasBluetoothPermissions(ctx)) {
+            return "Allow Bluetooth";
+        }
+        if ("neuralload".equals(e.id) && !NeuralLoadStats.hasUsageStatsPermission(ctx)) {
+            return "Allow Screen Time";
+        }
+        if ("signal".equals(e.id) && !NeuralLoadStats.hasUsageStatsPermission(ctx)) {
+            return "Allow Data Usage";
+        }
+        if ("steps".equals(e.id)
+                && ctx.checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED) {
+            return "Allow Steps";
+        }
+        if ("toggles".equals(e.id)) {
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null && !nm.isNotificationPolicyAccessGranted()) {
+                return "Allow Focus (DND)";
+            }
+        }
+        if ("sector".equals(e.id) && !SectorGeoClient.hasLocationPermission(ctx)) {
+            return "Allow Location";
+        }
+        return null;
+    }
+
+    /** Triggers an immediate refresh for a single widget type. */
+    public static void refreshWidget(Context ctx, Entry e) {
+        try {
+            AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
+            int[] ids = mgr.getAppWidgetIds(new ComponentName(ctx, e.providerClass));
+            if (ids == null || ids.length == 0) return;
+
+            switch (e.id) {
+                case "nameplate":  NameplateWidgetProvider.updateAll(ctx, mgr, ids); break;
+                case "clock":      ClockCalendarWidgetProvider.updateAll(ctx, mgr, ids); break;
+                case "analog":     AnalogWatchWidgetProvider.updateAll(ctx, mgr, ids); break;
+                case "weather":    WeatherWidgetProvider.updateAll(ctx, mgr, ids, true); break;
+                case "vitals":     TelemetryWidgetProvider.updateAll(ctx, mgr, ids); break;
+                case "steps":      StepsWidgetProvider.refresh(ctx, mgr, ids); break;
+                case "blackwall":  BlackwallWidgetProvider.updateAll(ctx, mgr, ids); break;
+                case "signal":     SignalWidgetProvider.updateAll(ctx, mgr, ids, true); break;
+                case "toggles":    QuickTogglesWidgetProvider.updateAll(ctx, mgr, ids); break;
+                case "qr":         QrShardWidgetProvider.updateAll(ctx, mgr, ids); break;
+                case "neuralload": NeuralLoadWidgetProvider.updateAll(ctx, mgr, ids); break;
+                case "buds":       AirPodsWidgetProvider.updateAll(ctx, mgr, ids); AirPodsWidgetProvider.triggerScanAndRefresh(ctx); break;
+                case "dock":       DockWidgetProvider.updateAll(ctx, mgr, ids); break;
+                case "sector":     SectorMapWidgetProvider.updateAll(ctx, mgr, ids, true); break;
+                case "neurallink": NeuralLinkWidgetProvider.updateAll(ctx, mgr, ids, -1); break;
+                case "quickdeck":  QuickDeckWidgetProvider.updateAll(ctx, mgr, ids); break;
+                default:           BootAndRefreshReceiver.refreshAllWidgets(ctx); break;
+            }
+        } catch (Exception ignored) { }
+    }
+}

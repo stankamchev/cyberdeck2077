@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
@@ -224,9 +225,9 @@ public final class SectorMapWidgetProvider extends AppWidgetProvider {
         // 4. For each widget instance, fetch crisp aspect-matched tiles and push updated live bitmap
         AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
         for (int id : ids) {
-            int[] dim = computeDimensions(mgr, id);
-            int mapW = dim[0] - 28;
-            int mapH = dim[1] - 96;
+            int[] dim = computeDimensions(ctx, mgr, id);
+            int mapW = Math.max(120, dim[0] - 44);
+            int mapH = Math.max(120, dim[1] - 118);
             Bitmap tiles = null;
             Viewport usedVp = null;
             boolean liveTiles = false;
@@ -248,13 +249,9 @@ public final class SectorMapWidgetProvider extends AppWidgetProvider {
         }
     }
 
-    private static int[] computeDimensions(AppWidgetManager mgr, int widgetId) {
-        Bundle opts = mgr.getAppWidgetOptions(widgetId);
-        int minW = opts == null ? 0 : opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
-        int minH = opts == null ? 0 : opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0);
-        if (minW <= 0) minW = 160;
-        if (minH <= 0) minH = 160;
-        float ratio = Math.max(0.75f, Math.min(2.4f, (float) minW / (float) minH));
+    private static int[] computeDimensions(Context ctx, AppWidgetManager mgr, int widgetId) {
+        float[] dp = CyberStyle.resolveWidgetDp(ctx, mgr.getAppWidgetOptions(widgetId), 350f, 240f);
+        float ratio = Math.max(0.75f, Math.min(2.4f, dp[0] / Math.max(80f, dp[1])));
         int h = 560;
         int w = Math.round(h * ratio);
         if (w > 1020) {
@@ -297,7 +294,7 @@ public final class SectorMapWidgetProvider extends AppWidgetProvider {
 
     private static void pushWidget(Context ctx, AppWidgetManager mgr, int widgetId,
                                    Bitmap cachedTiles, Viewport tileVp, boolean isLive) {
-        int[] dim = computeDimensions(mgr, widgetId);
+        int[] dim = computeDimensions(ctx, mgr, widgetId);
         Bitmap rendered = render(ctx, dim[0], dim[1], cachedTiles, tileVp, isLive);
 
         Intent cfg = new Intent(ctx, SectorConfigActivity.class);
@@ -330,9 +327,9 @@ public final class SectorMapWidgetProvider extends AppWidgetProvider {
     static Bitmap render(Context ctx, int w, int h, Bitmap rawTiles, Viewport tileVp, boolean isLive) {
         Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(out);
-        CyberStyle.drawHudPanel(c, w, h, 8f, 24f, 4.5f);
+        CyberStyle.drawHudPanelMk2(c, w, h, 5.5f, 22f);
 
-        boolean wide = w >= 720;
+        boolean wide = w >= 680;
         boolean hasPerm = SectorGeoClient.hasLocationPermission(ctx);
         boolean gpsEnabled = SectorGeoClient.isLocationEnabled(ctx);
         boolean hasFix = SectorStore.hasFix(ctx);
@@ -348,16 +345,23 @@ public final class SectorMapWidgetProvider extends AppWidgetProvider {
 
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-        // --- MAP VIEWPORT AREA (starts below unified Weather-style header at y=68) ---
-        float mx0 = 18f, my0 = 68f, mx1 = w - 18f, my1 = h - 18f;
+        // --- MK.II HEADER BAR ([NAV // TACTICAL_RADAR] + SECTOR // CITY + stripes + [WLK]/[DRV]/[OFF]) ---
+        String headerCity = !city.isEmpty() ? city.toUpperCase()
+                : (hasFix ? "LOCAL" : (hasPerm && gpsEnabled ? "ACQUIRING" : "GPS OFF"));
+        String modeBadge = !gpsEnabled ? "[OFF]" : (SectorStore.MODE_WALK.equals(mode) ? "[WLK]" : "[DRV]");
+        drawMk2SectorHeader(ctx, c, w, wide, "SECTOR // " + headerCity, modeBadge, gpsEnabled);
+
+        // --- INNER CHAMFERED MAP VIEWPORT ---
+        float mx0 = 22f, my0 = 84f, mx1 = w - 22f, my1 = h - 34f;
         float mw = mx1 - mx0;
         float mh = my1 - my0;
+        float dockH = wide ? 98f : 92f;
 
         c.save();
         Path mapClip = CyberStyle.chamferPath(mx0, my0, mx1, my1, 12f);
         c.clipPath(mapClip);
 
-        // Deep Night City map base
+        // Deep Night City obsidian base
         p.setColor(0xFF060B17);
         c.drawRect(mx0, my0, mx1, my1, p);
 
@@ -370,37 +374,56 @@ public final class SectorMapWidgetProvider extends AppWidgetProvider {
             Paint mapPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
             mapPaint.setColorFilter(new ColorMatrixColorFilter(kiroshiCyanMatrix()));
             if (!gpsEnabled) {
-                mapPaint.setAlpha(135);
+                mapPaint.setAlpha(142);
             }
             c.drawBitmap(rawTiles, new Rect(0, 0, rawTiles.getWidth(), rawTiles.getHeight()),
                     new RectF(mx0, my0, mx1, my1), mapPaint);
         } else {
-            drawCyberRadarFallback(c, mx0, my0, mx1, my1);
+            drawCyberRadarFallback(c, mx0, my0, mx1, my1 - dockH);
         }
 
-        // Subtle tactical grid over map
+        // Subtle tactical grid + crosshair intersection ticks over map
         Paint gridP = new Paint(Paint.ANTI_ALIAS_FLAG);
-        gridP.setColor(gpsEnabled ? 0x1A00E5FF : 0x1000E5FF);
+        gridP.setColor(gpsEnabled ? 0x1800E5FF : 0x1000E5FF);
         gridP.setStrokeWidth(1f);
-        float step = wide ? 64f : 56f;
+        float step = wide ? 64f : 54f;
         for (float gx = mx0 + step; gx < mx1; gx += step) c.drawLine(gx, my0, gx, my1, gridP);
         for (float gy = my0 + step; gy < my1; gy += step) c.drawLine(mx0, gy, mx1, gy, gridP);
+
+        Paint tickP = new Paint(Paint.ANTI_ALIAS_FLAG);
+        tickP.setColor(gpsEnabled ? 0x4400E5FF : 0x2600E5FF);
+        tickP.setStrokeWidth(1.3f);
+        int colIdx = 0;
+        for (float gx = mx0 + step; gx < mx1 - 12f; gx += step) {
+            colIdx++;
+            int rowIdx = 0;
+            for (float gy = my0 + step; gy < my1 - dockH - 16f; gy += step) {
+                rowIdx++;
+                if ((colIdx + rowIdx) % 2 == 0) {
+                    c.drawLine(gx - 6f, gy, gx + 6f, gy, tickP);
+                    c.drawLine(gx, gy - 6f, gx, gy + 6f, tickP);
+                }
+            }
+        }
+
+        // Subtle tactical radar reticle overlay + side telemetry elevation scales
+        drawTacticalMapReticle(ctx, c, mx0, my0, mx1, my1 - dockH - 8f, wide, gpsEnabled, actuallyLive, hasFix);
 
         // Dimming veil over cached map while GPS is paused so map stays visible yet clearly paused
         if (!gpsEnabled && hasMapBitmap) {
             Paint dimP = new Paint();
-            dimP.setColor(0x66050812);
+            dimP.setColor(0x5A050812);
             c.drawRect(mx0, my0, mx1, my1, dimP);
         }
 
-        // Soft ambient edge glow + bottom text scrim
+        // Soft ambient top/bottom edge scrims
         Paint topScrim = new Paint();
-        topScrim.setShader(new LinearGradient(0, my0, 0, my0 + 44f, 0xCC060A14, 0x00060A14, Shader.TileMode.CLAMP));
-        c.drawRect(mx0, my0, mx1, my0 + 44f, topScrim);
+        topScrim.setShader(new LinearGradient(0, my0, 0, my0 + 42f, 0xC8050A14, 0x00050A14, Shader.TileMode.CLAMP));
+        c.drawRect(mx0, my0, mx1, my0 + 42f, topScrim);
 
         Paint botScrim = new Paint();
-        float scrimH = Math.max(165f, mh * 0.40f);
-        botScrim.setShader(new LinearGradient(0, my1 - scrimH, 0, my1, 0x00050812, 0xF2050812, Shader.TileMode.CLAMP));
+        float scrimH = Math.max(dockH + 64f, mh * 0.42f);
+        botScrim.setShader(new LinearGradient(0, my1 - scrimH, 0, my1, 0x00050812, 0xEC050812, Shader.TileMode.CLAMP));
         c.drawRect(mx0, my1 - scrimH, mx1, my1, botScrim);
 
         // --- ROUTE POLYLINE, WAYPOINTS & USER PIN ---
@@ -410,7 +433,7 @@ public final class SectorMapWidgetProvider extends AppWidgetProvider {
             float mapCenterX = mx0 + mw * 0.5f;
             float mapCenterY = my0 + mh * 0.5f;
 
-            // Draw real OSRM dotted route polyline if matching active waypoint and not already on site
+            // Draw real OSRM glowing dotted route polyline if matching active waypoint and not already on site
             boolean activeArrived = activeWp != null
                     && SectorStore.haversineMeters(uLat, uLon, activeWp.lat, activeWp.lon)
                         <= SectorStore.arrivalRadiusMeters(ctx);
@@ -425,29 +448,23 @@ public final class SectorMapWidgetProvider extends AppWidgetProvider {
                         if (i == 0) routePath.moveTo(sx, sy);
                         else routePath.lineTo(sx, sy);
                     }
-                    Paint glowRoute = new Paint(Paint.ANTI_ALIAS_FLAG);
-                    glowRoute.setStyle(Paint.Style.STROKE);
-                    glowRoute.setStrokeWidth(9f);
-                    glowRoute.setColor(0x4400E5FF);
-                    glowRoute.setStrokeCap(Paint.Cap.ROUND);
-                    glowRoute.setStrokeJoin(Paint.Join.ROUND);
-                    c.drawPath(routePath, glowRoute);
+                    CyberStyle.drawGlowPath(c, routePath, CyberStyle.CYAN, 3.6f, 8f, 155);
 
                     Paint dashRoute = new Paint(Paint.ANTI_ALIAS_FLAG);
                     dashRoute.setStyle(Paint.Style.STROKE);
-                    dashRoute.setStrokeWidth(4f);
-                    dashRoute.setColor(CyberStyle.TEXT);
+                    dashRoute.setStrokeWidth(3.6f);
+                    dashRoute.setColor(0xFFF0FCFF);
                     dashRoute.setStrokeCap(Paint.Cap.ROUND);
                     dashRoute.setPathEffect(new DashPathEffect(new float[]{11f, 9f}, 0f));
                     c.drawPath(routePath, dashRoute);
                 }
             }
 
-            // Draw saved waypoints visible within viewport
+            // Draw saved waypoints visible within viewport (above bottom dock)
             for (SectorStore.Waypoint wp : allWps) {
                 float wx = (float) (mapCenterX + (SectorGeoClient.lonToWorldPx(wp.lon, vp.zoom) - centerWorldX));
                 float wy = (float) (mapCenterY + (SectorGeoClient.latToWorldPx(wp.lat, vp.zoom) - centerWorldY));
-                if (wx >= mx0 + 18 && wx <= mx1 - 18 && wy >= my0 + 18 && wy <= my1 - 118) {
+                if (wx >= mx0 + 18f && wx <= mx1 - 18f && wy >= my0 + 18f && wy <= my1 - dockH - 22f) {
                     boolean isActive = activeWp != null && wp.id.equals(activeWp.id);
                     drawWaypointMarker(ctx, c, wx, wy, wp.label, isActive, gpsEnabled);
                 }
@@ -456,64 +473,107 @@ public final class SectorMapWidgetProvider extends AppWidgetProvider {
             // Draw user GPS pin (dimmed when GPS is paused)
             float ux = (float) (mapCenterX + (SectorGeoClient.lonToWorldPx(uLon, vp.zoom) - centerWorldX));
             float uy = (float) (mapCenterY + (SectorGeoClient.latToWorldPx(uLat, vp.zoom) - centerWorldY));
-            ux = Math.max(mx0 + 36, Math.min(mx1 - 36, ux));
-            uy = Math.max(my0 + 36, Math.min(my1 - 126, uy));
+            ux = Math.max(mx0 + 36f, Math.min(mx1 - 36f, ux));
+            uy = Math.max(my0 + 40f, Math.min(my1 - dockH - 26f, uy));
             drawUserPin(c, ux, uy, gpsEnabled);
         }
 
-        c.restore();
+        // --- BOTTOM FROSTED OBSIDIAN COMMAND DOCK (inside viewport, aligned with bottom tap row) ---
+        float dx0 = mx0 + 10f;
+        float dy1 = my1 - 8f;
+        float dy0 = dy1 - dockH;
+        float dx1 = mx1 - 10f;
 
-        // Subtle inner cyan hairline around map frame
-        Paint frameP = new Paint(Paint.ANTI_ALIAS_FLAG);
-        frameP.setStyle(Paint.Style.STROKE);
-        frameP.setStrokeWidth(1.5f);
-        frameP.setColor(gpsEnabled ? 0x5500E5FF : 0x336B7488);
-        c.drawPath(mapClip, frameP);
+        Path dockPath = CyberStyle.chamferPath(dx0, dy0, dx1, dy1, 8f);
+        Paint dockBg = new Paint(Paint.ANTI_ALIAS_FLAG);
+        dockBg.setShader(new LinearGradient(dx0, dy0, dx0, dy1, 0xDF091424, 0xEE050A14, Shader.TileMode.CLAMP));
+        c.drawPath(dockPath, dockBg);
 
-        // --- UNIFIED WEATHER-STYLE HEADER BAR ---
-        String headerCity = !city.isEmpty() ? city.toUpperCase()
-                : (hasFix ? "LOCAL" : (hasPerm && gpsEnabled ? "ACQUIRING" : "GPS OFF"));
-        String modeBadge = !gpsEnabled ? "[OFF]" : (SectorStore.MODE_WALK.equals(mode) ? "[WLK]" : "[DRV]");
-        CyberStyle.drawWidgetHeader(ctx, c, w,
-                "SECTOR // " + headerCity,
-                true, CyberStyle.RED,
-                true, gpsEnabled ? CyberStyle.CYAN : CyberStyle.RED,
-                modeBadge, gpsEnabled ? CyberStyle.CYAN : CyberStyle.RED,
-                false);
+        Paint dockSt = new Paint(Paint.ANTI_ALIAS_FLAG);
+        dockSt.setStyle(Paint.Style.STROKE);
+        dockSt.setStrokeWidth(1.5f);
+        dockSt.setColor(gpsEnabled ? 0x6600E5FF : 0x444E6888);
+        c.drawPath(dockPath, dockSt);
 
-        // --- BOTTOM TELEMETRY OVERLAY (Rajdhani Bold headlines + larger Rajdhani Medium #A9B4C8 labels) ---
-        float botPadX = 32f;
+        // Glowing top accent seam on dock
+        Paint topSeam = new Paint(Paint.ANTI_ALIAS_FLAG);
+        topSeam.setShader(new LinearGradient(dx0 + 20f, dy0, dx1 - 20f, dy0,
+                new int[]{0x0000E5FF, gpsEnabled ? 0xAA00E5FF : 0x77FF2D55, 0x0000E5FF},
+                new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
+        topSeam.setStrokeWidth(2f);
+        c.drawLine(dx0 + 14f, dy0 + 1f, dx1 - 14f, dy0 + 1f, topSeam);
+
+        // Bottom-right MK.II glowing action button ("OPEN MAPS" / "NAVIGATE" + targeting crosshair)
+        boolean showNav = gpsEnabled && activeWp != null && (!hasFix
+                || SectorStore.haversineMeters(uLat, uLon, activeWp.lat, activeWp.lon)
+                    > SectorStore.arrivalRadiusMeters(ctx));
+        float btnW = wide ? 196f : Math.min(156f, (dx1 - dx0) * 0.42f);
+        float btnH = wide ? 56f : 50f;
+        float btnX1 = dx1 - 12f;
+        float btnX0 = btnX1 - btnW;
+        float btnY0 = dy0 + (dockH - btnH) * 0.5f;
+        float btnY1 = btnY0 + btnH;
+        drawNavActionButton(ctx, c, btnX0, btnY0, btnX1, btnY1, wide, showNav, actuallyLive, gpsEnabled);
+
+        // Bottom-left glowing ETA / GPS status + waypoint pill
+        float leftX = dx0 + 16f;
+        float leftMax = Math.max(110f, btnX0 - leftX - 14f);
+        float heroY = dy0 + dockH * 0.50f;
+        float subY = dy0 + dockH * 0.80f;
+
         if (!hasPerm) {
             p.setTypeface(CyberStyle.fontBold(ctx));
-            p.setTextSize(wide ? 42f : 34f);
-            p.setColor(CyberStyle.RED);
-            c.drawText("GPS OFFLINE", botPadX, h - 66f, p);
+            p.setTextSize(wide ? 36f : 27f);
+            p.setLetterSpacing(0.04f);
+            CyberStyle.drawNeonText(c, clip("GPS OFFLINE", p, leftMax), leftX, heroY, p,
+                    0xFFFFD6DF, CyberStyle.RED, 8f, 2.5f, 120, 180);
 
             p.setTypeface(CyberStyle.fontMedium(ctx));
-            p.setTextSize(20f);
-            p.setColor(CyberStyle.CYAN);
-            c.drawText("TAP HEADER TO ENABLE LOCATION", botPadX, h - 34f, p);
+            p.setTextSize(wide ? 18f : 15f);
+            p.setLetterSpacing(0.06f);
+            CyberStyle.drawNeonText(c, clip("TAP HEADER TO ENABLE LOCATION", p, leftMax), leftX, subY, p,
+                    0xFFC8F6FF, CyberStyle.CYAN, 4f, 1.5f, 70, 110);
         } else if (!gpsEnabled) {
-            p.setTypeface(CyberStyle.fontBold(ctx));
-            p.setTextSize(wide ? 40f : 32f);
-            p.setColor(CyberStyle.RED);
-            c.drawText("GPS PAUSED", botPadX, h - 66f, p);
+            // Iconic Picture 11 pause bars + glowing crimson GPS PAUSED
+            float barH = wide ? 26f : 20f;
+            float barW = wide ? 7f : 5.5f;
+            float barTop = heroY - barH + 2f;
+            Paint pauseGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
+            pauseGlow.setColor(0x88FF2D55);
+            pauseGlow.setMaskFilter(new BlurMaskFilter(7f, BlurMaskFilter.Blur.NORMAL));
+            c.drawRoundRect(leftX, barTop, leftX + barW, barTop + barH, 2f, 2f, pauseGlow);
+            c.drawRoundRect(leftX + barW + 5f, barTop, leftX + barW * 2f + 5f, barTop + barH, 2f, 2f, pauseGlow);
+            Paint pauseCore = new Paint(Paint.ANTI_ALIAS_FLAG);
+            pauseCore.setColor(0xFFFF4B6E);
+            c.drawRoundRect(leftX, barTop, leftX + barW, barTop + barH, 2f, 2f, pauseCore);
+            c.drawRoundRect(leftX + barW + 5f, barTop, leftX + barW * 2f + 5f, barTop + barH, 2f, 2f, pauseCore);
 
-            p.setTypeface(CyberStyle.fontMedium(ctx));
-            p.setTextSize(20f);
-            p.setColor(CyberStyle.MUTED);
+            float textX = leftX + barW * 2f + 15f;
+            p.setTypeface(CyberStyle.fontBold(ctx));
+            p.setTextSize(wide ? 36f : 26f);
+            p.setLetterSpacing(0.04f);
+            String pauseTxt = clip("GPS PAUSED", p, leftMax - (textX - leftX));
+            CyberStyle.drawNeonText(c, pauseTxt, textX, heroY, p,
+                    0xFFFF5C7D, CyberStyle.RED, 9f, 2.8f, 130, 185);
+
             String lastHint = !area.isEmpty() ? ("LAST // " + area.toUpperCase()) : "LOCATION SWITCH IS OFF";
-            c.drawText(clip(lastHint, p, w * 0.54f), botPadX, h - 34f, p);
+            p.setTypeface(CyberStyle.fontMedium(ctx));
+            p.setTextSize(wide ? 18f : 15f);
+            p.setLetterSpacing(0.06f);
+            p.setColor(CyberStyle.MUTED);
+            c.drawText(clip(lastHint, p, leftMax), leftX, subY, p);
         } else if (!hasFix) {
             p.setTypeface(CyberStyle.fontBold(ctx));
-            p.setTextSize(wide ? 40f : 32f);
-            p.setColor(CyberStyle.RED);
-            c.drawText("SCANNING...", botPadX, h - 66f, p);
+            p.setTextSize(wide ? 36f : 27f);
+            p.setLetterSpacing(0.04f);
+            CyberStyle.drawNeonText(c, clip("SCANNING...", p, leftMax), leftX, heroY, p,
+                    0xFFFFD6DF, CyberStyle.RED, 8f, 2.5f, 120, 175);
 
             p.setTypeface(CyberStyle.fontMedium(ctx));
-            p.setTextSize(20f);
+            p.setTextSize(wide ? 18f : 15f);
+            p.setLetterSpacing(0.06f);
             p.setColor(CyberStyle.MUTED);
-            c.drawText("AWAITING GPS FIX // TAP HEADER", botPadX, h - 34f, p);
+            c.drawText(clip("AWAITING GPS FIX // TAP HEADER", p, leftMax), leftX, subY, p);
         } else if (activeWp != null) {
             double directM = SectorStore.haversineMeters(uLat, uLon, activeWp.lat, activeWp.lon);
             boolean arrived = directM <= SectorStore.arrivalRadiusMeters(ctx);
@@ -526,65 +586,357 @@ public final class SectorMapWidgetProvider extends AppWidgetProvider {
                     : (routeFresh ? SectorStore.routeEtaMinutes(ctx)
                     : Math.max(1, (int) Math.round(distM / (SectorStore.MODE_WALK.equals(mode) ? 80.0 : 550.0))));
 
-            float leftMax = w * 0.54f - botPadX;
-            String wpCount = allWps.size() > 1 ? (" // " + (SectorStore.activeIndex(ctx, allWps.size()) + 1) + "/" + allWps.size()) : "";
+            String wpCount = allWps.size() > 1 ? (" " + (SectorStore.activeIndex(ctx, allWps.size()) + 1) + "/" + allWps.size()) : "";
+            String wpTag = activeWp.label.toUpperCase();
 
-            p.setTypeface(CyberStyle.fontBold(ctx));
-            p.setTextSize(wide ? 48f : 42f);
-            p.setLetterSpacing(0.02f);
             if (arrived) {
-                // Already at this saved place (e.g. HOME) -> show clean Free-Roam status without noisy drift meters
-                p.setColor(CyberStyle.TEXT);
-                p.setTextSize(wide ? 38f : 32f);
-                c.drawText(clip(activeWp.label.toUpperCase(), p, leftMax), botPadX, h - 66f, p);
+                p.setTypeface(CyberStyle.fontBold(ctx));
+                p.setTextSize(wide ? 38f : 29f);
+                p.setLetterSpacing(0.04f);
+                String onSiteTxt = "ON SITE";
+                CyberStyle.drawNeonText(c, onSiteTxt, leftX, heroY, p,
+                        0xFFDDFCFF, CyberStyle.CYAN, 9f, 2.8f, 130, 185);
+                float afterHero = leftX + p.measureText(onSiteTxt) + 12f;
+                if (btnX0 - afterHero - 14f >= 68f) {
+                    drawWaypointPill(ctx, c, afterHero, heroY - (wide ? 26f : 22f),
+                            btnX0 - afterHero - 14f, wide ? 30f : 26f, wpTag, CyberStyle.CYAN);
+                }
 
                 p.setTypeface(CyberStyle.fontMedium(ctx));
-                p.setTextSize(20f);
-                p.setColor(CyberStyle.CYAN);
-                c.drawText(clip("ON SITE // GPS LOCKED", p, leftMax), botPadX, h - 34f, p);
+                p.setTextSize(wide ? 18f : 15f);
+                p.setLetterSpacing(0.06f);
+                String sub = (btnX0 - afterHero - 14f >= 68f)
+                        ? ("GPS LOCKED" + (wpCount.isEmpty() ? "" : (" //" + wpCount)))
+                        : (wpTag + " // GPS LOCKED");
+                CyberStyle.drawNeonText(c, clip(sub, p, leftMax), leftX, subY, p,
+                        0xFFA8F0FF, CyberStyle.CYAN, 4f, 1.5f, 70, 110);
             } else {
-                p.setColor(CyberStyle.TEXT);
-                c.drawText(SectorStore.formatEta(etaMin), botPadX, h - 82f, p);
+                String etaTxt = SectorStore.formatEta(etaMin);
+                p.setTypeface(CyberStyle.fontBold(ctx));
+                p.setTextSize(wide ? 42f : 32f);
+                p.setLetterSpacing(0.02f);
+                CyberStyle.drawNeonText(c, etaTxt, leftX, heroY + 2f, p,
+                        0xFFF4FCFF, CyberStyle.CYAN, 9f, 3f, 130, 185);
 
-                p.setTypeface(CyberStyle.fontSemiBold(ctx));
-                p.setTextSize(wide ? 22f : 19f);
-                p.setLetterSpacing(0.05f);
-                p.setColor(CyberStyle.TEXT);
-                c.drawText(clip("TO " + activeWp.label.toUpperCase(), p, leftMax), botPadX, h - 54f, p);
+                float afterEta = leftX + p.measureText(etaTxt) + 12f;
+                float pillAvail = btnX0 - afterEta - 14f;
+                if (pillAvail >= 76f) {
+                    drawWaypointPill(ctx, c, afterEta, heroY - (wide ? 26f : 22f),
+                            pillAvail, wide ? 30f : 26f, "TO " + wpTag, CyberStyle.MAGENTA);
+                }
 
                 String modeWord = SectorStore.MODE_WALK.equals(mode) ? "WALK" : "DRIVE";
+                String subLine = (pillAvail >= 76f)
+                        ? (modeWord + " // " + SectorStore.formatDistance(distM) + (wpCount.isEmpty() ? "" : (" //" + wpCount)))
+                        : (wpTag + " // " + SectorStore.formatDistance(distM));
                 p.setTypeface(CyberStyle.fontMedium(ctx));
-                p.setTextSize(19f);
-                p.setColor(CyberStyle.CYAN);
-                c.drawText(clip(modeWord + " // " + SectorStore.formatDistance(distM) + wpCount, p, leftMax),
-                        botPadX, h - 29f, p);
+                p.setTextSize(wide ? 18f : 15f);
+                p.setLetterSpacing(0.06f);
+                CyberStyle.drawNeonText(c, clip(subLine, p, leftMax), leftX, subY, p,
+                        0xFFA8F0FF, CyberStyle.CYAN, 4f, 1.5f, 70, 110);
             }
         } else {
             // Live GPS lock, Free-Roam mode
             String spot = !area.isEmpty() ? area.toUpperCase() : "SECTOR ONLINE";
             p.setTypeface(CyberStyle.fontBold(ctx));
-            p.setTextSize(wide ? 36f : 28f);
-            p.setColor(CyberStyle.TEXT);
-            c.drawText(clip(spot, p, w * 0.56f), botPadX, h - 66f, p);
+            p.setTextSize(wide ? 32f : 24f);
+            p.setLetterSpacing(0.04f);
+            CyberStyle.drawNeonText(c, clip(spot, p, leftMax), leftX, heroY, p,
+                    0xFFF0FAFF, CyberStyle.CYAN, 8f, 2.5f, 115, 170);
 
             p.setTypeface(CyberStyle.fontMedium(ctx));
-            p.setTextSize(20f);
-            p.setColor(actuallyLive ? CyberStyle.CYAN : CyberStyle.MUTED);
+            p.setTextSize(wide ? 18f : 15f);
+            p.setLetterSpacing(0.06f);
             String hint = !actuallyLive
                     ? "RELOADING LIVE MAP..."
                     : (allWps.isEmpty()
                         ? "GPS LOCKED // TAP HEADER FOR PLACES"
                         : "GPS LOCKED // " + allWps.size() + (allWps.size() == 1 ? " PLACE PINNED" : " PLACES PINNED"));
-            c.drawText(clip(hint, p, w * 0.54f), botPadX, h - 34f, p);
+            if (actuallyLive) {
+                CyberStyle.drawNeonText(c, clip(hint, p, leftMax), leftX, subY, p,
+                        0xFFA8F0FF, CyberStyle.CYAN, 4f, 1.5f, 70, 110);
+            } else {
+                p.setColor(CyberStyle.MUTED);
+                c.drawText(clip(hint, p, leftMax), leftX, subY, p);
+            }
         }
 
-        // Bottom-right navigation badge + crosshair icon ("LIVE MAP" ONLY when actually live!)
-        boolean showNav = gpsEnabled && activeWp != null && (!hasFix
-                || SectorStore.haversineMeters(uLat, uLon, activeWp.lat, activeWp.lon)
-                    > SectorStore.arrivalRadiusMeters(ctx));
-        drawNavBadge(ctx, c, w - 30f, h - 34f, wide, showNav, actuallyLive, gpsEnabled);
+        c.restore();
+
+        // Inner chamfered map border + glowing cyan corner targeting brackets
+        Paint frameP = new Paint(Paint.ANTI_ALIAS_FLAG);
+        frameP.setStyle(Paint.Style.STROKE);
+        frameP.setStrokeWidth(1.6f);
+        frameP.setColor(gpsEnabled ? 0x6600E5FF : 0x446B7488);
+        c.drawPath(mapClip, frameP);
+        drawViewportCornerBrackets(c, mx0, my0, mx1, my1, 12f, gpsEnabled ? CyberStyle.CYAN : 0xFF6B859E);
+
+        // --- MK.II BOTTOM MICRO-TELEMETRY FOOTER ---
+        drawMk2SectorFooter(ctx, c, w, h, wide, headerCity, showNav, actuallyLive, gpsEnabled);
 
         return out;
+    }
+
+    private static void drawMk2SectorHeader(Context ctx, Canvas c, float w, boolean wide,
+                                            String title, String modeBadge, boolean gpsEnabled) {
+        // Micro-tag above title
+        Paint micro = new Paint(Paint.ANTI_ALIAS_FLAG);
+        micro.setTypeface(CyberStyle.fontMedium(ctx));
+        micro.setTextSize(wide ? 14f : 12.5f);
+        micro.setLetterSpacing(0.11f);
+        micro.setColor(0xBB89A4BD);
+        c.drawText("[NAV // TACTICAL_RADAR]", 30f, 30f, micro);
+
+        float baseY = 63f;
+        float midY = 54f;
+        float rightCursor = w - 30f;
+
+        // 1. Right-aligned glowing mode badge ([WLK] / [DRV] / [OFF])
+        Paint badgeP = new Paint(Paint.ANTI_ALIAS_FLAG);
+        badgeP.setTypeface(CyberStyle.fontSemiBold(ctx));
+        badgeP.setTextSize(wide ? 23f : 20f);
+        badgeP.setLetterSpacing(0.08f);
+        badgeP.setTextAlign(Paint.Align.RIGHT);
+        int badgeCore = gpsEnabled ? 0xFFD9FCFF : 0xFFFFB5C4;
+        int badgeGlow = gpsEnabled ? CyberStyle.CYAN : CyberStyle.RED;
+        CyberStyle.drawNeonText(c, modeBadge, rightCursor, baseY, badgeP,
+                badgeCore, badgeGlow, 6f, 2.2f, 115, 175);
+        rightCursor -= badgeP.measureText(modeBadge) + 14f;
+
+        // 2. Glowing status dot
+        int dotCol = gpsEnabled ? CyberStyle.CYAN : CyberStyle.RED;
+        CyberStyle.drawGlowDot(c, rightCursor - 5.5f, midY, 5.5f, dotCol, 12f);
+        rightCursor -= 24f;
+
+        // 3. Glowing crimson hazard stripes
+        float stripeW = wide ? 112f : 56f;
+        float sx0 = rightCursor - stripeW;
+        if (sx0 > w * 0.44f) {
+            Paint sGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
+            sGlow.setColor(0x44FF2D55);
+            sGlow.setMaskFilter(new BlurMaskFilter(7f, BlurMaskFilter.Blur.NORMAL));
+            c.drawRect(sx0, midY - 6f, rightCursor, midY + 6f, sGlow);
+            CyberStyle.drawHazardStripes(c, sx0, midY - 6.5f, rightCursor, midY + 6.5f, CyberStyle.RED, 8.5f);
+            rightCursor = sx0 - 14f;
+        }
+
+        // 4. Left-aligned glowing SECTOR // CITY header
+        Paint titleP = new Paint(Paint.ANTI_ALIAS_FLAG);
+        titleP.setTypeface(CyberStyle.fontBold(ctx));
+        titleP.setTextSize(wide ? 30f : 24f);
+        titleP.setLetterSpacing(0.06f);
+        titleP.setTextAlign(Paint.Align.LEFT);
+        float maxTitleW = Math.max(90f, rightCursor - 30f);
+        String outTitle = clip(title, titleP, maxTitleW);
+        CyberStyle.drawNeonText(c, outTitle, 30f, baseY, titleP,
+                0xFFDDFCFF, CyberStyle.CYAN, 8f, 2.8f, 125, 185);
+
+        // 5. Sleek glowing gradient hairline divider
+        Paint div = new Paint(Paint.ANTI_ALIAS_FLAG);
+        div.setShader(new LinearGradient(24f, 75f, w - 24f, 75f,
+                new int[]{0x2200E5FF, 0x9900E5FF, 0x6600E5FF, 0x2200E5FF},
+                new float[]{0f, 0.25f, 0.75f, 1f}, Shader.TileMode.CLAMP));
+        c.drawRect(24f, 74f, w - 24f, 76f, div);
+    }
+
+    private static void drawTacticalMapReticle(Context ctx, Canvas c,
+                                               float x0, float y0, float x1, float y1,
+                                               boolean wide, boolean gpsEnabled,
+                                               boolean actuallyLive, boolean hasFix) {
+        float w = x1 - x0;
+        float h = y1 - y0;
+        float cx = x0 + w * 0.5f;
+        float cy = y0 + h * 0.52f;
+        float r = Math.min(w, h) * 0.34f;
+
+        Paint ret = new Paint(Paint.ANTI_ALIAS_FLAG);
+        ret.setStyle(Paint.Style.STROKE);
+        ret.setStrokeWidth(1.2f);
+        ret.setColor(gpsEnabled ? 0x2800E5FF : 0x1600E5FF);
+        ret.setPathEffect(new DashPathEffect(new float[]{6f, 8f}, 0f));
+        c.drawCircle(cx, cy, r, ret);
+        ret.setPathEffect(null);
+        ret.setColor(gpsEnabled ? 0x1A00E5FF : 0x1000E5FF);
+        c.drawCircle(cx, cy, r * 0.55f, ret);
+
+        // Cardinal reticle tick marks
+        ret.setColor(gpsEnabled ? 0x4400E5FF : 0x2400E5FF);
+        ret.setStrokeWidth(1.4f);
+        c.drawLine(cx - r - 10f, cy, cx - r + 4f, cy, ret);
+        c.drawLine(cx + r - 4f, cy, cx + r + 10f, cy, ret);
+        c.drawLine(cx, cy - r - 10f, cx, cy - r + 4f, ret);
+        c.drawLine(cx, cy + r - 4f, cx, cy + r + 10f, ret);
+
+        // Crisp left & right vertical HUD elevation/range scales (Picture 11)
+        if (w >= 400f) {
+            Paint scaleP = new Paint(Paint.ANTI_ALIAS_FLAG);
+            scaleP.setColor(gpsEnabled ? 0x4400E5FF : 0x285B7B94);
+            scaleP.setStrokeWidth(1.3f);
+            float sy0 = y0 + h * 0.20f;
+            float sy1 = y0 + h * 0.84f;
+            float lx = x0 + 12f;
+            float rx = x1 - 12f;
+            c.drawLine(lx, sy0, lx, sy1, scaleP);
+            c.drawLine(lx, sy0, lx + 8f, sy0, scaleP);
+            c.drawLine(lx, sy1, lx + 8f, sy1, scaleP);
+            c.drawLine(rx, sy0, rx, sy1, scaleP);
+            c.drawLine(rx - 8f, sy0, rx, sy0, scaleP);
+            c.drawLine(rx - 8f, sy1, rx, sy1, scaleP);
+            int ticks = 10;
+            for (int i = 1; i < ticks; i++) {
+                float ty = sy0 + (sy1 - sy0) * i / (float) ticks;
+                float tl = (i % 3 == 0) ? 7f : 4f;
+                c.drawLine(lx, ty, lx + tl, ty, scaleP);
+                c.drawLine(rx - tl, ty, rx, ty, scaleP);
+            }
+        }
+
+        // Top-right micro radar readout inside viewport on wide layouts
+        if (wide) {
+            Paint info = new Paint(Paint.ANTI_ALIAS_FLAG);
+            info.setTypeface(CyberStyle.fontMedium(ctx));
+            info.setTextSize(13f);
+            info.setLetterSpacing(0.08f);
+            info.setTextAlign(Paint.Align.RIGHT);
+            info.setColor(0x9990B6CC);
+            c.drawText(actuallyLive ? "LIVE VECTOR MAP // SECTOR 01" : "CACHED VECTOR MAP // SECTOR 01",
+                    x1 - 16f, y0 + 22f, info);
+            info.setColor(gpsEnabled ? 0xBB00E5FF : 0xBBFF5A78);
+            String lockTxt = !gpsEnabled ? "SAT_LOCK: STANDBY" : (hasFix ? "SAT_LOCK: ACTIVE" : "SAT_LOCK: SCANNING");
+            c.drawText(lockTxt, x1 - 16f, y0 + 38f, info);
+        }
+    }
+
+    private static void drawViewportCornerBrackets(Canvas c, float x0, float y0, float x1, float y1,
+                                                   float ch, int color) {
+        float bl = 18f;
+        Path tl = new Path();
+        tl.moveTo(x0, y0 + ch + bl);
+        tl.lineTo(x0, y0 + ch);
+        tl.lineTo(x0 + ch, y0);
+        tl.lineTo(x0 + ch + bl, y0);
+        CyberStyle.drawGlowPath(c, tl, color, 2.4f, 5f, 145);
+
+        Path tr = new Path();
+        tr.moveTo(x1 - ch - bl, y0);
+        tr.lineTo(x1 - ch, y0);
+        tr.lineTo(x1, y0 + ch);
+        tr.lineTo(x1, y0 + ch + bl);
+        CyberStyle.drawGlowPath(c, tr, color, 2.4f, 5f, 145);
+
+        Path blP = new Path();
+        blP.moveTo(x0, y1 - ch - bl);
+        blP.lineTo(x0, y1 - ch);
+        blP.lineTo(x0 + ch, y1);
+        blP.lineTo(x0 + ch + bl, y1);
+        CyberStyle.drawGlowPath(c, blP, color, 2.4f, 5f, 145);
+
+        Path br = new Path();
+        br.moveTo(x1 - ch - bl, y1);
+        br.lineTo(x1 - ch, y1);
+        br.lineTo(x1, y1 - ch);
+        br.lineTo(x1, y1 - ch - bl);
+        CyberStyle.drawGlowPath(c, br, color, 2.4f, 5f, 145);
+    }
+
+    private static void drawWaypointPill(Context ctx, Canvas c, float x, float y,
+                                         float maxW, float h, String label, int accentCol) {
+        Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        tp.setTypeface(CyberStyle.fontSemiBold(ctx));
+        tp.setTextSize(17f);
+        tp.setLetterSpacing(0.07f);
+        String text = clip(label, tp, Math.max(36f, maxW - 22f));
+        float pillW = Math.min(maxW, tp.measureText(text) + 22f);
+
+        Path pill = CyberStyle.chamferPath(x, y, x + pillW, y + h, 5f);
+        Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
+        bg.setColor((accentCol & 0x00FFFFFF) | 0x22000000);
+        c.drawPath(pill, bg);
+        CyberStyle.drawGlowPath(c, pill, accentCol, 1.6f, 4f, 120);
+
+        // Left luminous accent bar
+        Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG);
+        bar.setColor(accentCol);
+        c.drawRect(x + 2f, y + 6f, x + 5f, y + h - 6f, bar);
+
+        CyberStyle.drawNeonText(c, text, x + 12f, y + h * 0.72f, tp,
+                0xFFF0FAFF, accentCol, 4.5f, 1.6f, 80, 125);
+    }
+
+    private static void drawNavActionButton(Context ctx, Canvas c,
+                                            float x0, float y0, float x1, float y1,
+                                            boolean wide, boolean showNav,
+                                            boolean actuallyLive, boolean gpsEnabled) {
+        int accent = actuallyLive ? CyberStyle.CYAN : (gpsEnabled ? 0xFF42C8E8 : 0xFF5D7A94);
+        CyberStyle.drawMk2Button(c, x0, y0, x1, y1, 8f, actuallyLive, accent);
+
+        float cy = (y0 + y1) * 0.5f;
+        float cx = x1 - 24f;
+
+        // Glowing targeting crosshair inside button (right side)
+        Paint icGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
+        icGlow.setStyle(Paint.Style.STROKE);
+        icGlow.setStrokeWidth(4f);
+        icGlow.setColor((accent & 0x00FFFFFF) | 0x66000000);
+        icGlow.setMaskFilter(new BlurMaskFilter(5f, BlurMaskFilter.Blur.NORMAL));
+        c.drawCircle(cx, cy, 10f, icGlow);
+
+        Paint ic = new Paint(Paint.ANTI_ALIAS_FLAG);
+        ic.setStyle(Paint.Style.STROKE);
+        ic.setStrokeWidth(1.9f);
+        ic.setColor(actuallyLive ? CyberStyle.CYAN : (gpsEnabled ? 0xCC5CE2FF : 0xFF7B9AB5));
+        c.drawCircle(cx, cy, 10f, ic);
+        c.drawLine(cx - 14.5f, cy, cx - 6f, cy, ic);
+        c.drawLine(cx + 6f, cy, cx + 14.5f, cy, ic);
+        c.drawLine(cx, cy - 14.5f, cx, cy - 6f, ic);
+        c.drawLine(cx, cy + 6f, cx, cy + 14.5f, ic);
+        CyberStyle.drawGlowDot(c, cx, cy, 2.8f, actuallyLive ? CyberStyle.RED : accent, 6f);
+
+        // Glowing button text
+        Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        tp.setTypeface(CyberStyle.fontBold(ctx));
+        tp.setTextSize(wide ? 21f : 17.5f);
+        tp.setLetterSpacing(0.07f);
+        tp.setTextAlign(Paint.Align.RIGHT);
+        String btnTxt = showNav ? "NAVIGATE" : "OPEN MAPS";
+        CyberStyle.drawNeonText(c, btnTxt, cx - 19f, cy + (wide ? 7f : 6f), tp,
+                actuallyLive ? 0xFFE8FCFF : 0xFFD0E4F2, accent, 5.5f, 2f, 95, 145);
+    }
+
+    private static void drawMk2SectorFooter(Context ctx, Canvas c, float w, float h, boolean wide,
+                                            String city, boolean showNav, boolean actuallyLive,
+                                            boolean gpsEnabled) {
+        float y = h - 14f;
+        Paint fp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        fp.setTypeface(CyberStyle.fontMedium(ctx));
+        fp.setTextSize(wide ? 13.5f : 12.5f);
+        fp.setLetterSpacing(0.08f);
+
+        if (wide) {
+            fp.setTextAlign(Paint.Align.LEFT);
+            fp.setColor(0x997FA0B8);
+            c.drawText("NAV MODULE // SECTOR_NET v2.77 // " + city, 26f, y, fp);
+        }
+
+        // Far-right mini crimson hazard stripes
+        float rightX = w - 26f;
+        float stripeW = wide ? 44f : 28f;
+        CyberStyle.drawHazardStripes(c, rightX - stripeW, y - 9f, rightX, y, CyberStyle.RED, 5f);
+        rightX -= stripeW + 10f;
+
+        // Right-aligned live footer readout
+        String footerLabel;
+        if (actuallyLive) {
+            footerLabel = showNav ? "LIVE MAP // TAP TO NAVIGATE" : "LIVE MAP // OPEN MAPS";
+        } else if (!gpsEnabled) {
+            footerLabel = "CACHED MAP // OPEN MAPS";
+        } else {
+            footerLabel = "SYNCING // OPEN MAPS";
+        }
+        fp.setTextAlign(Paint.Align.RIGHT);
+        int fCore = actuallyLive ? 0xFFB8F4FF : 0xCCFF6B88;
+        int fGlow = actuallyLive ? CyberStyle.CYAN : CyberStyle.RED;
+        CyberStyle.drawNeonText(c, footerLabel, rightX, y, fp, fCore, fGlow, 4f, 1.5f, 75, 115);
     }
 
     private static ColorMatrix kiroshiCyanMatrix() {
@@ -619,14 +971,14 @@ public final class SectorMapWidgetProvider extends AppWidgetProvider {
     }
 
     private static void drawUserPin(Canvas c, float x, float y, boolean active) {
-        int alphaGlow = active ? 0x77 : 0x33;
-        int alphaRing1 = active ? 0x55 : 0x26;
-        int alphaRing2 = active ? 0x99 : 0x44;
-        int pinCol = active ? CyberStyle.RED : 0x99FF2D55;
+        int alphaGlow = active ? 0x88 : 0x3D;
+        int alphaRing1 = active ? 0x66 : 0x2E;
+        int alphaRing2 = active ? 0xAA : 0x50;
+        int pinCol = active ? CyberStyle.RED : 0xB8FF2D55;
 
         Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
-        glow.setShader(new RadialGradient(x, y, 56f, (alphaGlow << 24) | 0xFF2D55, 0x00FF2D55, Shader.TileMode.CLAMP));
-        c.drawCircle(x, y, 56f, glow);
+        glow.setShader(new RadialGradient(x, y, 58f, (alphaGlow << 24) | 0xFF2D55, 0x00FF2D55, Shader.TileMode.CLAMP));
+        c.drawCircle(x, y, 58f, glow);
 
         Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
         ring.setStyle(Paint.Style.STROKE);
@@ -634,20 +986,37 @@ public final class SectorMapWidgetProvider extends AppWidgetProvider {
         ring.setColor((alphaRing1 << 24) | 0xFF2D55);
         c.drawCircle(x, y, 40f, ring);
         ring.setColor((alphaRing2 << 24) | 0xFF2D55);
-        c.drawCircle(x, y, 24f, ring);
+        c.drawCircle(x, y, 23f, ring);
+
+        // Tactical diamond base under pin tip
+        Path baseDiamond = new Path();
+        baseDiamond.moveTo(x, y - 6f);
+        baseDiamond.lineTo(x + 8f, y);
+        baseDiamond.lineTo(x, y + 6f);
+        baseDiamond.lineTo(x - 8f, y);
+        baseDiamond.close();
+        ring.setStrokeWidth(1.8f);
+        ring.setColor(active ? 0xDDFF7B98 : 0x77FF5A78);
+        c.drawPath(baseDiamond, ring);
 
         // Glowing neon-crimson pin teardrop centered above (x, y)
-        Paint pin = new Paint(Paint.ANTI_ALIAS_FLAG);
-        pin.setColor(pinCol);
         Path drop = new Path();
         drop.moveTo(x, y);
         drop.cubicTo(x - 16f, y - 14f, x - 18f, y - 34f, x, y - 36f);
         drop.cubicTo(x + 18f, y - 34f, x + 16f, y - 14f, x, y);
         drop.close();
+
+        Paint pinGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
+        pinGlow.setColor(active ? 0x88FF2D55 : 0x44FF2D55);
+        pinGlow.setMaskFilter(new BlurMaskFilter(7f, BlurMaskFilter.Blur.NORMAL));
+        c.drawPath(drop, pinGlow);
+
+        Paint pin = new Paint(Paint.ANTI_ALIAS_FLAG);
+        pin.setColor(pinCol);
         c.drawPath(drop, pin);
 
-        pin.setColor(active ? 0xFFEBF4FA : 0x99A9B4C8);
-        c.drawCircle(x, y - 22f, 6.5f, pin);
+        pin.setColor(active ? 0xFFF5FAFF : 0xB8C6D4E4);
+        c.drawCircle(x, y - 22f, 6.2f, pin);
     }
 
     private static void drawWaypointMarker(Context ctx, Canvas c, float x, float y,
@@ -655,11 +1024,11 @@ public final class SectorMapWidgetProvider extends AppWidgetProvider {
         int col = !gpsEnabled ? CyberStyle.OFF_UI : (active ? CyberStyle.MAGENTA : CyberStyle.CYAN);
         if (active && gpsEnabled) {
             Paint halo = new Paint(Paint.ANTI_ALIAS_FLAG);
-            halo.setShader(new RadialGradient(x, y, 30f, 0x66FF3EA5, 0x00FF3EA5, Shader.TileMode.CLAMP));
-            c.drawCircle(x, y, 30f, halo);
+            halo.setShader(new RadialGradient(x, y, 32f, 0x77FF3EA5, 0x00FF3EA5, Shader.TileMode.CLAMP));
+            c.drawCircle(x, y, 32f, halo);
         }
         Path diamond = new Path();
-        float r = active ? 10f : 7f;
+        float r = active ? 10f : 7.5f;
         diamond.moveTo(x, y - r);
         diamond.lineTo(x + r, y);
         diamond.lineTo(x, y + r);
@@ -672,65 +1041,32 @@ public final class SectorMapWidgetProvider extends AppWidgetProvider {
         dp.setColor(0xFF070A12);
         c.drawCircle(x, y, active ? 3.5f : 2.5f, dp);
 
-        // Micro HUD callout plate (Rajdhani SemiBold, larger & clearer)
+        // MK.II chamfered HUD callout plate with glowing label
         Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
         tp.setTypeface(CyberStyle.fontSemiBold(ctx));
         tp.setTextSize(17f);
         tp.setLetterSpacing(0.06f);
         String text = clip(label.toUpperCase(), tp, 150f);
         float tw = tp.measureText(text);
-        float lx = x + r + 6f;
+        float plateW = tw + 18f;
+        float lx = x + r + 7f;
         float ly = y - 13f;
-        if (lx + tw + 16f > c.getWidth() - 24f) {
-            lx = x - r - tw - 20f;
+        if (lx + plateW > c.getWidth() - 28f) {
+            lx = x - r - plateW - 7f;
         }
+        Path plate = CyberStyle.chamferPath(lx, ly, lx + plateW, ly + 26f, 4.5f);
         Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
-        bg.setColor(0xCC060A14);
-        c.drawRoundRect(lx, ly, lx + tw + 14f, ly + 25f, 4f, 4f, bg);
-        bg.setStyle(Paint.Style.STROKE);
-        bg.setStrokeWidth(1.3f);
-        bg.setColor(col);
-        c.drawRoundRect(lx, ly, lx + tw + 14f, ly + 25f, 4f, 4f, bg);
+        bg.setColor(0xD807101E);
+        c.drawPath(plate, bg);
+        CyberStyle.drawGlowPath(c, plate, col, 1.4f, 3.5f, gpsEnabled ? 120 : 50);
 
-        tp.setColor(!gpsEnabled ? CyberStyle.MUTED : (active ? CyberStyle.TEXT : CyberStyle.CYAN));
-        c.drawText(text, lx + 7f, ly + 18f, tp);
-    }
-
-    private static void drawNavBadge(Context ctx, Canvas c, float rightX, float baselineY,
-                                     boolean wide, boolean hasWaypoint, boolean actuallyLive, boolean gpsEnabled) {
-        // Crosshair target icon on far right
-        float cx = rightX - 14f;
-        float cy = baselineY - 6f;
-        Paint ic = new Paint(Paint.ANTI_ALIAS_FLAG);
-        ic.setStyle(Paint.Style.STROKE);
-        ic.setStrokeWidth(2f);
-        ic.setColor(actuallyLive ? CyberStyle.CYAN : CyberStyle.OFF_UI);
-        c.drawCircle(cx, cy, 11f, ic);
-        c.drawLine(cx - 16f, cy, cx - 7f, cy, ic);
-        c.drawLine(cx + 7f, cy, cx + 16f, cy, ic);
-        c.drawLine(cx, cy - 16f, cx, cy - 7f, ic);
-        c.drawLine(cx, cy + 7f, cx, cy + 16f, ic);
-        ic.setStyle(Paint.Style.FILL);
-        ic.setColor(actuallyLive ? CyberStyle.RED : CyberStyle.OFF_UI);
-        c.drawCircle(cx, cy, 3f, ic);
-
-        Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
-        tp.setTypeface(CyberStyle.fontMedium(ctx));
-        tp.setTextSize(wide ? 19f : 17f);
-        tp.setLetterSpacing(0.06f);
-        tp.setTextAlign(Paint.Align.RIGHT);
-        tp.setColor(actuallyLive ? CyberStyle.TEXT : CyberStyle.MUTED);
-        String label;
-        if (actuallyLive) {
-            label = hasWaypoint
-                    ? (wide ? "LIVE MAP // TAP TO NAVIGATE" : "TAP TO NAVIGATE")
-                    : (wide ? "LIVE MAP // OPEN MAPS" : "OPEN MAPS");
-        } else if (!gpsEnabled) {
-            label = wide ? "CACHED MAP // OPEN MAPS" : "OPEN MAPS";
+        if (gpsEnabled) {
+            CyberStyle.drawNeonText(c, text, lx + 9f, ly + 18.5f, tp,
+                    active ? 0xFFF4FAFF : 0xFFD2F8FF, col, 4f, 1.5f, 80, 120);
         } else {
-            label = wide ? "SYNCING // OPEN MAPS" : "OPEN MAPS";
+            tp.setColor(CyberStyle.MUTED);
+            c.drawText(text, lx + 9f, ly + 18.5f, tp);
         }
-        c.drawText(label, cx - 22f, baselineY, tp);
     }
 
     /** Atomic write (tmp -> rename) + in-memory mirror so concurrent refreshes can never read a truncated PNG. */

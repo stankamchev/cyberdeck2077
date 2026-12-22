@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root_neuralload"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#00000000">
+
+    <ImageView
+        android:id="@+id/img_neuralload"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@string/desc_neuralload"
+        android:scaleType="fitCenter" />
+
+    <!-- Proportional hitboxes: header -> settings (daily limit), left/mid -> refresh/grant access, right bottom -> Focus Mode -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:weightSum="1000">
+
+        <!-- Header strip (16%) -->
+        <FrameLayout
+            android:id="@+id/nl_load_header_tap"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="160"
+            android:contentDescription="Open Cyberdeck daily limit settings" />
+
+        <!-- Body (84%) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="840"
+            android:orientation="horizontal"
+            android:weightSum="1000">
+
+            <!-- Left + Top Apps columns (71%) -->
+            <FrameLayout
+                android:id="@+id/nl_load_body_tap"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="710"
+                android:contentDescription="Refresh screen time or grant usage access" />
+
+            <!-- Right column: VS YESTERDAY + FOCUS MODE > (29%) -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="290"
+                android:orientation="vertical"
+                android:weightSum="1000">
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="580" />
+
+                <FrameLayout
+                    android:id="@+id/nl_load_focus_tap"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="420"
+                    android:contentDescription="Toggle Focus Mode Do Not Disturb" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

@@ -6,6 +6,8 @@
     android:targetCellHeight="2"
     android:minResizeWidth="110dp"
     android:minResizeHeight="110dp"
+    android:maxResizeWidth="220dp"
+    android:maxResizeHeight="220dp"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_weather"
     android:previewImage="@drawable/ic_cp_weather"

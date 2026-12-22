@@ -6,9 +6,11 @@
     android:targetCellHeight="2"
     android:minResizeWidth="120dp"
     android:minResizeHeight="120dp"
+    android:maxResizeWidth="440dp"
+    android:maxResizeHeight="240dp"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_steps"
     android:previewImage="@drawable/ic_cp_widgetspro"
     android:description="@string/desc_steps"
-    android:resizeMode="none"
+    android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen" />

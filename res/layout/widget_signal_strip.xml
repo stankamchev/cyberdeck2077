@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root_signal_strip"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/img_signal_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitCenter"
+        android:contentDescription="Signal Strip HUD" />
+
+    <ImageView
+        android:id="@+id/sig_zone_diag"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="Run Signal Diagnostics" />
+</FrameLayout>

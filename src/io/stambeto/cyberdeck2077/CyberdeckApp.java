@@ -3,6 +3,9 @@ package io.stambeto.cyberdeck2077;
 import android.app.Application;
 import android.app.NotificationManager;
 import android.appwidget.AppWidgetManager;
+import android.bluetooth.BluetoothA2dp;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.ContentResolver;
@@ -26,6 +29,7 @@ import android.provider.Settings;
 public final class CyberdeckApp extends Application {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private String rearFlashId = null;
+    private long lastStepsSyncMs = 0L;
 
     @Override public void onCreate() {
         super.onCreate();
@@ -33,6 +37,7 @@ public final class CyberdeckApp extends Application {
         registerSettingsObservers();
         registerSystemBroadcastSync();
         registerNetworkSync();
+        SignalDiagnosticsManager.ensureDisplayInfoListener(this);
     }
 
     private void registerTorchSync() {
@@ -64,8 +69,15 @@ public final class CyberdeckApp extends Application {
                     postRefresh(true);
                     // Also follow up once after radio/network handoff settles
                     mainHandler.postDelayed(settledRefresh, 1200L);
+                    if (uri != null && uri.toString().contains("zen_mode")) {
+                        refreshNeuralLoadWidget();
+                    }
                     if (uri != null && uri.toString().contains("location")) {
                         scheduleSectorRefresh();
+                        refreshBlackwallWidget();
+                    }
+                    if (uri != null && uri.toString().contains("private_dns")) {
+                        refreshBlackwallWidget();
                     }
                 }
             };
@@ -73,6 +85,8 @@ public final class CyberdeckApp extends Application {
             cr.registerContentObserver(Settings.Global.getUriFor(Settings.Global.WIFI_ON), false, obs);
             cr.registerContentObserver(Settings.Global.getUriFor("mobile_data"), false, obs);
             cr.registerContentObserver(Settings.Global.getUriFor(Settings.Global.AIRPLANE_MODE_ON), false, obs);
+            cr.registerContentObserver(Settings.Global.getUriFor("private_dns_mode"), false, obs);
+            cr.registerContentObserver(Settings.Global.getUriFor("private_dns_specifier"), false, obs);
             cr.registerContentObserver(Settings.Secure.getUriFor("location_mode"), false, obs);
         } catch (Exception ignored) { }
     }
@@ -85,9 +99,15 @@ public final class CyberdeckApp extends Application {
             filter.addAction(WifiManager.WIFI_STATE_CHANGED_ACTION);
             filter.addAction(WifiManager.NETWORK_STATE_CHANGED_ACTION);
             filter.addAction(Intent.ACTION_SCREEN_ON);
+            filter.addAction(Intent.ACTION_USER_PRESENT);
             filter.addAction(Intent.ACTION_TIME_TICK);
             filter.addAction(Intent.ACTION_TIME_CHANGED);
             filter.addAction(Intent.ACTION_DATE_CHANGED);
+            filter.addAction(BluetoothDevice.ACTION_ACL_CONNECTED);
+            filter.addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED);
+            filter.addAction(AirPodsManager.ACTION_BT_BATTERY_CHANGED);
+            filter.addAction(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED);
+            filter.addAction(BluetoothAdapter.ACTION_STATE_CHANGED);
 
             BroadcastReceiver rx = new BroadcastReceiver() {
                 @Override public void onReceive(Context context, Intent intent) {
@@ -96,13 +116,40 @@ public final class CyberdeckApp extends Application {
                             || Intent.ACTION_TIME_CHANGED.equals(act)
                             || Intent.ACTION_DATE_CHANGED.equals(act)) {
                         refreshClockWidget();
+                        refreshAnalogWatchWidget();
                         refreshQrShardIfCounting();
+                        refreshNeuralLoadWidget();
+                        refreshBlackwallWidget();
+                        refreshSignalWidget(false);
+                        return;
+                    }
+                    if (AirPodsManager.ACTION_BT_BATTERY_CHANGED.equals(act)) {
+                        AirPodsManager.handleSystemBatteryBroadcast(context, intent);
+                        refreshAirPodsWidget(false);
+                        return;
+                    }
+                    if (BluetoothDevice.ACTION_ACL_CONNECTED.equals(act)
+                            || BluetoothDevice.ACTION_ACL_DISCONNECTED.equals(act)
+                            || BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED.equals(act)
+                            || BluetoothAdapter.ACTION_STATE_CHANGED.equals(act)) {
+                        refreshAirPodsWidget(BluetoothDevice.ACTION_ACL_CONNECTED.equals(act)
+                                || BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED.equals(act));
                         return;
                     }
                     postRefresh(true);
                     mainHandler.postDelayed(settledRefresh, 1200L);
-                    if (Intent.ACTION_SCREEN_ON.equals(act)) {
+                    if (Intent.ACTION_SCREEN_ON.equals(act)
+                            || Intent.ACTION_USER_PRESENT.equals(act)
+                            || NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED.equals(act)) {
                         refreshClockWidget();
+                        refreshAnalogWatchWidget();
+                        refreshNeuralLoadWidget();
+                        refreshBlackwallWidget();
+                        if (Intent.ACTION_SCREEN_ON.equals(act) || Intent.ACTION_USER_PRESENT.equals(act)) {
+                            refreshStepsWidgetThrottled();
+                            refreshAirPodsWidget(false);
+                            refreshSignalWidget(true);
+                        }
                     }
                     if (LocationManager.MODE_CHANGED_ACTION.equals(act)) {
                         scheduleSectorRefresh();
@@ -140,7 +187,11 @@ public final class CyberdeckApp extends Application {
     }
 
     private final Runnable debouncedRefresh = new Runnable() {
-        @Override public void run() { refreshQuickToggles(); }
+        @Override public void run() {
+            refreshQuickToggles();
+            refreshBlackwallWidget();
+            refreshSignalWidget(false);
+        }
     };
 
     private final Runnable settledRefresh = new Runnable() {
@@ -176,6 +227,41 @@ public final class CyberdeckApp extends Application {
         } catch (Exception ignored) { }
     }
 
+    private void refreshAnalogWatchWidget() {
+        try {
+            AppWidgetManager mgr = AppWidgetManager.getInstance(this);
+            int[] ids = mgr.getAppWidgetIds(new ComponentName(this, AnalogWatchWidgetProvider.class));
+            AnalogWatchWidgetProvider.updateAll(this, mgr, ids);
+        } catch (Exception ignored) { }
+    }
+
+    private void refreshAirPodsWidget(boolean scanBle) {
+        try {
+            AppWidgetManager mgr = AppWidgetManager.getInstance(this);
+            int[] ids = mgr.getAppWidgetIds(new ComponentName(this, AirPodsWidgetProvider.class));
+            if (ids != null && ids.length > 0) {
+                AirPodsWidgetProvider.updateAll(this, mgr, ids);
+                if (scanBle) AirPodsWidgetProvider.triggerScanAndRefresh(this);
+            }
+        } catch (Exception ignored) { }
+    }
+
+    private void refreshBlackwallWidget() {
+        try {
+            AppWidgetManager mgr = AppWidgetManager.getInstance(this);
+            int[] ids = mgr.getAppWidgetIds(new ComponentName(this, BlackwallWidgetProvider.class));
+            BlackwallWidgetProvider.updateAll(this, mgr, ids);
+        } catch (Exception ignored) { }
+    }
+
+    private void refreshSignalWidget(boolean allowPing) {
+        try {
+            AppWidgetManager mgr = AppWidgetManager.getInstance(this);
+            int[] ids = mgr.getAppWidgetIds(new ComponentName(this, SignalWidgetProvider.class));
+            SignalWidgetProvider.updateAll(this, mgr, ids, allowPing);
+        } catch (Exception ignored) { }
+    }
+
     private void refreshQrShardIfCounting() {
         try {
             if (QrShardStore.revealedUntilMs(this) > 0L) {
@@ -183,6 +269,25 @@ public final class CyberdeckApp extends Application {
                 int[] ids = mgr.getAppWidgetIds(new ComponentName(this, QrShardWidgetProvider.class));
                 QrShardWidgetProvider.updateAll(this, mgr, ids);
             }
+        } catch (Exception ignored) { }
+    }
+
+    private void refreshNeuralLoadWidget() {
+        try {
+            AppWidgetManager mgr = AppWidgetManager.getInstance(this);
+            int[] ids = mgr.getAppWidgetIds(new ComponentName(this, NeuralLoadWidgetProvider.class));
+            NeuralLoadWidgetProvider.updateAll(this, mgr, ids);
+        } catch (Exception ignored) { }
+    }
+
+    private void refreshStepsWidgetThrottled() {
+        long now = System.currentTimeMillis();
+        if (now - lastStepsSyncMs < 180_000L) return;
+        lastStepsSyncMs = now;
+        try {
+            AppWidgetManager mgr = AppWidgetManager.getInstance(this);
+            int[] ids = mgr.getAppWidgetIds(new ComponentName(this, StepsWidgetProvider.class));
+            StepsWidgetProvider.refresh(this, mgr, ids);
         } catch (Exception ignored) { }
     }
 

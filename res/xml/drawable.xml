@@ -64,6 +64,5 @@
     <item drawable="ic_cp_widgetspro" />
     <item drawable="ic_cp_everythingw" />
     <item drawable="ic_cp_stk" />
-    <item drawable="ic_cp_radio" />
     <item drawable="ic_cp_cyberdeck" />
 </resources>

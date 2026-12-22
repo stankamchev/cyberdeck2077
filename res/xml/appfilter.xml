@@ -66,6 +66,5 @@
     <item component="ComponentInfo{com.appslab.nothing.widgetspro/.MainActivity}" drawable="ic_cp_widgetspro" />
     <item component="ComponentInfo{com.jndapp.nothing.widgets.pack/.MainActivity}" drawable="ic_cp_everythingw" />
     <item component="ComponentInfo{com.android.stk/.StkMain}" drawable="ic_cp_stk" />
-    <item component="ComponentInfo{io.stambeto.cyberdeck2077/.NightFmActivity}" drawable="ic_cp_radio" />
     <item component="ComponentInfo{io.stambeto.cyberdeck2077/.MainActivity}" drawable="ic_cp_cyberdeck" />
 </resources>

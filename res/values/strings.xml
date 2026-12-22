@@ -8,9 +8,15 @@
     <string name="desc_weather">Live weather telemetry for your sector with custom vector HUD icon.</string>
     <string name="desc_quickdeck">5-slot chamfered Cyberpunk quick-launch deck (AI, Mail, Maps, Music, Settings).</string>
     <string name="desc_steps">Live daily step counter from Android\'s step-counter sensor. Tap to refresh.</string>
-    <string name="desc_radio">RADIO // NIGHT FM: all 15 Cyberpunk 2077 radio stations with station art, live animated equalizer, and playback controls.</string>
     <string name="desc_sector">CYBER // Sector Map: live dynamic GPS Kiroshi minimap (2x2 to 4x2) with custom waypoints, drive/walk ETA, and 1-tap Google Maps navigation.</string>
     <string name="desc_quicktoggles">CYBERWARE // QUICK TOGGLES: 4-card HUD for Torch, Focus (DND), 5G/Wi-Fi, and Location (GPS).</string>
     <string name="desc_neurallink">NEURAL LINK // SELECT AI: 6-slot Cyberpunk AI launcher (Perplexity, Gemini, Claude, ChatGPT, Muse, Grok) with click-flash launch.</string>
     <string name="desc_qrshard">DATA SHARD // QR: Real scannable Hotspot and Wi-Fi QR code widget with privacy auto-hide countdown and bright fullscreen scan mode.</string>
+    <string name="desc_neuralload">CYBERPSYCHOSIS // NEURAL LOAD: Live screen time vs daily limit, Top 3 apps, vs-yesterday delta, and 1-click Focus Mode.</string>
+    <string name="desc_analog_watch">CHRONO // T-77 ANALOG WATCH: Faceted metallic bezel, glowing cyan/crimson hands, date window, and live digital telemetry.</string>
+    <string name="desc_dock">DOCK // CYBERDECK BAR: 5 customizable neon-bloom chamfered app slots with crimson/cyan active glow.</string>
+    <string name="desc_airpods">AUDIO LINK // UNIVERSAL (2x2 Mini, 4x1 Strip, 4x2 Ring Gauges): Works with Sony, CMF/Nothing, Skullcandy Rail, AirPods, Bose, JBL &amp; more.</string>
+    <string name="desc_blackwall">BLACKWALL // PRIVACY (4x2 to 4x4): 1-tap Privacy Lockdown with GPS cut-off, Private DNS tracker shield, Background Sync off, live Exposure Level, and local VpnService Net Kill switch.</string>
+    <string name="desc_signal">SIGNAL // NETWORK DIAGNOSTICS (4x2 Main, 4x1 Strip, 2x2 Tile): Live 5G/Wi-Fi dBm, traffic throughput graph, ping to 8.8.8.8 with jitter, and daily/monthly data usage.</string>
+    <string name="desc_search_bar">NETRUNNER // SEARCH (4x1): Cyberpunk search bar with 1-tap web search, voice search, and visual Lens scanner.</string>
 </resources>

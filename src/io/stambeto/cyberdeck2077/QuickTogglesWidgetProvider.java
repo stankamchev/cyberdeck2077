@@ -11,6 +11,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
+import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
@@ -116,7 +117,7 @@ public final class QuickTogglesWidgetProvider extends AppWidgetProvider {
         return null;
     }
 
-    private static boolean hasDndPolicyAccess(Context ctx) {
+    static boolean hasDndPolicyAccess(Context ctx) {
         try {
             NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
             return nm != null && nm.isNotificationPolicyAccessGranted();
@@ -125,7 +126,7 @@ public final class QuickTogglesWidgetProvider extends AppWidgetProvider {
         }
     }
 
-    private static void toggleFocusDnd(Context ctx) {
+    static void toggleFocusDnd(Context ctx) {
         try {
             NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm == null) return;
@@ -177,7 +178,7 @@ public final class QuickTogglesWidgetProvider extends AppWidgetProvider {
         } catch (Exception ignored) { }
     }
 
-    private static boolean isFocusDndOn(Context ctx) {
+    static boolean isFocusDndOn(Context ctx) {
         try {
             int zen = Settings.Global.getInt(ctx.getContentResolver(), "zen_mode", -1);
             if (zen >= 0) return zen != 0;
@@ -297,7 +298,7 @@ public final class QuickTogglesWidgetProvider extends AppWidgetProvider {
                 : bridgePi(ctx, QuickToggleBridgeActivity.TARGET_LOCATION, 3104);
 
         for (int id : ids) {
-            int[] dim = computeDimensions(mgr, id);
+            int[] dim = computeDimensions(ctx, mgr, id);
             Bitmap bmp = render(ctx, dim[0], dim[1], torchOn, focusOn, wifiOn, wifiConn, cellConn, locOn);
             RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.widget_quicktoggles);
             rv.setImageViewBitmap(R.id.img_quicktoggles, bmp);
@@ -310,14 +311,10 @@ public final class QuickTogglesWidgetProvider extends AppWidgetProvider {
         }
     }
 
-    private static int[] computeDimensions(AppWidgetManager mgr, int widgetId) {
-        Bundle opts = mgr.getAppWidgetOptions(widgetId);
-        int minW = opts == null ? 0 : opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
-        int minH = opts == null ? 0 : opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0);
-        if (minW <= 0 || minH <= 0) return new int[]{W, H};
-        float ratio = (float) minH / (float) minW;
+    private static int[] computeDimensions(Context ctx, AppWidgetManager mgr, int widgetId) {
+        float[] dp = CyberStyle.resolveWidgetDp(ctx, mgr.getAppWidgetOptions(widgetId), 350f, 165f);
         int outW = 1000;
-        int outH = Math.max(300, Math.min(920, Math.round(outW * ratio)));
+        int outH = Math.max(320, Math.min(820, Math.round(outW * (dp[1] / Math.max(120f, dp[0])))));
         return new int[]{outW, outH};
     }
 
@@ -329,211 +326,340 @@ public final class QuickTogglesWidgetProvider extends AppWidgetProvider {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
+    // =========================================================================
+    // PICTURE 07: CYBERWARE // QUICK TOGGLES — MK.II ARMORED MODULE BAY
+    // =========================================================================
     private static Bitmap render(Context ctx, int w, int h, boolean torchOn, boolean focusOn,
                                  boolean wifiOn, boolean wifiConn, boolean cellConn, boolean locOn) {
         Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(bmp);
         boolean compact = h < 420;
 
-        // Clean single-border Neon Crimson outer frame
-        CyberStyle.drawHudPanel(c, w, h, 8f, compact ? 16f : 24f, 4.5f);
-
-        // Unified Weather-style header: title at left (x=36), red stripes + [ 01 ] on right
-        float headerH = h * 0.150f;
-        float headerBase = compact ? 44f : CyberStyle.HDR_BASELINE_Y;
-        float headerDiv = Math.min(headerH - 2f, compact ? 56f : CyberStyle.HDR_DIVIDER_Y);
-        CyberStyle.drawWidgetHeaderAt(ctx, c, w, headerBase, headerDiv, CyberStyle.HDR_TEXT_SIZE,
-                "CYBERWARE // QUICK TOGGLES",
-                true, CyberStyle.RED,
-                true, CyberStyle.CYAN,
-                "[ 01 ]", CyberStyle.MUTED,
-                true);
-
-        // 4 full-width Cyberware module cards with pill switches & telemetry (150 / 730 / 120)
-        float cardsTop = headerDiv + 10f;
-        float footerTop = h * 0.880f;
-        float cardsBot = footerTop - 8f;
-
-        drawModuleCard(ctx, c, 24f, cardsTop, 252f, cardsBot,
-                "TORCH", "FLASHLIGHT", torchOn ? "LUMEN // HIGH" : "LUMEN // IDLE",
-                torchOn, CyberStyle.TEXT, 0);
-
-        drawModuleCard(ctx, c, 265f, cardsTop, 493f, cardsBot,
-                "FOCUS", "DND MODE", focusOn ? "MUTE // ACTIVE" : "MUTE // READY",
-                focusOn, CyberStyle.RED, 1);
+        // 1. MK.II Armored Obsidian Chassis
+        CyberStyle.drawHudPanelMk2(c, w, h, 5.5f, compact ? 18f : 22f);
 
         boolean netOn = wifiConn || wifiOn || cellConn;
+        int activeCount = (torchOn ? 1 : 0) + (focusOn ? 1 : 0) + (netOn ? 1 : 0) + (locOn ? 1 : 0);
+
+        // 2. MK.II Header: [CYBERWARE // HUD_TOGGLES] + CYBERWARE // QUICK TOGGLES + STATUS: ACTIVE // [ 01 ]
+        Paint hp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        hp.setTypeface(CyberStyle.fontMedium(ctx));
+        hp.setTextSize(13f);
+        hp.setLetterSpacing(0.08f);
+        hp.setColor(0xFF7D90A8);
+        c.drawText("[CYBERWARE // HUD_TOGGLES]", 28f, compact ? 27f : 31f, hp);
+
+        float hdrBase = compact ? 52f : 58f;
+        float hdrDiv  = compact ? 63f : 70f;
+        String statusStr = (activeCount > 0 ? "STATUS: ACTIVE // [ 0" : "STATUS: IDLE // [ 0") + activeCount + " ]";
+        drawMk2Header(ctx, c, w, hdrBase, hdrDiv, "CYBERWARE // QUICK TOGGLES",
+                statusStr, activeCount > 0 ? CyberStyle.CYAN : CyberStyle.MUTED);
+
+        // 3. 4 Full-Width MK.II Module Cards (exact match to XML hitboxes: 24..252, 265..493, 507..735, 748..976)
+        float cardsTop = hdrDiv + 10f;
+        float footY    = h - (compact ? 17f : 19f);
+        float cardsBot = h - (compact ? 36f : 42f);
+
+        drawModuleCardMk2(ctx, c, 24f, cardsTop, 252f, cardsBot,
+                "TORCH", "FLASHLIGHT", torchOn ? "LUMEN // HIGH" : "LUMEN // IDLE",
+                torchOn, 0);
+
+        drawModuleCardMk2(ctx, c, 265f, cardsTop, 493f, cardsBot,
+                "FOCUS", "DND MODE", focusOn ? "MUTE // ACTIVE" : "MUTE // READY",
+                focusOn, 1);
+
         String netTitle = (wifiConn || wifiOn) ? "WI-FI" : (cellConn ? "5G NET" : "NET");
         String netSub = (wifiConn || wifiOn) ? "NET // UPLINK" : (cellConn ? "MOBILE // 5G" : "NET // UPLINK");
         String netFooter = wifiConn ? "WIFI // LOCKED"
                 : (wifiOn ? "WIFI // SCAN" : (cellConn ? "5G // ACTIVE" : "NET // OFFLINE"));
-        drawModuleCard(ctx, c, 507f, cardsTop, 735f, cardsBot,
+        drawModuleCardMk2(ctx, c, 507f, cardsTop, 735f, cardsBot,
                 netTitle, netSub, netFooter,
-                netOn, CyberStyle.CYAN, 2);
+                netOn, (wifiConn || wifiOn) ? 4 : 2);
 
-        drawModuleCard(ctx, c, 748f, cardsTop, 976f, cardsBot,
+        drawModuleCardMk2(ctx, c, 748f, cardsTop, 976f, cardsBot,
                 "LOCATION", "GPS // SAT", locOn ? "SAT // LOCKED" : "SAT // OFFLINE",
-                locOn, CyberStyle.RED, 3);
+                locOn, 3);
 
-        // Footer telemetry strip
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setColor(CyberStyle.CONTROL);
-        c.drawRect(34f, footerTop, w - 34f, footerTop + 2f, p);
+        // 4. Footer Telemetry Strip
+        Paint fp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        fp.setTypeface(CyberStyle.fontSemiBold(ctx));
+        fp.setTextSize(compact ? 16f : 17.5f);
+        fp.setLetterSpacing(0.07f);
+        String amLabel = "ACTIVE MODULES // ";
+        CyberStyle.drawNeonText(c, amLabel, 28f, footY, fp, CyberStyle.CYAN, CyberStyle.CYAN, 8f, 3.5f, 110, 140);
+        float amW = fp.measureText(amLabel);
+        fp.setTypeface(CyberStyle.fontBold(ctx));
+        CyberStyle.drawNeonText(c, "0" + activeCount + " / 04", 28f + amW, footY, fp,
+                CyberStyle.TEXT, CyberStyle.CYAN, 8f, 3.5f, 95, 125);
 
-        float fMid = footerTop + (h - 10f - footerTop) * 0.56f;
-        int activeCount = (torchOn ? 1 : 0) + (focusOn ? 1 : 0) + (netOn ? 1 : 0) + (locOn ? 1 : 0);
-        p.setTypeface(CyberStyle.fontMedium(ctx));
-        p.setTextSize(compact ? 18f : 20f);
-        p.setLetterSpacing(0.08f);
-        p.setColor(CyberStyle.CYAN);
-        c.drawText("ACTIVE MODULES // ", 36f, fMid + 6f, p);
-        float amW = p.measureText("ACTIVE MODULES // ");
-        p.setTypeface(CyberStyle.fontSemiBold(ctx));
-        p.setColor(CyberStyle.TEXT);
-        c.drawText("0" + activeCount + " / 04", 36f + amW, fMid + 6f, p);
-
-        p.setTypeface(CyberStyle.fontMedium(ctx));
-        p.setTextAlign(Paint.Align.RIGHT);
-        p.setColor(CyberStyle.MUTED);
-        c.drawText("TAP TO TOGGLE", w - 126f, fMid + 6f, p);
-        p.setTextAlign(Paint.Align.LEFT);
-        CyberStyle.drawHazardStripes(c, w - 112f, fMid - 5.5f, w - 36f, fMid + 5.5f, CyberStyle.RED, 7.5f);
+        float rightEnd = w - 28f;
+        float hStripeW = 68f;
+        CyberStyle.drawHazardStripes(c, rightEnd - hStripeW, footY - 11f, rightEnd, footY - 1f, CyberStyle.RED, 6.5f);
+        fp.setTypeface(CyberStyle.fontMedium(ctx));
+        fp.setTextSize(compact ? 15f : 16f);
+        fp.setTextAlign(Paint.Align.RIGHT);
+        fp.setColor(0xFF9EB0C8);
+        c.drawText("TAP TO TOGGLE MODULES", rightEnd - hStripeW - 12f, footY, fp);
 
         return bmp;
     }
 
-    private static void drawModuleCard(Context ctx, Canvas c,
-                                       float x0, float y0, float x1, float y1,
-                                       String title, String subtitle, String footer,
-                                       boolean on, int accent, int iconType) {
+    private static void drawMk2Header(Context ctx, Canvas c, int w, float baselineY, float dividerY,
+                                      String title, String statusText, int statusCol) {
+        Paint hp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        hp.setTypeface(CyberStyle.fontBold(ctx));
+        hp.setLetterSpacing(0.06f);
+
+        float rightCursor = w - 28f;
+        float midY = baselineY - 8f;
+
+        hp.setTextAlign(Paint.Align.RIGHT);
+        hp.setTextSize(20f);
+        CyberStyle.drawNeonText(c, statusText, rightCursor, baselineY, hp,
+                statusCol, CyberStyle.CYAN, 9f, 4f, 100, 130);
+        rightCursor -= hp.measureText(statusText) + 12f;
+
+        CyberStyle.drawGlowDot(c, rightCursor - 5.5f, midY, 5.5f, statusCol, 11f);
+        rightCursor -= 24f;
+
+        float stripeW = 92f;
+        CyberStyle.drawHazardStripes(c, rightCursor - stripeW, midY - 6f, rightCursor, midY + 6f, CyberStyle.RED, 8f);
+        rightCursor -= (stripeW + 16f);
+
+        hp.setTextAlign(Paint.Align.LEFT);
+        hp.setTextSize(25f);
+        CyberStyle.drawNeonText(c, title, 28f, baselineY, hp,
+                CyberStyle.CYAN, CyberStyle.CYAN, 11f, 5f, 130, 165);
+
+        Paint div = new Paint();
+        div.setColor(0x6600E5FF);
+        c.drawRect(26f, dividerY, w - 26f, dividerY + 1.8f, div);
+    }
+
+    private static void drawModuleCardMk2(Context ctx, Canvas c,
+                                          float x0, float y0, float x1, float y1,
+                                          String title, String subtitle, String footer,
+                                          boolean on, int iconType) {
         float cw = x1 - x0;
         float ch = y1 - y0;
         float cx = (x0 + x1) * 0.5f;
-        boolean shortCard = ch < 250f;
-        boolean tallCard = ch > 370f;
+        boolean shortCard = ch < 260f;
+        boolean tallCard  = ch > 370f;
 
         Path card = CyberStyle.chamferPath(x0, y0, x1, y1, shortCard ? 10f : 14f);
 
+        // 1. Dark glass card fill + rich Cyan radial ambient bloom when ON (Picture 07)
         Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
         fill.setShader(new LinearGradient(0, y0, 0, y1,
-                on ? 0xEC111D32 : 0xDE0B111E,
-                on ? 0xEC09101D : 0xE6070B14,
+                on ? 0xEE0D263A : 0xDE0B121F,
+                on ? 0xEE071320 : 0xE6060A13,
                 Shader.TileMode.CLAMP));
         c.drawPath(card, fill);
 
         if (on) {
             Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
-            float gy = y0 + ch * 0.26f;
-            float gr = Math.min(cw * 0.62f, ch * 0.44f);
+            float gy = y0 + ch * 0.44f;
+            float gr = Math.max(cw * 0.72f, ch * 0.56f);
             glow.setShader(new RadialGradient(cx, gy, gr,
-                    (accent & 0x00FFFFFF) | 0x36000000, 0x00000000, Shader.TileMode.CLAMP));
+                    new int[]{0x4800E5FF, 0x1600E5FF, 0x00000000},
+                    new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
             c.save();
             c.clipPath(card);
-            c.drawCircle(cx, gy, gr, glow);
+            c.drawRect(x0, y0, x1, y1, glow);
             c.restore();
         }
 
-        // Single card border + Neural Link side accent rails when ON
-        Paint border = new Paint(Paint.ANTI_ALIAS_FLAG);
-        border.setStyle(Paint.Style.STROKE);
-        border.setStrokeWidth(on ? 2.6f : 1.6f);
-        border.setColor(on ? accent : 0x6600C8E6);
-        c.drawPath(card, border);
-
+        // 2. Outer chamfered border (intense glowing Cyber Cyan when ON, crisp steel-slate when OFF)
         if (on) {
-            Paint rail = new Paint(Paint.ANTI_ALIAS_FLAG);
-            rail.setColor(accent);
-            float rH = ch * 0.24f;
+            CyberStyle.drawGlowPath(c, card, CyberStyle.CYAN, 2.8f, 10f, 195);
+            // Thick glowing vertical cyan side accent rails on active card (Picture 07 signature!)
+            float rH = ch * 0.28f;
             float rMid = y0 + ch * 0.50f;
-            c.drawRect(x0 - 1f, rMid - rH * 0.5f, x0 + 3.5f, rMid + rH * 0.5f, rail);
-            c.drawRect(x1 - 3.5f, rMid - rH * 0.5f, x1 + 1f, rMid + rH * 0.5f, rail);
+            Paint railGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
+            railGlow.setColor(0x9900E5FF);
+            railGlow.setMaskFilter(new BlurMaskFilter(6f, BlurMaskFilter.Blur.NORMAL));
+            Paint railCore = new Paint(Paint.ANTI_ALIAS_FLAG);
+            railCore.setColor(CyberStyle.CYAN);
+            c.drawRect(x0 - 2f, rMid - rH * 0.5f, x0 + 4.5f, rMid + rH * 0.5f, railGlow);
+            c.drawRect(x0 - 1.5f, rMid - rH * 0.5f, x0 + 3.5f, rMid + rH * 0.5f, railCore);
+            c.drawRect(x1 - 4.5f, rMid - rH * 0.5f, x1 + 2f, rMid + rH * 0.5f, railGlow);
+            c.drawRect(x1 - 3.5f, rMid - rH * 0.5f, x1 + 1.5f, rMid + rH * 0.5f, railCore);
+        } else {
+            Paint border = new Paint(Paint.ANTI_ALIAS_FLAG);
+            border.setStyle(Paint.Style.STROKE);
+            border.setStrokeWidth(1.7f);
+            border.setColor(0x774C6684);
+            c.drawPath(card, border);
         }
 
-        // Crisp proportional vector icon
-        float iconScale = Math.max(0.72f, Math.min(1.18f, ch / 315f));
-        float iconY = y0 + ch * (shortCard ? 0.22f : 0.20f);
-        drawModuleIcon(c, cx, iconY, iconScale, iconType,
-                on ? accent : ((accent & 0x00FFFFFF) | 0xAA000000));
+        // Subtle inner corner micro-brackets on each card (crimson on OFF bottom-right, cyan on ON)
+        drawCardCornerTicks(c, x0 + 10f, y0 + 10f, x1 - 10f, y1 - 10f, 11f, on);
 
-        // Rajdhani Bold title (auto-clamped so it never crowds card edges)
+        // 3. TOP: Glowing Cyber Cyan Title + Subtitle (Picture 07 layout: Title -> Subtitle -> Icon Bay -> Pill -> Footer)
         Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
         tp.setTextAlign(Paint.Align.CENTER);
         tp.setTypeface(CyberStyle.fontBold(ctx));
-        float titleSize = Math.max(24f, Math.min(32f, ch * 0.095f));
+        float titleSize = Math.max(24f, Math.min(31f, ch * 0.095f));
         tp.setTextSize(titleSize);
         tp.setLetterSpacing(0.05f);
-        float maxTextW = cw - 22f;
+        float maxTextW = cw - 24f;
         while (tp.measureText(title) > maxTextW && titleSize > 18f) {
             titleSize -= 1f;
             tp.setTextSize(titleSize);
         }
-        tp.setColor(on ? CyberStyle.TEXT : CyberStyle.MUTED);
-        c.drawText(title, cx, y0 + ch * (shortCard ? 0.49f : 0.43f), tp);
+        float titleY = y0 + ch * 0.145f;
+        CyberStyle.drawNeonText(c, title, cx, titleY, tp,
+                on ? CyberStyle.CYAN : 0xFFD0ECFA, CyberStyle.CYAN,
+                on ? 12f : 8f, on ? 5f : 3.5f, on ? 145 : 85, on ? 175 : 100);
 
-        // Brighter Rajdhani Medium subtitle
         if (!shortCard) {
             tp.setTypeface(CyberStyle.fontMedium(ctx));
-            tp.setTextSize(tallCard ? 18f : 16.5f);
-            tp.setLetterSpacing(0.05f);
-            tp.setColor(CyberStyle.MUTED);
-            c.drawText(subtitle, cx, y0 + ch * 0.53f, tp);
+            tp.setTextSize(tallCard ? 18f : 16f);
+            tp.setLetterSpacing(0.06f);
+            tp.setColor(on ? 0xFFAAD6EB : 0xFF8396AE);
+            c.drawText(subtitle, cx, y0 + ch * 0.225f, tp);
         }
 
-        // Crisp wide pill toggle switch (circular thumb, zero distortion)
-        float ph = Math.max(34f, Math.min(48f, ch * 0.145f));
-        float pw = Math.min(cw - 44f, ph * 3.05f);
-        float pillCy = y0 + ch * (shortCard ? 0.74f : 0.71f);
-        float px0 = cx - pw * 0.5f;
-        float py0 = pillCy - ph * 0.5f;
-        float px1 = cx + pw * 0.5f;
-        float py1 = pillCy + ph * 0.5f;
+        // 4. CENTER: Chamfered Icon Bay + Glowing Tactical Vector Icon (Picture 07 signature!)
+        float baySize = Math.min(cw * 0.56f, ch * 0.34f);
+        float bayCy = y0 + ch * (shortCard ? 0.45f : 0.465f);
+        float bx0 = cx - baySize * 0.5f, by0 = bayCy - baySize * 0.5f;
+        float bx1 = cx + baySize * 0.5f, by1 = bayCy + baySize * 0.5f;
+
+        Path bay = CyberStyle.chamferPath(bx0, by0, bx1, by1, 10f);
+        Paint bayBg = new Paint(Paint.ANTI_ALIAS_FLAG);
+        bayBg.setColor(on ? 0xBB071B2A : 0xAA080E19);
+        c.drawPath(bay, bayBg);
+        if (on) {
+            CyberStyle.drawGlowPath(c, bay, CyberStyle.CYAN, 2.2f, 8f, 175);
+        } else {
+            Paint baySt = new Paint(Paint.ANTI_ALIAS_FLAG);
+            baySt.setStyle(Paint.Style.STROKE);
+            baySt.setStrokeWidth(1.7f);
+            baySt.setColor(0x88526B88);
+            c.drawPath(bay, baySt);
+        }
+
+        float iconScale = (baySize / 98f);
+        drawModuleIconMk2(c, cx, bayCy, iconScale, iconType, on);
+
+        // 5. SLEEK MK.II PILL SWITCH (Picture 07: glowing cyan outline + ON + bright glowing capsule thumb)
+        float ph = Math.max(36f, Math.min(48f, ch * 0.145f));
+        float pw = Math.min(cw - 44f, ph * 3.10f);
+        float pillCy = y0 + ch * (shortCard ? 0.78f : 0.775f);
+        float px0 = cx - pw * 0.5f, py0 = pillCy - ph * 0.5f;
+        float px1 = cx + pw * 0.5f, py1 = pillCy + ph * 0.5f;
         RectF pill = new RectF(px0, py0, px1, py1);
 
         Paint sp = new Paint(Paint.ANTI_ALIAS_FLAG);
-        float thumbR = ph * 0.34f;
         if (on) {
+            // Glowing cyan pill frame with dark luminous core
             sp.setStyle(Paint.Style.FILL);
-            sp.setColor(accent);
+            sp.setColor(0xDD071D2E);
             c.drawRoundRect(pill, ph * 0.5f, ph * 0.5f, sp);
 
-            sp.setColor(0xFF070A12);
-            c.drawCircle(px1 - ph * 0.5f, pillCy, thumbR, sp);
+            Paint pg = new Paint(Paint.ANTI_ALIAS_FLAG);
+            pg.setStyle(Paint.Style.STROKE);
+            pg.setStrokeWidth(5f);
+            pg.setColor(0x8800E5FF);
+            pg.setMaskFilter(new BlurMaskFilter(7f, BlurMaskFilter.Blur.NORMAL));
+            c.drawRoundRect(pill, ph * 0.5f, ph * 0.5f, pg);
 
+            sp.setStyle(Paint.Style.STROKE);
+            sp.setStrokeWidth(2.4f);
+            sp.setColor(CyberStyle.CYAN);
+            c.drawRoundRect(pill, ph * 0.5f, ph * 0.5f, sp);
+
+            // Bright glowing cyan-white elongated capsule thumb on right (Picture 07!)
+            float thumbPad = 5f;
+            float thumbH = ph - thumbPad * 2f;
+            float thumbW = Math.max(thumbH * 1.45f, pw * 0.42f);
+            RectF thumb = new RectF(px1 - thumbPad - thumbW, py0 + thumbPad, px1 - thumbPad, py1 - thumbPad);
+
+            Paint tg = new Paint(Paint.ANTI_ALIAS_FLAG);
+            tg.setColor(0x9900E5FF);
+            tg.setMaskFilter(new BlurMaskFilter(8f, BlurMaskFilter.Blur.NORMAL));
+            c.drawRoundRect(thumb, thumbH * 0.5f, thumbH * 0.5f, tg);
+
+            Paint tf = new Paint(Paint.ANTI_ALIAS_FLAG);
+            tf.setShader(new LinearGradient(thumb.left, thumb.top, thumb.right, thumb.top,
+                    CyberStyle.CYAN, 0xFFE6FCFF, Shader.TileMode.CLAMP));
+            c.drawRoundRect(thumb, thumbH * 0.5f, thumbH * 0.5f, tf);
+
+            // Glowing "ON" on left side of pill
             tp.setTypeface(CyberStyle.fontBold(ctx));
-            tp.setTextSize(ph * 0.46f);
-            tp.setLetterSpacing(0.04f);
-            tp.setColor(0xFF070A12);
-            c.drawText("ON", px0 + (pw - ph) * 0.48f, pillCy + ph * 0.16f, tp);
+            tp.setTextSize(ph * 0.48f);
+            tp.setLetterSpacing(0.05f);
+            float onCx = px0 + (thumb.left - px0) * 0.54f;
+            CyberStyle.drawNeonText(c, "ON", onCx, pillCy + ph * 0.17f, tp,
+                    CyberStyle.CYAN, CyberStyle.CYAN, 8f, 3.5f, 125, 155);
         } else {
+            // Sleek recessed OFF pill with capsule thumb on left
             sp.setStyle(Paint.Style.FILL);
-            sp.setColor(0xFF070B14);
+            sp.setColor(0xDD070C16);
             c.drawRoundRect(pill, ph * 0.5f, ph * 0.5f, sp);
 
             sp.setStyle(Paint.Style.STROKE);
-            sp.setStrokeWidth(2.0f);
-            sp.setColor(0x8800C8E6);
+            sp.setStrokeWidth(1.8f);
+            sp.setColor(0x884F6884);
             c.drawRoundRect(pill, ph * 0.5f, ph * 0.5f, sp);
 
-            c.drawCircle(px0 + ph * 0.5f, pillCy, thumbR - 1f, sp);
+            float thumbPad = 5f;
+            float thumbH = ph - thumbPad * 2f;
+            float thumbW = Math.max(thumbH * 1.35f, pw * 0.38f);
+            RectF thumb = new RectF(px0 + thumbPad, py0 + thumbPad, px0 + thumbPad + thumbW, py1 - thumbPad);
+            Paint tf = new Paint(Paint.ANTI_ALIAS_FLAG);
+            tf.setShader(new LinearGradient(thumb.left, thumb.top, thumb.right, thumb.top,
+                    0xFF6B8098, 0xFF3E5066, Shader.TileMode.CLAMP));
+            c.drawRoundRect(thumb, thumbH * 0.5f, thumbH * 0.5f, tf);
 
             tp.setTypeface(CyberStyle.fontSemiBold(ctx));
-            tp.setTextSize(ph * 0.42f);
-            tp.setLetterSpacing(0.04f);
-            tp.setColor(CyberStyle.MUTED);
-            c.drawText("OFF", px1 - (pw - ph) * 0.48f, pillCy + ph * 0.15f, tp);
+            tp.setTextSize(ph * 0.45f);
+            tp.setLetterSpacing(0.05f);
+            tp.setColor(0xFF7D92AC);
+            float offCx = thumb.right + (px1 - thumb.right) * 0.48f;
+            c.drawText("OFF", offCx, pillCy + ph * 0.16f, tp);
         }
 
-        // Bottom micro-telemetry (Rajdhani Medium, crisp & readable)
+        // 6. Bottom micro-telemetry
         if (!shortCard) {
             tp.setTypeface(CyberStyle.fontMedium(ctx));
             tp.setTextSize(tallCard ? 17.5f : 16f);
-            tp.setLetterSpacing(0.05f);
-            tp.setColor(on ? accent : CyberStyle.MUTED);
-            c.drawText(footer, cx, y1 - ch * 0.08f, tp);
+            tp.setLetterSpacing(0.06f);
+            if (on) {
+                CyberStyle.drawNeonText(c, footer, cx, y1 - ch * 0.065f, tp,
+                        CyberStyle.CYAN, CyberStyle.CYAN, 8f, 3.5f, 110, 135);
+            } else {
+                tp.setColor(0xFF7A8FA8);
+                c.drawText(footer, cx, y1 - ch * 0.065f, tp);
+            }
         }
     }
 
-    private static void drawModuleIcon(Canvas c, float cx, float cy, float scale, int type, int color) {
+    private static void drawCardCornerTicks(Canvas c, float x0, float y0, float x1, float y1, float len, boolean on) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(1.5f);
+        p.setColor(on ? 0xAA00E5FF : 0x66516B88);
+        c.drawLine(x0, y0 + len, x0, y0, p); c.drawLine(x0, y0, x0 + len, y0, p);
+        c.drawLine(x0, y1 - len, x0, y1, p); c.drawLine(x0, y1, x0 + len, y1, p);
+        // Right corners subtle crimson when OFF (matching Picture 07!) or cyan when ON
+        p.setColor(on ? 0xAA00E5FF : 0x88FF2D55);
+        c.drawLine(x1 - len, y0, x1, y0, p); c.drawLine(x1, y0, x1, y0 + len, p);
+        c.drawLine(x1 - len, y1, x1, y1, p); c.drawLine(x1, y1, x1, y1 - len, p);
+    }
+
+    private static void drawModuleIconMk2(Canvas c, float cx, float cy, float scale, int type, boolean on) {
+        int col = on ? CyberStyle.CYAN : 0xFF7A94B0;
+        if (on) {
+            // Soft neon halo pass behind active vector glyph
+            drawModuleIconPass(c, cx, cy, scale, type, 0x8800E5FF, 6.2f, 7f);
+        }
+        drawModuleIconPass(c, cx, cy, scale, type, col, 3.2f, 0f);
+    }
+
+    private static void drawModuleIconPass(Canvas c, float cx, float cy, float scale, int type,
+                                           int color, float strokeW, float blur) {
         c.save();
         c.translate(cx, cy);
         c.scale(scale, scale);
@@ -541,49 +667,62 @@ public final class QuickTogglesWidgetProvider extends AppWidgetProvider {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setColor(color);
         p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(3.6f);
+        p.setStrokeWidth(strokeW);
         p.setStrokeCap(Paint.Cap.ROUND);
         p.setStrokeJoin(Paint.Join.ROUND);
+        if (blur > 0.5f) {
+            p.setMaskFilter(new BlurMaskFilter(blur, BlurMaskFilter.Blur.NORMAL));
+        }
 
         if (type == 0) {
             // Angled Flashlight / Torch
             c.rotate(-42f);
-            c.drawRoundRect(-28f, -9f, 7f, 9f, 3f, 3f, p);
+            c.drawRoundRect(-27f, -8.5f, 7f, 8.5f, 3f, 3f, p);
             Path head = new Path();
-            head.moveTo(7f, -11f);
-            head.lineTo(22f, -17f);
-            head.lineTo(22f, 17f);
-            head.lineTo(7f, 11f);
+            head.moveTo(7f, -10.5f);
+            head.lineTo(21f, -16.5f);
+            head.lineTo(21f, 16.5f);
+            head.lineTo(7f, 10.5f);
             head.close();
             c.drawPath(head, p);
-            c.drawLine(28f, -8f, 36f, -12f, p);
-            c.drawLine(29f, 0f, 38f, 0f, p);
-            c.drawLine(28f, 8f, 36f, 12f, p);
+            c.drawLine(27f, -8f, 35f, -12f, p);
+            c.drawLine(28f, 0f, 37f, 0f, p);
+            c.drawLine(27f, 8f, 35f, 12f, p);
         } else if (type == 1) {
-            // Focus / Do Not Disturb target reticle
-            c.drawCircle(0f, 0f, 21f, p);
-            c.drawCircle(0f, 0f, 8.5f, p);
-            c.drawLine(-29f, 0f, -14f, 0f, p);
-            c.drawLine(14f, 0f, 29f, 0f, p);
-            c.drawLine(0f, -29f, 0f, -14f, p);
-            c.drawLine(0f, 14f, 0f, 29f, p);
+            // Focus / Do Not Disturb tactical target reticle
+            c.drawCircle(0f, 0f, 22f, p);
+            c.drawCircle(0f, 0f, 10f, p);
+            c.drawLine(-30f, 0f, -13f, 0f, p);
+            c.drawLine(13f, 0f, 30f, 0f, p);
+            c.drawLine(0f, -30f, 0f, -13f, p);
+            c.drawLine(0f, 13f, 0f, 30f, p);
         } else if (type == 2) {
-            // Wi-Fi arcs
-            p.setStrokeWidth(3.8f);
-            c.drawArc(-30f, -15f, 30f, 45f, -135f, 90f, false, p);
-            c.drawArc(-20f, -5f, 20f, 35f, -135f, 90f, false, p);
-            c.drawArc(-10f, 5f, 10f, 25f, -135f, 90f, false, p);
+            // 5G Broadcast Antenna Tower + Dual Radio Waves (Picture 07 signature!)
+            c.drawLine(0f, -6f, 0f, 26f, p);
+            c.drawLine(-6f, 26f, 6f, 26f, p);
+            c.drawCircle(0f, -9f, 3.6f, p);
+            c.drawArc(-16f, -24f, 16f, 8f, -45f, 90f, false, p);
+            c.drawArc(-16f, -24f, 16f, 8f, 135f, 90f, false, p);
+            c.drawArc(-27f, -34f, 27f, 18f, -48f, 96f, false, p);
+            c.drawArc(-27f, -34f, 27f, 18f, 132f, 96f, false, p);
+        } else if (type == 4) {
+            // Wi-Fi arcs when connected to Wi-Fi
+            c.drawArc(-29f, -14f, 29f, 44f, -135f, 90f, false, p);
+            c.drawArc(-19f, -4f, 19f, 34f, -135f, 90f, false, p);
+            c.drawArc(-9f, 6f, 9f, 24f, -135f, 90f, false, p);
             p.setStyle(Paint.Style.FILL);
-            c.drawCircle(0f, 22f, 4.2f, p);
+            c.drawCircle(0f, 22f, 4.0f, p);
         } else {
-            // GPS Location Pin
+            // GPS Location Pin + subtle crosshair ticks (Picture 07!)
             Path pin = new Path();
             pin.moveTo(0f, 25f);
-            pin.cubicTo(-21f, 6f, -23f, -23f, 0f, -25f);
-            pin.cubicTo(23f, -23f, 21f, 6f, 0f, 25f);
+            pin.cubicTo(-20f, 6f, -22f, -22f, 0f, -24f);
+            pin.cubicTo(22f, -22f, 20f, 6f, 0f, 25f);
             pin.close();
             c.drawPath(pin, p);
             c.drawCircle(0f, -5f, 7.5f, p);
+            c.drawLine(-28f, -5f, -20f, -5f, p);
+            c.drawLine(20f, -5f, 28f, -5f, p);
         }
         c.restore();
     }

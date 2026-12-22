@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="io.stambeto.cyberdeck2077"
-    android:versionCode="13"
-    android:versionName="1.12.0">
+    android:versionCode="16"
+    android:versionName="1.15.0">
 
     <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="35" />
 
@@ -17,6 +17,15 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+    <uses-permission android:name="android.permission.READ_SYNC_SETTINGS" />
+    <uses-permission android:name="android.permission.WRITE_SYNC_SETTINGS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
 
     <queries>
         <intent>
@@ -68,17 +77,6 @@
         </activity>
 
         <activity
-            android:name=".NightFmActivity"
-            android:exported="true"
-            android:label="RADIO // NIGHT FM"
-            android:icon="@drawable/ic_cp_radio">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
-
-        <activity
             android:name=".SectorConfigActivity"
             android:exported="true"
             android:label="SECTOR // MAP"
@@ -96,6 +94,17 @@
             android:label="QR SCANNER" />
 
         <activity
+            android:name=".DockConfigActivity"
+            android:exported="true"
+            android:label="DOCK // CYBERDECK BAR" />
+
+        <activity
+            android:name=".WidgetDetailActivity"
+            android:exported="false"
+            android:label="WIDGET SETTINGS"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+
+        <activity
             android:name=".QuickToggleBridgeActivity"
             android:exported="false"
             android:excludeFromRecents="true"
@@ -109,14 +118,25 @@
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
+        <activity
+            android:name=".BlackwallVpnActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <service
-            android:name=".RadioMediaListenerService"
-            android:label="NIGHT FM Media Sync"
-            android:exported="true"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            android:name=".BlackwallVpnService"
+            android:label="BLACKWALL // Net Kill"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:permission="android.permission.BIND_VPN_SERVICE">
             <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
+                <action android:name="android.net.VpnService" />
             </intent-filter>
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Local Blackwall privacy kill-switch VPN tunnel" />
         </service>
 
         <!-- Widget 1: Customizable Netrunner Nameplate Banner (4x1) -->
@@ -141,6 +161,10 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
+                <action android:name="io.stambeto.cyberdeck2077.CAL_PREV_MONTH" />
+                <action android:name="io.stambeto.cyberdeck2077.CAL_NEXT_MONTH" />
+                <action android:name="io.stambeto.cyberdeck2077.CAL_TODAY_MONTH" />
+                <action android:name="io.stambeto.cyberdeck2077.MINUTE_TICK" />
                 <action android:name="android.intent.action.DATE_CHANGED" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
@@ -212,24 +236,6 @@
                 android:resource="@xml/widget_steps_info" />
         </receiver>
 
-        <!-- Widget 7: Radio // Night FM (4x2) -->
-        <receiver
-            android:name=".RadioWidgetProvider"
-            android:exported="true"
-            android:label="RADIO // NIGHT FM">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="io.stambeto.cyberdeck2077.RADIO_STATE" />
-                <action android:name="io.stambeto.cyberdeck2077.RADIO_PREVIOUS" />
-                <action android:name="io.stambeto.cyberdeck2077.RADIO_TOGGLE" />
-                <action android:name="io.stambeto.cyberdeck2077.RADIO_NEXT" />
-                <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_radio_info" />
-        </receiver>
-
         <!-- Widget 8: Cyber // Sector Map (2x2 -> 4x2 resizable) -->
         <receiver
             android:name=".SectorMapWidgetProvider"
@@ -299,6 +305,134 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_qrshard_info" />
+        </receiver>
+
+        <!-- Widget 12: Cyberpsychosis // Neural Load (4x2) -->
+        <receiver
+            android:name=".NeuralLoadWidgetProvider"
+            android:exported="true"
+            android:label="CYBER // Neural Load">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="io.stambeto.cyberdeck2077.NL_LOAD_FOCUS" />
+                <action android:name="io.stambeto.cyberdeck2077.NL_LOAD_REFRESH" />
+                <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
+                <action android:name="android.app.action.INTERRUPTION_FILTER_CHANGED" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_neuralload_info" />
+        </receiver>
+
+        <!-- Widget 13: Chrono // Analog Tactical Watch (2x2) -->
+        <receiver
+            android:name=".AnalogWatchWidgetProvider"
+            android:exported="true"
+            android:label="CYBER // Analog Watch">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_analog_watch_info" />
+        </receiver>
+
+        <!-- Widget 14: Dock // Cyberdeck Bar (4x1) -->
+        <receiver
+            android:name=".DockWidgetProvider"
+            android:exported="true"
+            android:label="CYBER // Dock Bar">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="io.stambeto.cyberdeck2077.DOCK_LAUNCH" />
+                <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_dock_info" />
+        </receiver>
+
+        <!-- Widget 15: Audio // Universal Buds HUD (2x2) -->
+        <receiver
+            android:name=".AirPodsWidgetProvider"
+            android:exported="true"
+            android:label="CYBER // Buds HUD">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="io.stambeto.cyberdeck2077.AIRPODS_SCAN" />
+                <action android:name="io.stambeto.cyberdeck2077.AIRPODS_PRIMARY" />
+                <action android:name="io.stambeto.cyberdeck2077.AIRPODS_ANC" />
+                <action android:name="io.stambeto.cyberdeck2077.AIRPODS_TRANS" />
+                <action android:name="io.stambeto.cyberdeck2077.AIRPODS_OFF" />
+                <action android:name="io.stambeto.cyberdeck2077.AIRPODS_VOL_DOWN" />
+                <action android:name="io.stambeto.cyberdeck2077.AIRPODS_VOL_UP" />
+                <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+                <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
+                <action android:name="android.bluetooth.device.action.BATTERY_LEVEL_CHANGED" />
+                <action android:name="android.bluetooth.a2dp.profile.action.CONNECTION_STATE_CHANGED" />
+                <action android:name="android.bluetooth.adapter.action.STATE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_airpods_info" />
+        </receiver>
+
+        <!-- Widget 16: Blackwall // Privacy Mode (4x2 resizable to 4x1 compact strip) -->
+        <receiver
+            android:name=".BlackwallWidgetProvider"
+            android:exported="true"
+            android:label="CYBER // Blackwall">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="io.stambeto.cyberdeck2077.BW_ENGAGE" />
+                <action android:name="io.stambeto.cyberdeck2077.BW_LOC" />
+                <action android:name="io.stambeto.cyberdeck2077.BW_DNS" />
+                <action android:name="io.stambeto.cyberdeck2077.BW_SYNC" />
+                <action android:name="io.stambeto.cyberdeck2077.BW_VPN" />
+                <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
+                <action android:name="android.location.MODE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_blackwall_info" />
+        </receiver>
+
+        <!-- Widget 17: Signal // Network Diagnostics (4x2 Main, 4x1 Strip, 2x2 Tile) -->
+        <receiver
+            android:name=".SignalWidgetProvider"
+            android:exported="true"
+            android:label="CYBER // Signal">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="io.stambeto.cyberdeck2077.SIGNAL_DIAGNOSE" />
+                <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_signal_info" />
+        </receiver>
+
+        <!-- Widget 19: Netrunner // Search Bar (4x1) -->
+        <receiver
+            android:name=".SearchBarWidgetProvider"
+            android:exported="true"
+            android:label="CYBER // Search Bar">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="io.stambeto.cyberdeck2077.SEARCH_QUERY" />
+                <action android:name="io.stambeto.cyberdeck2077.SEARCH_VOICE" />
+                <action android:name="io.stambeto.cyberdeck2077.SEARCH_LENS" />
+                <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_search_bar_info" />
         </receiver>
 
         <receiver
