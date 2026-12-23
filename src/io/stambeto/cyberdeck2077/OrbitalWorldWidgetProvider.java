@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
@@ -44,6 +45,35 @@ public final class OrbitalWorldWidgetProvider extends AppWidgetProvider {
 
     private static final int COL_SOLAR_GOLD = 0xFFF5C842;
     private static final int COL_SOLAR_GLOW = 0xFFFCEE0A;
+
+    private static int[] cachedMapPx;
+    private static int cachedMapW, cachedMapH;
+    private static int[] cachedLightPx;
+    private static int cachedLightW, cachedLightH;
+
+    private static synchronized void ensureTexturesLoaded(Context ctx) {
+        if (cachedMapPx != null && cachedLightPx != null) return;
+        try {
+            Bitmap mb = BitmapFactory.decodeStream(ctx.getAssets().open("textures/earth_holo_map.png"));
+            if (mb != null) {
+                cachedMapW = mb.getWidth();
+                cachedMapH = mb.getHeight();
+                cachedMapPx = new int[cachedMapW * cachedMapH];
+                mb.getPixels(cachedMapPx, 0, cachedMapW, 0, 0, cachedMapW, cachedMapH);
+                mb.recycle();
+            }
+        } catch (Exception ignored) { }
+        try {
+            Bitmap lb = BitmapFactory.decodeStream(ctx.getAssets().open("textures/earth_night_lights.png"));
+            if (lb != null) {
+                cachedLightW = lb.getWidth();
+                cachedLightH = lb.getHeight();
+                cachedLightPx = new int[cachedLightW * cachedLightH];
+                lb.getPixels(cachedLightPx, 0, cachedLightW, 0, 0, cachedLightW, cachedLightH);
+                lb.recycle();
+            }
+        } catch (Exception ignored) { }
+    }
 
     private static final String[] VIEW_NAMES = {
             "HOME SECTOR",
@@ -340,6 +370,15 @@ public final class OrbitalWorldWidgetProvider extends AppWidgetProvider {
         Paint div = new Paint();
         div.setColor(0x5550949D);
         c.drawRect(32f, 72f, W - 32f, 73.6f, div);
+
+        // Signature Concept-1 glowing cyan underline accent bar beneath title
+        Paint accGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
+        accGlow.setColor(0x775EF6FF);
+        accGlow.setMaskFilter(new BlurMaskFilter(6f, BlurMaskFilter.Blur.NORMAL));
+        c.drawRect(34f, 70f, 260f, 75.5f, accGlow);
+        Paint acc = new Paint();
+        acc.setColor(CyberStyle.CYAN);
+        c.drawRect(34f, 71.2f, 260f, 74.8f, acc);
     }
 
     // =========================================================================
@@ -387,63 +426,60 @@ public final class OrbitalWorldWidgetProvider extends AppWidgetProvider {
 
         GlobeProj proj = new GlobeProj(cx, cy, R, camLat, camLon);
 
-        // 3. Clip inside the Earth sphere disc
+        // 3. Real Cartographic 3D Per-Pixel Holographic Earth Sphere (Natural Earth + Night Lights + Fresnel)
+        ensureTexturesLoaded(ctx);
         c.save();
         Path sphereClip = new Path();
         sphereClip.addCircle(cx, cy, R, Path.Direction.CW);
         c.clipPath(sphereClip);
 
-        // Deep holographic ocean base gradient
-        Paint ocean = new Paint(Paint.ANTI_ALIAS_FLAG);
-        ocean.setShader(new RadialGradient(cx - R * 0.28f, cy - R * 0.26f, R * 1.35f,
-                new int[]{0xFF13334B, 0xFF0A1D30, 0xFF050C18},
-                new float[]{0f, 0.58f, 1f}, Shader.TileMode.CLAMP));
-        c.drawCircle(cx, cy, R, ocean);
-
-        // 4. 3D Wireframe Graticule (parallels & meridians every 30°)
-        drawGraticule(c, proj);
-
-        // 5. 3D Projected Vector Continents (translucent cyan fill + crisp coastlines)
-        drawContinents(c, proj);
-
-        // 6. Real-Time Curved Astronomical Day/Night Solar Terminator Overlay
-        Bitmap nightMask = buildTerminatorMask(140, camLat, camLon, solar.subSolarLatDeg, solar.subSolarLonDeg);
-        Paint maskP = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        c.drawBitmap(nightMask, null, new RectF(cx - R, cy - R, cx + R, cy + R), maskP);
-        nightMask.recycle();
-
-        // 7. Real Glowing Golden City Lights (ONLY lit on the night side of the globe!)
-        drawNightCityLights(c, proj, solar.subSolarLatDeg, solar.subSolarLonDeg);
+        if (cachedMapPx != null) {
+            int texSz = Math.max(300, Math.min(440, Math.round(R * 1.9f)));
+            Bitmap globeBmp = renderTexturedSphere(texSz, camLat, camLon,
+                    solar.subSolarLatDeg, solar.subSolarLonDeg);
+            Paint gp = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+            c.drawBitmap(globeBmp, null, new RectF(cx - R, cy - R, cx + R, cy + R), gp);
+            globeBmp.recycle();
+            // Subtle crisp holographic latitude/longitude graticule over cartography
+            drawGraticule(c, proj);
+        } else {
+            // Fallback vector renderer if assets unavailable
+            Paint ocean = new Paint(Paint.ANTI_ALIAS_FLAG);
+            ocean.setShader(new RadialGradient(cx - R * 0.28f, cy - R * 0.26f, R * 1.35f,
+                    new int[]{0xFF13334B, 0xFF0A1D30, 0xFF050C18},
+                    new float[]{0f, 0.58f, 1f}, Shader.TileMode.CLAMP));
+            c.drawCircle(cx, cy, R, ocean);
+            drawGraticule(c, proj);
+            drawContinents(c, proj);
+            Bitmap nightMask = buildTerminatorMask(140, camLat, camLon, solar.subSolarLatDeg, solar.subSolarLonDeg);
+            Paint maskP = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+            c.drawBitmap(nightMask, null, new RectF(cx - R, cy - R, cx + R, cy + R), maskP);
+            nightMask.recycle();
+            drawNightCityLights(c, proj, solar.subSolarLatDeg, solar.subSolarLonDeg);
+        }
 
         // Subtle holographic horizontal scanlines across sphere
         Paint scan = new Paint();
-        scan.setColor(0x0D5EF6FF);
+        scan.setColor(0x0B5EF6FF);
         scan.setStrokeWidth(1f);
-        for (float sy = cy - R; sy <= cy + R; sy += 7f) {
+        for (float sy = cy - R; sy <= cy + R; sy += 6f) {
             c.drawLine(cx - R, sy, cx + R, sy, scan);
         }
-
-        // Inner Fresnel rim highlight
-        Paint innerRim = new Paint(Paint.ANTI_ALIAS_FLAG);
-        innerRim.setShader(new RadialGradient(cx, cy, R,
-                new int[]{0x005EF6FF, 0x005EF6FF, 0x555EF6FF},
-                new float[]{0f, 0.84f, 1f}, Shader.TileMode.CLAMP));
-        c.drawCircle(cx, cy, R, innerRim);
 
         c.restore();
 
         // 8. Crisp glowing outer sphere rim
         Paint rimGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
         rimGlow.setStyle(Paint.Style.STROKE);
-        rimGlow.setStrokeWidth(5f);
-        rimGlow.setColor(0x665EF6FF);
-        rimGlow.setMaskFilter(new BlurMaskFilter(8f, BlurMaskFilter.Blur.NORMAL));
+        rimGlow.setStrokeWidth(7f);
+        rimGlow.setColor(0x775EF6FF);
+        rimGlow.setMaskFilter(new BlurMaskFilter(11f, BlurMaskFilter.Blur.NORMAL));
         c.drawCircle(cx, cy, R, rimGlow);
 
         Paint rimLine = new Paint(Paint.ANTI_ALIAS_FLAG);
         rimLine.setStyle(Paint.Style.STROKE);
-        rimLine.setStrokeWidth(1.8f);
-        rimLine.setColor(0xBB5EF6FF);
+        rimLine.setStrokeWidth(2.0f);
+        rimLine.setColor(0xCC6CF7FF);
         c.drawCircle(cx, cy, R, rimLine);
 
         // 9. Elevated 3D Great-Circle Orbital Flight Arcs from Home to Pinned Cities
@@ -492,24 +528,23 @@ public final class OrbitalWorldWidgetProvider extends AppWidgetProvider {
             c.drawCircle(hp[0], hp[1], 10f, ring);
             CyberStyle.drawGlowDot(c, hp[0], hp[1], 4.5f, 0xFFFFFFFF, 10f);
 
-            // Clean leader line to top-right inside viewport
-            float callX = Math.min(x1 - 16f, Math.max(x0 + 180f, cx + R * 0.92f));
-            float callY = y0 + 28f;
-            float kneeX = callX - 125f;
-            float kneeY = callY + 2f;
+            // Clean leader line to open top-right corner of viewport (never collides with globe rim)
+            float callY = y0 + 20f;
+            float kneeX = Math.max(cx + R * 0.52f, x1 - 168f);
+            float kneeY = callY + 4f;
             Paint lead = new Paint(Paint.ANTI_ALIAS_FLAG);
             lead.setStyle(Paint.Style.STROKE);
             lead.setStrokeWidth(1.5f);
             lead.setColor(0xAA5EF6FF);
             c.drawLine(hp[0] + 8f, hp[1] - 8f, kneeX, kneeY, lead);
-            c.drawLine(kneeX, kneeY, kneeX + 18f, kneeY, lead);
+            c.drawLine(kneeX, kneeY, kneeX + 14f, kneeY, lead);
 
             Paint locP = new Paint(Paint.ANTI_ALIAS_FLAG);
             locP.setTypeface(CyberStyle.fontBold(ctx));
-            locP.setTextSize(17f);
+            locP.setTextSize(16.5f);
             locP.setLetterSpacing(0.05f);
             locP.setTextAlign(Paint.Align.LEFT);
-            CyberStyle.drawNeonText(c, "LOC // " + homeCity, kneeX + 22f, callY + 5f, locP,
+            CyberStyle.drawNeonText(c, "LOC // " + homeCity, kneeX + 18f, callY + 6f, locP,
                     CyberStyle.CYAN, CyberStyle.CYAN, 7f, 0f, 95, 0);
 
             String coordStr = String.format(Locale.US, "%.1f°%s %.1f°%s",
@@ -517,9 +552,9 @@ public final class OrbitalWorldWidgetProvider extends AppWidgetProvider {
                     Math.abs(homeLon), homeLon >= 0 ? "E" : "W");
             Paint coordP = new Paint(Paint.ANTI_ALIAS_FLAG);
             coordP.setTypeface(CyberStyle.fontMono(ctx));
-            coordP.setTextSize(13f);
+            coordP.setTextSize(12.5f);
             coordP.setColor(0xFF9EB6C9);
-            c.drawText(coordStr, kneeX + 22f, callY + 23f, coordP);
+            c.drawText(coordStr, kneeX + 18f, callY + 23f, coordP);
         }
 
         // Subtle bottom-left view angle tag inside viewport
@@ -670,6 +705,144 @@ public final class OrbitalWorldWidgetProvider extends AppWidgetProvider {
         }
     }
 
+    /** Per-pixel 3D orthographic projection of Natural Earth cartography + astronomical Day/Night + golden night lights + Fresnel cyan rim. */
+    private static Bitmap renderTexturedSphere(int size, double camLatDeg, double camLonDeg,
+                                               double sunLatDeg, double sunLonDeg) {
+        Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        int[] dst = new int[size * size];
+
+        double lat0 = Math.toRadians(camLatDeg);
+        double lon0 = Math.toRadians(camLonDeg);
+        double sinLat0 = Math.sin(lat0);
+        double cosLat0 = Math.cos(lat0);
+
+        double sLat = Math.toRadians(sunLatDeg);
+        double sLon = Math.toRadians(sunLonDeg);
+        double sx = Math.cos(sLat) * Math.sin(sLon - lon0);
+        double sy = cosLat0 * Math.sin(sLat) - sinLat0 * Math.cos(sLat) * Math.cos(sLon - lon0);
+        double sz = sinLat0 * Math.sin(sLat) + cosLat0 * Math.cos(sLat) * Math.cos(sLon - lon0);
+
+        int mw = cachedMapW, mh = cachedMapH;
+        int[] mapPx = cachedMapPx;
+        int lw = cachedLightW, lh = cachedLightH;
+        int[] lightPx = cachedLightPx;
+        boolean hasLights = lightPx != null && lw > 0 && lh > 0;
+
+        double invHalf = 2.0 / size;
+        double invTwoPi = 1.0 / (2.0 * Math.PI);
+        double invPi = 1.0 / Math.PI;
+        double halfPi = Math.PI * 0.5;
+
+        for (int iy = 0; iy < size; iy++) {
+            double ny = 1.0 - (iy + 0.5) * invHalf;
+            int rowOff = iy * size;
+            for (int ix = 0; ix < size; ix++) {
+                double nx = (ix + 0.5) * invHalf - 1.0;
+                double r2 = nx * nx + ny * ny;
+                if (r2 > 1.0) continue;
+
+                double nz = Math.sqrt(1.0 - r2);
+
+                // Inverse orthographic sphere -> (lat, lon)
+                double sinLat = ny * cosLat0 + nz * sinLat0;
+                if (sinLat > 1.0) sinLat = 1.0;
+                if (sinLat < -1.0) sinLat = -1.0;
+                double lat = Math.asin(sinLat);
+                double lon = lon0 + Math.atan2(nx, nz * cosLat0 - ny * sinLat0);
+                if (lon > Math.PI) lon -= 2.0 * Math.PI;
+                else if (lon < -Math.PI) lon += 2.0 * Math.PI;
+
+                // Map texture coordinates (bilinear sample for razor-sharp coastlines!)
+                double u = (lon + Math.PI) * invTwoPi;
+                double v = (halfPi - lat) * invPi;
+
+                int cMap = sampleBilinear(mapPx, mw, mh, u, v);
+                int mr = (cMap >> 16) & 0xFF;
+                int mg = (cMap >> 8) & 0xFF;
+                int mb = cMap & 0xFF;
+
+                // Real astronomical Day / Night solar shading
+                double sunDot = nx * sx + ny * sy + nz * sz;
+                double tDay = Math.max(0.0, Math.min(1.0, (sunDot + 0.20) / 0.42));
+                tDay = tDay * tDay * (3.0 - 2.0 * tDay);
+                double tNight = 1.0 - tDay;
+
+                // Subtle 3D spherical lighting + holographic cyan tint
+                double shade = (0.34 + 0.82 * tDay) * (0.72 + 0.34 * nz);
+                double fr = mr * shade;
+                double fg = mg * shade;
+                double fb = mb * shade;
+
+                // Deep midnight blue tint on night side
+                if (tNight > 0.01) {
+                    fr = fr * (1.0 - tNight * 0.25) + 4.0 * tNight;
+                    fg = fg * (1.0 - tNight * 0.18) + 12.0 * tNight;
+                    fb = fb * (1.0 - tNight * 0.10) + 28.0 * tNight;
+
+                    // Additive golden NASA-style satellite city lights on night side!
+                    if (hasLights) {
+                        int cL = sampleBilinear(lightPx, lw, lh, u, v);
+                        int lr = (cL >> 16) & 0xFF;
+                        int lg = (cL >> 8) & 0xFF;
+                        int lb = cL & 0xFF;
+                        if (lr > 6 || lg > 6) {
+                            double boost = tNight * 1.55;
+                            fr += lr * boost;
+                            fg += lg * boost;
+                            fb += lb * boost;
+                        }
+                    }
+                }
+
+                // Glowing Kiroshi cyan Fresnel atmospheric rim halo
+                double limb = 1.0 - nz;
+                double fresnel = limb * limb * limb * 0.65;
+                fr += 78.0 * fresnel;
+                fg += 238.0 * fresnel;
+                fb += 255.0 * fresnel;
+
+                int r = Math.max(0, Math.min(255, (int) fr));
+                int g = Math.max(0, Math.min(255, (int) fg));
+                int b = Math.max(0, Math.min(255, (int) fb));
+                dst[rowOff + ix] = 0xFF000000 | (r << 16) | (g << 8) | b;
+            }
+        }
+        out.setPixels(dst, 0, size, 0, 0, size, size);
+        return out;
+    }
+
+    private static int sampleBilinear(int[] px, int w, int h, double u, double v) {
+        double fx = u * w - 0.5;
+        double fy = v * h - 0.5;
+        int x0 = (int) Math.floor(fx);
+        int y0 = (int) Math.floor(fy);
+        double tx = fx - x0;
+        double ty = fy - y0;
+
+        int x0w = ((x0 % w) + w) % w;
+        int x1w = (x0w + 1) % w;
+        int y0c = Math.max(0, Math.min(h - 1, y0));
+        int y1c = Math.max(0, Math.min(h - 1, y0 + 1));
+
+        int c00 = px[y0c * w + x0w];
+        int c10 = px[y0c * w + x1w];
+        int c01 = px[y1c * w + x0w];
+        int c11 = px[y1c * w + x1w];
+
+        double w00 = (1.0 - tx) * (1.0 - ty);
+        double w10 = tx * (1.0 - ty);
+        double w01 = (1.0 - tx) * ty;
+        double w11 = tx * ty;
+
+        int r = (int) (((c00 >> 16) & 0xFF) * w00 + ((c10 >> 16) & 0xFF) * w10
+                + ((c01 >> 16) & 0xFF) * w01 + ((c11 >> 16) & 0xFF) * w11);
+        int g = (int) (((c00 >> 8) & 0xFF) * w00 + ((c10 >> 8) & 0xFF) * w10
+                + ((c01 >> 8) & 0xFF) * w01 + ((c11 >> 8) & 0xFF) * w11);
+        int b = (int) ((c00 & 0xFF) * w00 + (c10 & 0xFF) * w10
+                + (c01 & 0xFF) * w01 + (c11 & 0xFF) * w11);
+        return (r << 16) | (g << 8) | b;
+    }
+
     /** Generates a silky curved Day/Night terminator shade bitmap in <4ms. */
     private static Bitmap buildTerminatorMask(int size, double camLatDeg, double camLonDeg,
                                               double sunLatDeg, double sunLonDeg) {
@@ -806,18 +979,19 @@ public final class OrbitalWorldWidgetProvider extends AppWidgetProvider {
         c.drawText(detailMode ? "SOLAR // MOON TELEMETRY" : "SOLAR // DAYLIGHT", x0 + 18f, y0 + 30f, lbl);
 
         if (!detailMode) {
-            // 1. Curved Golden Daylight Progress Arc (clean spacing above Moon footer)
-            float divY = y1 - 44f;
-            float arcTop = y0 + 42f;
-            float arcAvailH = Math.max(80f, (divY - 12f) - arcTop);
-            float arcR = Math.min(w * 0.31f, arcAvailH * 0.72f);
-            float arcCy = arcTop + arcR + 4f;
+            // 1. Curved Golden Daylight Progress Arc (responsive to both 4x2 compact and 4x3/4x4 tall!)
+            boolean tightCard = h < 210f;
+            float divY = y1 - (tightCard ? 34f : 44f);
+            float arcTop = y0 + (tightCard ? 36f : 44f);
+            float arcAvailH = Math.max(60f, (divY - 8f) - arcTop);
+            float arcR = Math.min(w * 0.31f, arcAvailH * (tightCard ? 0.86f : 0.72f));
+            float arcCy = arcTop + arcR + 2f;
             RectF oval = new RectF(cx - arcR, arcCy - arcR, cx + arcR, arcCy + arcR);
 
             // Track arc (170° clean arch from 185° up and over to 355°)
             Paint trk = new Paint(Paint.ANTI_ALIAS_FLAG);
             trk.setStyle(Paint.Style.STROKE);
-            trk.setStrokeWidth(7f);
+            trk.setStrokeWidth(tightCard ? 5.5f : 7f);
             trk.setStrokeCap(Paint.Cap.ROUND);
             trk.setColor(0x44395264);
             c.drawArc(oval, 185f, 170f, false, trk);
@@ -828,15 +1002,15 @@ public final class OrbitalWorldWidgetProvider extends AppWidgetProvider {
 
             Paint gArc = new Paint(Paint.ANTI_ALIAS_FLAG);
             gArc.setStyle(Paint.Style.STROKE);
-            gArc.setStrokeWidth(11f);
+            gArc.setStrokeWidth(tightCard ? 9f : 11f);
             gArc.setStrokeCap(Paint.Cap.ROUND);
             gArc.setColor(0x55FCEE0A);
-            gArc.setMaskFilter(new BlurMaskFilter(9f, BlurMaskFilter.Blur.NORMAL));
+            gArc.setMaskFilter(new BlurMaskFilter(8f, BlurMaskFilter.Blur.NORMAL));
             c.drawArc(oval, 185f, 170f * prog, false, gArc);
 
             Paint aCore = new Paint(Paint.ANTI_ALIAS_FLAG);
             aCore.setStyle(Paint.Style.STROKE);
-            aCore.setStrokeWidth(6.5f);
+            aCore.setStrokeWidth(tightCard ? 5.5f : 6.5f);
             aCore.setStrokeCap(Paint.Cap.ROUND);
             aCore.setColor(COL_SOLAR_GOLD);
             c.drawArc(oval, 185f, 170f * prog, false, aCore);
@@ -845,30 +1019,43 @@ public final class OrbitalWorldWidgetProvider extends AppWidgetProvider {
             double sunAngle = Math.toRadians(185.0 + 170.0 * prog);
             float sx = cx + (float) Math.cos(sunAngle) * arcR;
             float sy = arcCy + (float) Math.sin(sunAngle) * arcR;
-            CyberStyle.drawGlowDot(c, sx, sy, 6.8f, 0xFFFFF4A8, 12f);
+            CyberStyle.drawGlowDot(c, sx, sy, tightCard ? 5.5f : 6.8f, 0xFFFFF4A8, 11f);
 
-            // Center readouts cleanly nested inside arch, never colliding with Moon divider
+            // Center readouts cleanly scaled to arcAvailH so zero overlap at 4x2 or 4x3!
             Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
             p.setTextAlign(Paint.Align.CENTER);
-            p.setTypeface(CyberStyle.fontMono(ctx));
-            p.setTextSize(12.5f);
-            p.setColor(0xFF9EB6C9);
-            c.drawText(solar.isDaytime ? "SUNSET" : "SUNRISE", cx, arcCy - arcR * 0.44f, p);
+            if (tightCard) {
+                p.setTypeface(CyberStyle.fontMono(ctx));
+                p.setTextSize(13.5f);
+                p.setColor(CyberStyle.TEXT);
+                c.drawText((solar.isDaytime ? "SET " : "RISE ") + (solar.isDaytime ? solar.sunsetStr : solar.sunriseStr),
+                        cx, arcCy - arcR * 0.24f, p);
 
-            p.setTypeface(CyberStyle.fontMono(ctx));
-            p.setTextSize(19.5f);
-            p.setColor(CyberStyle.TEXT);
-            c.drawText(solar.isDaytime ? solar.sunsetStr : solar.sunriseStr, cx, arcCy - arcR * 0.16f, p);
+                p.setTypeface(CyberStyle.fontBold(ctx));
+                p.setTextSize(22f);
+                CyberStyle.drawNeonText(c, solar.daylightStr, cx, Math.min(divY - 9f, arcCy + arcR * 0.14f), p,
+                        COL_SOLAR_GOLD, COL_SOLAR_GLOW, 8f, 0f, 85, 0);
+            } else {
+                p.setTypeface(CyberStyle.fontMono(ctx));
+                p.setTextSize(12.5f);
+                p.setColor(0xFF9EB6C9);
+                c.drawText(solar.isDaytime ? "SUNSET" : "SUNRISE", cx, arcCy - arcR * 0.44f, p);
 
-            p.setTypeface(CyberStyle.fontBold(ctx));
-            p.setTextSize(26f);
-            CyberStyle.drawNeonText(c, solar.daylightStr, cx, arcCy + arcR * 0.16f, p,
-                    COL_SOLAR_GOLD, COL_SOLAR_GLOW, 9f, 0f, 90, 0);
+                p.setTypeface(CyberStyle.fontMono(ctx));
+                p.setTextSize(19.5f);
+                p.setColor(CyberStyle.TEXT);
+                c.drawText(solar.isDaytime ? solar.sunsetStr : solar.sunriseStr, cx, arcCy - arcR * 0.16f, p);
 
-            p.setTypeface(CyberStyle.fontMono(ctx));
-            p.setTextSize(12f);
-            p.setColor(0xFF7D97A8);
-            c.drawText("DAYLIGHT", cx, Math.min(divY - 10f, arcCy + arcR * 0.34f), p);
+                p.setTypeface(CyberStyle.fontBold(ctx));
+                p.setTextSize(26f);
+                CyberStyle.drawNeonText(c, solar.daylightStr, cx, arcCy + arcR * 0.16f, p,
+                        COL_SOLAR_GOLD, COL_SOLAR_GLOW, 9f, 0f, 90, 0);
+
+                p.setTypeface(CyberStyle.fontMono(ctx));
+                p.setTextSize(12f);
+                p.setColor(0xFF7D97A8);
+                c.drawText("DAYLIGHT", cx, Math.min(divY - 10f, arcCy + arcR * 0.34f), p);
+            }
 
             // Divider + bottom Moon Phase strip
             Paint div = new Paint();
@@ -876,15 +1063,15 @@ public final class OrbitalWorldWidgetProvider extends AppWidgetProvider {
             c.drawRect(x0 + 16f, divY, x1 - 16f, divY + 1.4f, div);
 
             float moonCy = (divY + y1) * 0.5f;
-            float moonR = 10.5f;
+            float moonR = tightCard ? 8.5f : 10.5f;
             Paint mp = new Paint(Paint.ANTI_ALIAS_FLAG);
             mp.setTypeface(CyberStyle.fontMono(ctx));
-            mp.setTextSize(15f);
+            mp.setTextSize(tightCard ? 13.5f : 15f);
             mp.setColor(CyberStyle.TEXT);
             float txtW = mp.measureText(moon.phaseLabel);
-            float groupLeft = cx - (moonR * 2f + 10f + txtW) * 0.5f;
+            float groupLeft = cx - (moonR * 2f + 9f + txtW) * 0.5f;
             drawMoonPhaseIcon(c, groupLeft + moonR, moonCy, moonR, moon.phase01);
-            c.drawText(moon.phaseLabel, groupLeft + moonR * 2f + 10f, moonCy + 5.5f, mp);
+            c.drawText(moon.phaseLabel, groupLeft + moonR * 2f + 9f, moonCy + (tightCard ? 4.5f : 5.5f), mp);
         } else {
             // Detailed Solar / Moon Breakdown Mode
             Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);

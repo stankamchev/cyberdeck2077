@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/Android-12%2B%20(API%2031--37)-5EF6FF?style=for-the-badge&logo=android&logoColor=060910" alt="Android 12+" />
   <img src="https://img.shields.io/badge/Live%20HUD%20Widgets-20%20Panels-EC6458?style=for-the-badge" alt="20 Live HUD Widgets" />
   <img src="https://img.shields.io/badge/Dependencies-Zero%20%2F%20Pure%20Java-EBF4FA?style=for-the-badge" alt="Zero Dependencies" />
-  <img src="https://img.shields.io/badge/Release-v1.18.0-1DB866?style=for-the-badge" alt="v1.18.0" />
+  <img src="https://img.shields.io/badge/Release-v1.19.0-1DB866?style=for-the-badge" alt="v1.19.0" />
 </p>
 
 **20 custom-drawn Canvas HUD widgets · True 3D Holographic Earth & Phone Diagnostics · Real Android Security Firewall & 6-Point Audit · Live Kiroshi GPS Minimap · 6-Slot AI Matrix · Offline QR Data Shard · Universal Earbuds HUD · 1-Tap System Theme Engine · 64-Icon Pack**
@@ -119,8 +119,8 @@ Most "cyberpunk" Android themes are static PNG wallpapers or eye-straining neon 
   <tr>
     <td width="50%" align="center">
       <img src="docs/screenshots/widgets/03_weather.jpg" alt="WX // SECTOR WEATHER Widget" width="320" /><br/>
-      <b>CYBER // Sector Weather (<code>2×2 → 4×2</code>)</b><br/>
-      <sub>Living Atmospheric Glass HUD: dynamic weather-reactive storm clouds, neon rain, lightning, solar glow &amp; night stars, vertical HI/LO Thermal Spine with ruler ticks, and frosted 4-slot hourly temperature curve + precipitation <code>%</code> dock via Open-Meteo.</sub>
+      <b>CYBER // Sector Weather (<code>4×2</code>)</b><br/>
+      <sub>Adaptive 6-Case Weather Matrix (Clear/Sun, Overcast, Fog/Mist, Heavy Rain, Thunderstorm Alert, Snow/Freezing): bespoke glowing cyan holographic weather emblems, horizontal LO→HI thermal slider, 4-slot live Open-Meteo hourly temperature curve, segmented POP/Precipitation meters, and adaptive telemetry footer.</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/screenshots/widgets/04_vitals.jpg" alt="VITALS // BATTERY & STORAGE Widget" width="320" /><br/>

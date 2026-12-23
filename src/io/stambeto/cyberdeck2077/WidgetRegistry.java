@@ -65,10 +65,10 @@ public final class WidgetRegistry {
                     AnalogWatchWidgetProvider.class),
 
             new Entry("weather", CAT_ESSENTIALS,
-                    "Weather", "CYBER // Sector Weather", "2×2",
-                    "Live temperature, feels-like, wind, humidity, and sunset time.",
-                    "Shows live weather for your current GPS location or any city in the world you pick below.",
-                    "• Tap the widget anytime to refresh the forecast.\n• Use the city setting below to switch between automatic GPS or a fixed city.",
+                    "Weather", "CYBER // Sector Weather", "4×2",
+                    "Adaptive 6-case weather HUD with glowing holographic icons, thermal range bar, hourly curve, and precipitation bars.",
+                    "Shows live Open-Meteo weather with 6 adaptive condition states (Clear, Overcast, Fog, Rain, Thunderstorm, Snow), glowing holographic emblems, horizontal HI/LO thermal range slider, 4-slot hourly temperature curve, and segmented POP/Precipitation meters.",
+                    "• Tap the widget anytime to refresh live weather and hourly forecast.\n• Resize to 4×2 for the full Netrunner Adaptive Weather Matrix.\n• Use the city setting below to switch between automatic GPS or any city worldwide.",
                     WeatherWidgetProvider.class),
 
             new Entry("vitals", CAT_ESSENTIALS,
