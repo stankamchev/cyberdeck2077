@@ -7,7 +7,7 @@
         android:id="@+id/img_weather"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:scaleType="fitCenter"
+        android:scaleType="fitXY"
         android:contentDescription="Sector weather HUD" />
     <TextView
         android:id="@+id/txt_weather_fallback"
