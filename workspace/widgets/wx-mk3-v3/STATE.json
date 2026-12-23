@@ -1,12 +1,12 @@
 {
   "governance": {
     "widget_id": "wx-mk3-v3",
-    "current_stage": "STAGE_6_FOUNDER_ESCALATION",
+    "current_stage": "STAGE_7_FOUNDER_REVIEW",
     "founder_approval_status": "APPROVED",
     "approved_at_utc": "2026-12-23T14:35:47Z",
     "qa_round": 3,
     "active_owner": "founder",
-    "last_handoff_id": "WX-MK3-V3-S6-R1-PM2FOUNDER"
+    "last_handoff_id": "WX-MK3-V3-S7-R1-ENGINEER2PM"
   },
   "design": {
     "spec_path": "workspace/widgets/wx-mk3-v3/01-design-spec.md",
@@ -33,7 +33,7 @@
     ],
     "build_passed": true,
     "apk_verified": true,
-    "handoff_path": "workspace/widgets/wx-mk3-v3/03-eng-handoff-r2.md",
+    "handoff_path": "workspace/widgets/wx-mk3-v3/03-eng-handoff-founder-r1.md",
     "status": "COMPLETE"
   },
   "qa": {

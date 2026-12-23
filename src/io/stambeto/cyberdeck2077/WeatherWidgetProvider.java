@@ -408,10 +408,10 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         else if ("ERROR".equals(state)) { status = "OFFLINE"; statusColor = CyberStyle.RED; }
         else if (age > 3600000L) { status = "STALE"; statusColor = CyberStyle.AMBER; }
         int wxCase = classifyCase(code, has ? temp : 99);
-        // The published buckets overlap at 270–299dp × 135–149dp; compact has priority there.
-        boolean compact = dpW >= 250f && dpW <= 299f && dpH >= 120f && dpH <= 149f;
-        boolean wide = !compact && dpW >= 350f && dpW <= 440f && dpH >= 185f && dpH <= 280f;
-        boolean standard = !compact && !wide;
+        // The published compact/standard bounds overlap; the standard 270×135 default takes priority.
+        boolean standard = dpW >= 270f && dpW <= 349f && dpH >= 135f && dpH <= 184f;
+        boolean compact = !standard && dpW >= 250f && dpW <= 299f && dpH >= 120f && dpH <= 149f;
+        boolean wide = !standard && !compact && dpW >= 350f && dpW <= 440f && dpH >= 185f && dpH <= 280f;
         float shellW = dpW, shellH = dpH;
         float headerScale = 0.40f;
         float headerBase = CyberStyle.HDR_BASELINE_Y * headerScale;
@@ -441,7 +441,10 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         float heroH;
         if (compact) heroH = bodyH;
         else if (!wide) heroH = bodyH * 0.60f;
-        else heroH = bodyH * 0.56f;
+        else {
+            float lowerZoneH = Math.min(56f, Math.max(38f, bodyH * 0.28f));
+            heroH = Math.max(58f, bodyH - lowerZoneH - gap);
+        }
 
         // Hero column: large temperature, distinct condition emblem and feels-like line.
         float heroBase = bodyTop + (compact ? Math.min(heroH * 0.60f, 42f)
@@ -453,7 +456,7 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         drawWeatherFit(c, tempText, leftX, heroBase, p, leftR - leftX - (compact ? 46f : 51f));
         float iconR = Math.min(compact ? 20f : 25f, Math.max(15f, heroH * 0.29f));
         float iconCx = leftR - iconR - 1f;
-        float iconCy = bodyTop + Math.min(heroH * 0.44f, 34f);
+        float iconCy = bodyTop + Math.min(heroH * 0.48f, 43f);
         drawWeatherBracket(c, iconCx - iconR - 4f, iconCy - iconR - 4f,
                 iconCx + iconR + 4f, iconCy + iconR + 4f);
         drawHolographicWeatherEmblem(ctx, c, iconCx, iconCy, iconR, wxCase, day);
@@ -479,19 +482,23 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         int[] pops = parseInts(sp.getString("wx_h_precip", ""), new int[]{0,0,0,0});
         int n = Math.min(4, Math.min(labels.length, Math.min(temps.length, pops.length)));
         float slotW = (rightR - rightX - 14f) / 4f;
-        boolean shortChart = chartH < 72f;
-        float labelY = bodyTop + (shortChart ? 21f : 23f);
-        float tempY = bodyTop + (shortChart ? 32f : 37f);
-        float lineBaseY = bodyTop + (shortChart ? 39f : 48f);
-        float popY = bodyTop + (shortChart ? 46f : 61f);
-        float ticksY = bodyTop + (shortChart ? 50f : 65f);
+        boolean shortChart = chartH <= 60f;
+        float labelOffset = shortChart ? 21f : Math.max(23f, chartH * 0.18f);
+        float tempOffset = shortChart ? 31f : Math.max(37f, chartH * 0.40f);
+        float lineOffset = shortChart ? 35f : Math.max(48f, chartH * 0.54f);
+        float popOffset = shortChart ? 42f : chartH - 29f;
+        float ticksOffset = shortChart ? 46f : chartH - 25f;
+        float labelY = bodyTop + labelOffset;
+        float tempY = bodyTop + tempOffset;
+        float lineBaseY = bodyTop + lineOffset;
+        float popY = bodyTop + popOffset;
+        float ticksY = bodyTop + ticksOffset;
+        float curveAmplitude = shortChart ? 3f : Math.min(24f, Math.max(10f, chartH * 0.14f));
         float[] pointX = new float[4], pointY = new float[4];
-        Path curve = new Path();
         for (int i = 0; i < 4; i++) {
             float x = rightX + 7f + slotW * (i + 0.5f);
-            float y = lineBaseY - (has && i < n ? Math.max(0f, Math.min(1f, (temps[i] + 15f) / 50f)) * (shortChart ? 3f : 10f) : 0f);
+            float y = lineBaseY - (has && i < n ? Math.max(0f, Math.min(1f, (temps[i] + 15f) / 50f)) * curveAmplitude : 0f);
             pointX[i] = x; pointY[i] = y;
-            if (i == 0) curve.moveTo(x, y); else curve.lineTo(x, y);
             p.setTypeface(CyberStyle.fontMono(ctx)); p.setTextSize(7f); p.setColor(CyberStyle.MUTED);
             drawWeatherCentered(c, has && i < n ? labels[i] : "--", x, labelY, p, slotW - 2f);
             p.setTypeface(CyberStyle.fontBold(ctx)); p.setTextSize(9f); p.setColor(CyberStyle.TEXT);
@@ -507,29 +514,30 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         }
         if (has && n > 0) {
             if (n > 1) {
-                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.3f); p.setColor(CyberStyle.activeHighlightColor());
-                c.drawPath(curve, p); p.setStyle(Paint.Style.FILL);
+                Path curve = new Path();
+                curve.moveTo(pointX[0], pointY[0]);
+                for (int i = 0; i < n - 1; i++) {
+                    float midX = (pointX[i] + pointX[i + 1]) * 0.5f;
+                    curve.cubicTo(midX, pointY[i], midX, pointY[i + 1], pointX[i + 1], pointY[i + 1]);
+                }
+                float fillBottom = popY - 5f;
+                Path area = new Path(curve);
+                area.lineTo(pointX[n - 1], fillBottom); area.lineTo(pointX[0], fillBottom); area.close();
+                Paint shade = new Paint(Paint.ANTI_ALIAS_FLAG);
+                shade.setShader(new LinearGradient(0f, lineBaseY - curveAmplitude, 0f, fillBottom,
+                        0x335EF6FF, 0x005EF6FF, Shader.TileMode.CLAMP));
+                c.drawPath(area, shade);
+                CyberStyle.drawGlowPath(c, curve, CyberStyle.activeHighlightColor(), 1.5f, 4f, 135);
             }
+            p.setStyle(Paint.Style.FILL); p.setColor(CyberStyle.TEXT);
             for (int i = 0; i < n; i++) c.drawCircle(pointX[i], pointY[i], 2.3f, p);
         }
 
         // Daily telemetry occupies the left lower zone in standard and wide buckets.
         if (!compact) {
             float lowerTop = bodyTop + heroH + gap;
-            drawWeatherPanel(c, leftX, lowerTop, leftR, bodyBottom, 6f);
-            p.setTypeface(CyberStyle.fontBold(ctx)); p.setColor(CyberStyle.TEXT);
-            String range = has ? String.format(Locale.US, "%d° LO · %d° HI", tmin, tmax) : "--° LO · --° HI";
-            if (wide) {
-                p.setTextSize(8f); p.setColor(CyberStyle.MUTED); c.drawText("DAILY RANGE", leftX + 7f, lowerTop + 11f, p);
-                p.setTextSize(11f); p.setColor(CyberStyle.TEXT);
-                drawWeatherFit(c, range, leftX + 7f, lowerTop + 27f, p, leftR - leftX - 14f);
-                p.setTypeface(CyberStyle.fontMono(ctx)); p.setTextSize(8f); p.setColor(CyberStyle.AMBER);
-                c.drawText("SUNSET " + (has ? sunsetText(sp.getString("wx_sunset", "")) : "--"), leftX + 7f, lowerTop + 43f, p);
-            } else {
-                p.setTextSize(8f); p.setColor(CyberStyle.MUTED);
-                drawWeatherFit(c, "RANGE " + range + " · SUN " + (has ? sunsetText(sp.getString("wx_sunset", "")) : "--"),
-                        leftX + 6f, lowerTop + 18f, p, leftR - leftX - 12f);
-            }
+            drawDailyRangePanel(c, ctx, leftX, lowerTop, leftR, bodyBottom,
+                    tmin, tmax, temp, has, sunsetText(sp.getString("wx_sunset", "")), wide);
         }
 
         // Standard shows humidity/wind; wide adds the visibility panel.
@@ -557,6 +565,16 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
                     drawWeatherCentered(c, has ? sp.getString("wx_wind_dir", "--") : "--", (x0 + x1) * 0.5f,
                             Math.min(bodyBottom - 4f, lowerTop + 39f), p, panelW - 8f);
                 }
+                if (i == 0) {
+                    float barL = x0 + 8f, barR = x1 - 8f;
+                    float gapSeg = 1.2f, segW = Math.max(2f, (barR - barL - gapSeg * 7f) / 8f);
+                    float barY = bodyBottom - 6f;
+                    for (int seg = 0; seg < 8; seg++) {
+                        p.setColor(has && hum >= (seg + 1) * 12 ? CyberStyle.CYAN : CyberStyle.OFF_UI);
+                        float sx = barL + seg * (segW + gapSeg);
+                        c.drawRoundRect(sx, barY, sx + segW, barY + 3f, 1f, 1f, p);
+                    }
+                }
             }
         }
 
@@ -565,7 +583,11 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         c.drawRect(12f, footerTop, shellW - 12f, footerTop + 0.7f, p);
         p.setTypeface(CyberStyle.fontMono(ctx)); p.setTextSize(7.5f); p.setColor(CyberStyle.MUTED);
         String ageLabel = age == Long.MAX_VALUE ? "TAP // SYNC" : (age < 60000L ? "<1M" : (age / 60000L) + "M AGO");
-        drawWeatherFit(c, "WX // OPEN-METEO · " + ageLabel, 14f, shellH - 5f, p, shellW - 44f);
+        String footerText = "WX // OPEN-METEO · " + ageLabel;
+        if (standard && has && sp.getFloat("wx_vis_km", -1f) >= 0f) {
+            footerText += String.format(Locale.US, " · VIS %.1f KM", sp.getFloat("wx_vis_km", -1f));
+        }
+        drawWeatherFit(c, footerText, 14f, shellH - 5f, p, shellW - 44f);
         CyberStyle.drawHazardStripes(c, shellW - 25f, shellH - 11f, shellW - 13f, shellH - 5f,
                 CyberStyle.quietStripeColor(), 3f);
         c.restore();
@@ -579,6 +601,54 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1f); p.setColor(CyberStyle.frameBorderColor());
         c.drawPath(panel, p); p.setStyle(Paint.Style.FILL); p.setColor(CyberStyle.activeHighlightColor());
         c.drawRect(x0 + 1f, y0 + 1f, x0 + Math.min(15f, x1 - x0), y0 + 2f, p);
+    }
+
+    private static void drawDailyRangePanel(Canvas c, Context ctx, float x0, float y0, float x1, float y1,
+                                            int low, int high, int current, boolean has, String sunset,
+                                            boolean wide) {
+        drawWeatherPanel(c, x0, y0, x1, y1, wide ? 7f : 5f);
+        float w = x1 - x0, h = Math.max(20f, y1 - y0);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setTypeface(CyberStyle.fontBold(ctx)); p.setTextSize(wide ? 8f : 7f); p.setColor(CyberStyle.MUTED);
+        c.drawText("DAILY RANGE", x0 + 7f, y0 + 11f, p);
+        p.setTypeface(CyberStyle.fontMono(ctx)); p.setTextSize(wide ? 8f : 7f);
+        p.setTextAlign(Paint.Align.RIGHT); p.setColor(CyberStyle.AMBER);
+        c.drawText("SUNSET " + (has ? sunset : "--"), x1 - 7f, y0 + 11f, p);
+        p.setTextAlign(Paint.Align.LEFT);
+
+        float trackL = x0 + Math.max(34f, w * 0.27f);
+        float trackR = x1 - Math.max(34f, w * 0.27f);
+        if (trackR <= trackL + 12f) {
+            trackL = x0 + w * 0.31f;
+            trackR = x1 - w * 0.31f;
+        }
+        float trackY = y0 + Math.max(18f, Math.min(30f, h * 0.60f));
+        p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeWidth(4f);
+        p.setColor(CyberStyle.OFF_UI); c.drawLine(trackL, trackY, trackR, trackY, p);
+        if (has && trackR > trackL) {
+            p.setShader(new LinearGradient(trackL, trackY, trackR, trackY,
+                    new int[]{CyberStyle.CYAN, CyberStyle.AMBER}, null, Shader.TileMode.CLAMP));
+            p.setStrokeWidth(3.2f); c.drawLine(trackL, trackY, trackR, trackY, p); p.setShader(null);
+        }
+        float fraction = high > low ? Math.max(0f, Math.min(1f, (current - low) / (float)(high - low))) : 0.5f;
+        float thumbX = trackL + (trackR - trackL) * fraction;
+
+        p.setStyle(Paint.Style.FILL); p.setTypeface(CyberStyle.fontBold(ctx)); p.setTextSize(wide ? 13f : 8.5f);
+        p.setColor(has ? CyberStyle.CYAN : CyberStyle.MUTED);
+        drawWeatherFit(c, has ? String.format(Locale.US, "%02d°", low) : "--°", x0 + 7f,
+                trackY + 4f, p, Math.max(25f, trackL - x0 - 11f));
+        p.setTextAlign(Paint.Align.RIGHT); p.setColor(has ? CyberStyle.TEXT : CyberStyle.MUTED);
+        drawWeatherFit(c, has ? String.format(Locale.US, "%02d°", high) : "--°", x1 - 7f,
+                trackY + 4f, p, Math.max(25f, x1 - trackR - 11f));
+        p.setTextAlign(Paint.Align.LEFT);
+        if (has && trackR > trackL) {
+            p.setColor(CyberStyle.TEXT); c.drawCircle(thumbX, trackY, 4.1f, p);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1f); p.setColor(CyberStyle.CYAN);
+            c.drawCircle(thumbX, trackY, 5.3f, p); p.setStyle(Paint.Style.FILL);
+        }
+        p.setTypeface(CyberStyle.fontMono(ctx)); p.setTextSize(6.5f); p.setColor(CyberStyle.MUTED);
+        c.drawText("LO", x0 + 7f, y1 - 4f, p);
+        p.setTextAlign(Paint.Align.RIGHT); c.drawText("HI", x1 - 7f, y1 - 4f, p);
     }
 
     private static void drawWeatherBracket(Canvas c, float x0, float y0, float x1, float y1) {
