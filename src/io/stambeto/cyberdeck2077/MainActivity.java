@@ -37,6 +37,11 @@ public final class MainActivity extends Activity {
     private Button palKiroshiBtn;
     private Button palJournalBtn;
     private TextView palStatusTv;
+    private TextView updateStatusTv;
+    private TextView updateNotesTv;
+    private Button updateActionBtn;
+    private CyberUpdater.ReleaseInfo latestRelease;
+    private boolean updateBusy = false;
 
     private int dp(float v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }
 
@@ -138,6 +143,35 @@ public final class MainActivity extends Activity {
             }
         });
         topBar.addView(refreshAllBtn, new LinearLayout.LayoutParams(-2, dp(36)));
+
+        // --- 1-TAP GITHUB APP UPDATE CARD ---
+        LinearLayout updCard = new LinearLayout(this);
+        updCard.setOrientation(LinearLayout.VERTICAL);
+        updCard.setPadding(dp(14), dp(12), dp(14), dp(12));
+        updCard.setBackground(panel(0xFF0C1220, 0x8850949D));
+        LinearLayout.LayoutParams uLp = new LinearLayout.LayoutParams(-1, -2);
+        uLp.topMargin = dp(10);
+        page.addView(updCard, uLp);
+
+        LinearLayout updRow = new LinearLayout(this);
+        updRow.setOrientation(LinearLayout.HORIZONTAL);
+        updCard.addView(updRow);
+
+        updateStatusTv = text("GITHUB SYNC  •  v" + CyberUpdater.installedVersion(this), 13, CyberStyle.CYAN, true);
+        updRow.addView(updateStatusTv, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        updateActionBtn = makeBtn("CHECK UPDATES", CyberStyle.CYAN, 0xFF0E2333, CyberStyle.CYAN);
+        updateActionBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { onUpdateButtonClick(); }
+        });
+        updRow.addView(updateActionBtn, new LinearLayout.LayoutParams(-2, dp(36)));
+
+        updateNotesTv = text("Pulls the latest signed APK straight from GitHub Releases in 1 tap.", 12, CyberStyle.MUTED, false);
+        LinearLayout.LayoutParams unLp = new LinearLayout.LayoutParams(-1, -2);
+        unLp.topMargin = dp(6);
+        updCard.addView(updateNotesTv, unLp);
+
+        checkUpdatesAsync(true);
 
         // --- QUICK SETUP CHECKLIST (only shows missing permissions, or clean Ready bar) ---
         section(page, "QUICK SETUP CHECKLIST");
@@ -454,6 +488,90 @@ public final class MainActivity extends Activity {
         super.onRequestPermissionsResult(requestCode, permissions, results);
         BootAndRefreshReceiver.refreshAllWidgets(this);
         refreshDashboard();
+    }
+
+    private void checkUpdatesAsync(final boolean silent) {
+        if (updateBusy) return;
+        updateBusy = true;
+        final String cur = CyberUpdater.installedVersion(this);
+        if (!silent) {
+            updateStatusTv.setTextColor(CyberStyle.CYAN);
+            updateStatusTv.setText("GITHUB SYNC  •  Checking...");
+            updateActionBtn.setText("CHECKING...");
+        }
+        CyberUpdater.checkLatest(this, new CyberUpdater.CheckCallback() {
+            @Override public void onResult(CyberUpdater.ReleaseInfo info, String error) {
+                updateBusy = false;
+                if (error != null || info == null) {
+                    updateStatusTv.setTextColor(CyberStyle.MUTED);
+                    updateStatusTv.setText("GITHUB SYNC  •  v" + cur);
+                    updateActionBtn.setText("CHECK UPDATES");
+                    if (!silent && error != null) {
+                        updateNotesTv.setText("Could not reach GitHub: " + error);
+                    }
+                    return;
+                }
+                latestRelease = info;
+                if (info.updateAvailable) {
+                    updateStatusTv.setTextColor(CyberStyle.GREEN);
+                    updateStatusTv.setText("UPDATE READY  •  " + info.tagName + " (installed v" + cur + ")");
+                    updateActionBtn.setText("INSTALL " + info.tagName);
+                    updateActionBtn.setTextColor(0xFF060910);
+                    updateActionBtn.setBackground(panel(CyberStyle.CYAN, CyberStyle.CYAN));
+                    String sizeMb = info.apkSizeBytes > 0
+                            ? String.format(java.util.Locale.US, " (%.1f MB)", info.apkSizeBytes / (1024f * 1024f))
+                            : "";
+                    updateNotesTv.setText("Tap INSTALL to download & update in-place" + sizeMb + " — all widgets and settings stay intact.");
+                } else {
+                    updateStatusTv.setTextColor(CyberStyle.GREEN);
+                    updateStatusTv.setText("UP TO DATE  •  v" + cur);
+                    updateActionBtn.setText("CHECK UPDATES");
+                    updateActionBtn.setTextColor(CyberStyle.CYAN);
+                    updateActionBtn.setBackground(panel(0xFF0E2333, CyberStyle.CYAN));
+                    updateNotesTv.setText("Running the latest GitHub release (" + info.tagName + ").");
+                }
+            }
+        });
+    }
+
+    private void onUpdateButtonClick() {
+        if (updateBusy) return;
+        if (latestRelease != null && latestRelease.updateAvailable) {
+            if (!CyberUpdater.canInstallPackages(this)) {
+                updateStatusTv.setTextColor(CyberStyle.RED);
+                updateStatusTv.setText("ALLOW INSTALLS ONCE");
+                updateNotesTv.setText("Enable 'Allow from this source' in Settings, then return and tap INSTALL again.");
+                CyberUpdater.openInstallPermissionSettings(this);
+                return;
+            }
+            updateBusy = true;
+            updateActionBtn.setText("DOWNLOADING...");
+            updateStatusTv.setTextColor(CyberStyle.CYAN);
+            updateStatusTv.setText("DOWNLOADING  •  " + latestRelease.tagName);
+            CyberUpdater.downloadAndInstall(this, latestRelease, new CyberUpdater.DownloadCallback() {
+                @Override public void onProgress(int percent, String statusText) {
+                    updateNotesTv.setText(statusText);
+                    updateActionBtn.setText(percent < 100 ? (percent + "%") : "INSTALLING");
+                }
+
+                @Override public void onReadyForInstall() {
+                    updateBusy = false;
+                    updateStatusTv.setTextColor(CyberStyle.GREEN);
+                    updateStatusTv.setText("READY  •  Confirm system Update dialog");
+                    updateActionBtn.setText("INSTALL " + latestRelease.tagName);
+                }
+
+                @Override public void onError(String message) {
+                    updateBusy = false;
+                    updateStatusTv.setTextColor(CyberStyle.RED);
+                    updateStatusTv.setText("UPDATE FAILED");
+                    updateNotesTv.setText(message);
+                    updateActionBtn.setText("RETRY");
+                }
+            });
+        } else {
+            checkUpdatesAsync(false);
+        }
     }
 
     private void section(LinearLayout parent, String label) {

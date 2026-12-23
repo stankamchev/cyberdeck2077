@@ -10,6 +10,7 @@ import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RadialGradient;
@@ -22,13 +23,16 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.Calendar;
 import java.util.Locale;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * WX // <CITY> — MK.II Armored Suite (Picture 08 Left):
- * Live atmospheric HUD with holographic glowing weather icon, recessed Humidity/Wind glass cards,
- * tactical wind compass, and glowing LED thermal range bar.
+ * WX // <CITY> — Living Atmospheric Glass HUD (Concept 3):
+ * Dynamic weather-reactive moody sky & volumetric clouds/rain/sun/storm backdrop,
+ * glowing hero temperature, vertical HI/LO Thermal Range Spine with graduated ticks,
+ * and frosted chamfered 4-slot hourly temperature curve + precipitation % dock.
  */
 public class WeatherWidgetProvider extends AppWidgetProvider {
 
@@ -62,94 +66,138 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         renderAndPush(ctx, mgr, ids);
         if (fetch) {
             final Context appCtx = ctx.getApplicationContext();
-            new Thread(() -> {
-                try {
-                    SharedPreferences sp = CyberStyle.prefs(appCtx);
-                    String lat = null;
-                    String lon = null;
+            new Thread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        SharedPreferences sp = CyberStyle.prefs(appCtx);
+                        String lat = null;
+                        String lon = null;
 
-                    if (CyberStyle.weatherAutoGps(appCtx)) {
-                        Location loc = SectorGeoClient.getBestLastLocation(appCtx);
-                        if (loc != null) {
-                            SectorStore.saveFixIfBetter(appCtx, loc.getLatitude(), loc.getLongitude(), loc.getAccuracy());
-                        }
-                        if (SectorStore.hasFix(appCtx)) {
-                            double uLat = SectorStore.userLat(appCtx);
-                            double uLon = SectorStore.userLon(appCtx);
-                            lat = String.format(Locale.US, "%.5f", uLat);
-                            lon = String.format(Locale.US, "%.5f", uLon);
-                            if (SectorStore.sectorCity(appCtx).isEmpty()) {
-                                SectorGeoClient.ReverseResult rev = SectorGeoClient.reverseGeocode(uLat, uLon);
-                                if (rev != null) SectorStore.savePlace(appCtx, rev.city, rev.area);
+                        if (CyberStyle.weatherAutoGps(appCtx)) {
+                            Location loc = SectorGeoClient.getBestLastLocation(appCtx);
+                            if (loc != null) {
+                                SectorStore.saveFixIfBetter(appCtx, loc.getLatitude(), loc.getLongitude(), loc.getAccuracy());
+                            }
+                            if (SectorStore.hasFix(appCtx)) {
+                                double uLat = SectorStore.userLat(appCtx);
+                                double uLon = SectorStore.userLon(appCtx);
+                                lat = String.format(Locale.US, "%.5f", uLat);
+                                lon = String.format(Locale.US, "%.5f", uLon);
+                                if (SectorStore.sectorCity(appCtx).isEmpty()) {
+                                    SectorGeoClient.ReverseResult rev = SectorGeoClient.reverseGeocode(uLat, uLon);
+                                    if (rev != null) SectorStore.savePlace(appCtx, rev.city, rev.area);
+                                }
                             }
                         }
-                    }
 
-                    if (lat == null || lon == null) {
-                        String savedLat = sp.getString(CyberStyle.KEY_LAT, "");
-                        String savedLon = sp.getString(CyberStyle.KEY_LON, "");
-                        if (!savedLat.isEmpty() && !savedLon.isEmpty()) {
-                            lat = savedLat;
-                            lon = savedLon;
+                        if (lat == null || lon == null) {
+                            String savedLat = sp.getString(CyberStyle.KEY_LAT, "");
+                            String savedLon = sp.getString(CyberStyle.KEY_LON, "");
+                            if (!savedLat.isEmpty() && !savedLon.isEmpty()) {
+                                lat = savedLat;
+                                lon = savedLon;
+                            }
                         }
-                    }
 
-                    if (lat == null || lon == null) {
-                        AppWidgetManager m = AppWidgetManager.getInstance(appCtx);
-                        int[] allIds = m.getAppWidgetIds(new ComponentName(appCtx, WeatherWidgetProvider.class));
-                        renderAndPush(appCtx, m, allIds);
-                        return;
-                    }
-
-                    String urlStr = "https://api.open-meteo.com/v1/forecast?latitude=" + lat
-                            + "&longitude=" + lon
-                            + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m"
-                            + "&daily=temperature_2m_max,temperature_2m_min,sunset&timezone=auto&forecast_days=1";
-                    HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
-                    conn.setConnectTimeout(6000);
-                    conn.setReadTimeout(6000);
-                    if (conn.getResponseCode() == 200) {
-                        BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream()));
-                        StringBuilder sb = new StringBuilder();
-                        String line;
-                        while ((line = br.readLine()) != null) sb.append(line);
-                        br.close();
-                        JSONObject j = new JSONObject(sb.toString());
-                        JSONObject cur = j.getJSONObject("current");
-                        JSONObject daily = j.getJSONObject("daily");
-                        int temp = (int) Math.round(cur.getDouble("temperature_2m"));
-                        int feels = (int) Math.round(cur.optDouble("apparent_temperature", temp));
-                        int hum = cur.getInt("relative_humidity_2m");
-                        int wind = (int) Math.round(cur.getDouble("wind_speed_10m"));
-                        int code = cur.getInt("weather_code");
-                        int tmax = (int) Math.round(daily.getJSONArray("temperature_2m_max").getDouble(0));
-                        int tmin = (int) Math.round(daily.getJSONArray("temperature_2m_min").getDouble(0));
-                        String sunsetRaw = daily.has("sunset") && daily.getJSONArray("sunset").length() > 0
-                                ? daily.getJSONArray("sunset").optString(0, "") : "";
-                        String sunset = "";
-                        int tIdx = sunsetRaw.indexOf('T');
-                        if (tIdx >= 0 && sunsetRaw.length() >= tIdx + 6) {
-                            sunset = sunsetRaw.substring(tIdx + 1, tIdx + 6);
+                        if (lat == null || lon == null) {
+                            AppWidgetManager m = AppWidgetManager.getInstance(appCtx);
+                            int[] allIds = m.getAppWidgetIds(new ComponentName(appCtx, WeatherWidgetProvider.class));
+                            renderAndPush(appCtx, m, allIds);
+                            return;
                         }
-                        sp.edit()
-                                .putInt("wx_temp", temp)
-                                .putInt("wx_feels", feels)
-                                .putInt("wx_hum", hum)
-                                .putInt("wx_wind", wind)
-                                .putInt("wx_code", code)
-                                .putInt("wx_max", tmax)
-                                .putInt("wx_min", tmin)
-                                .putString("wx_sunset", sunset)
-                                .putBoolean("wx_has", true)
-                                .apply();
-                        AppWidgetManager m = AppWidgetManager.getInstance(appCtx);
-                        int[] allIds = m.getAppWidgetIds(new ComponentName(appCtx, WeatherWidgetProvider.class));
-                        renderAndPush(appCtx, m, allIds);
-                        ClockCalendarWidgetProvider.updateAll(appCtx, m,
-                                m.getAppWidgetIds(new ComponentName(appCtx, ClockCalendarWidgetProvider.class)));
-                    }
-                    conn.disconnect();
-                } catch (Exception ignored) {}
+
+                        String urlStr = "https://api.open-meteo.com/v1/forecast?latitude=" + lat
+                                + "&longitude=" + lon
+                                + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day"
+                                + "&hourly=temperature_2m,precipitation_probability"
+                                + "&daily=temperature_2m_max,temperature_2m_min,sunset"
+                                + "&timezone=auto&forecast_days=2&forecast_hours=15";
+                        HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+                        conn.setConnectTimeout(7000);
+                        conn.setReadTimeout(7000);
+                        if (conn.getResponseCode() == 200) {
+                            BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream()));
+                            StringBuilder sb = new StringBuilder();
+                            String line;
+                            while ((line = br.readLine()) != null) sb.append(line);
+                            br.close();
+
+                            JSONObject j = new JSONObject(sb.toString());
+                            JSONObject cur = j.getJSONObject("current");
+                            JSONObject daily = j.getJSONObject("daily");
+                            int temp = (int) Math.round(cur.getDouble("temperature_2m"));
+                            int feels = (int) Math.round(cur.optDouble("apparent_temperature", temp));
+                            int hum = cur.getInt("relative_humidity_2m");
+                            int wind = (int) Math.round(cur.getDouble("wind_speed_10m"));
+                            int code = cur.getInt("weather_code");
+                            boolean isDay = cur.optInt("is_day", 1) == 1;
+                            int tmax = (int) Math.round(daily.getJSONArray("temperature_2m_max").getDouble(0));
+                            int tmin = (int) Math.round(daily.getJSONArray("temperature_2m_min").getDouble(0));
+                            String sunsetRaw = daily.has("sunset") && daily.getJSONArray("sunset").length() > 0
+                                    ? daily.getJSONArray("sunset").optString(0, "") : "";
+                            String sunset = "";
+                            int tIdx = sunsetRaw.indexOf('T');
+                            if (tIdx >= 0 && sunsetRaw.length() >= tIdx + 6) {
+                                sunset = sunsetRaw.substring(tIdx + 1, tIdx + 6);
+                            }
+
+                            // Extract 4 upcoming 3-hour forecast points (indices 0, 3, 6, 9)
+                            StringBuilder hLabels = new StringBuilder();
+                            StringBuilder hTemps  = new StringBuilder();
+                            StringBuilder hPrecip = new StringBuilder();
+                            JSONObject hourly = j.optJSONObject("hourly");
+                            if (hourly != null) {
+                                JSONArray times = hourly.optJSONArray("time");
+                                JSONArray temps = hourly.optJSONArray("temperature_2m");
+                                JSONArray probs = hourly.optJSONArray("precipitation_probability");
+                                int[] pick = {0, 3, 6, 9};
+                                for (int k = 0; k < pick.length; k++) {
+                                    int idx = pick[k];
+                                    if (times != null && temps != null && idx < times.length() && idx < temps.length()) {
+                                        if (k > 0) {
+                                            hLabels.append(',');
+                                            hTemps.append(',');
+                                            hPrecip.append(',');
+                                        }
+                                        String ts = times.optString(idx, "");
+                                        int ti = ts.indexOf('T');
+                                        String hhmm = (ti >= 0 && ts.length() >= ti + 6)
+                                                ? ts.substring(ti + 1, ti + 6) : ("+" + (k * 3) + "H");
+                                        hLabels.append(hhmm);
+                                        hTemps.append((int) Math.round(temps.optDouble(idx, temp)));
+                                        int pr = (probs != null && idx < probs.length()) ? probs.optInt(idx, 0) : 0;
+                                        hPrecip.append(Math.max(0, Math.min(100, pr)));
+                                    }
+                                }
+                            }
+
+                            SharedPreferences.Editor ed = sp.edit()
+                                    .putInt("wx_temp", temp)
+                                    .putInt("wx_feels", feels)
+                                    .putInt("wx_hum", hum)
+                                    .putInt("wx_wind", wind)
+                                    .putInt("wx_code", code)
+                                    .putBoolean("wx_is_day", isDay)
+                                    .putInt("wx_max", tmax)
+                                    .putInt("wx_min", tmin)
+                                    .putString("wx_sunset", sunset)
+                                    .putBoolean("wx_has", true);
+                            if (hLabels.length() > 0) {
+                                ed.putString("wx_h_labels", hLabels.toString())
+                                  .putString("wx_h_temps", hTemps.toString())
+                                  .putString("wx_h_precip", hPrecip.toString());
+                            }
+                            ed.apply();
+
+                            AppWidgetManager m = AppWidgetManager.getInstance(appCtx);
+                            int[] allIds = m.getAppWidgetIds(new ComponentName(appCtx, WeatherWidgetProvider.class));
+                            renderAndPush(appCtx, m, allIds);
+                            ClockCalendarWidgetProvider.updateAll(appCtx, m,
+                                    m.getAppWidgetIds(new ComponentName(appCtx, ClockCalendarWidgetProvider.class)));
+                        }
+                        conn.disconnect();
+                    } catch (Exception ignored) {}
+                }
             }).start();
         }
     }
@@ -169,9 +217,12 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         }
         for (int id : ids) {
-            float[] dp = CyberStyle.resolveWidgetDp(ctx, mgr.getAppWidgetOptions(id), 170f, 170f);
-            int W = 500;
-            int H = Math.max(440, Math.min(620, Math.round(W * (dp[1] / Math.max(80f, dp[0])))));
+            float[] dp = CyberStyle.resolveWidgetDp(ctx, mgr.getAppWidgetOptions(id), 170f, 175f);
+            boolean wide = dp[0] >= 250f;
+            int W = wide ? 1000 : 540;
+            int H = wide
+                    ? Math.max(430, Math.min(620, Math.round(W * (dp[1] / Math.max(120f, dp[0])))))
+                    : Math.max(470, Math.min(680, Math.round(W * (dp[1] / Math.max(90f, dp[0])))));
             Bitmap bmp = render(ctx, W, H);
             RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.widget_weather);
             rv.setImageViewBitmap(R.id.img_weather, bmp);
@@ -198,452 +249,509 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
     }
 
     static Bitmap render(Context ctx) {
-        return render(ctx, 500, 500);
+        return render(ctx, 540, 560);
     }
 
+    // =========================================================================
+    // LIVING ATMOSPHERIC GLASS WEATHER HUD (CONCEPT 3)
+    // =========================================================================
     static Bitmap render(Context ctx, int W, int H) {
         Bitmap bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(bmp);
 
+        SharedPreferences sp = CyberStyle.prefs(ctx);
+        int temp   = sp.getInt("wx_temp", 16);
+        int feels  = sp.getInt("wx_feels", temp);
+        int hum    = sp.getInt("wx_hum", 67);
+        int wind   = sp.getInt("wx_wind", 16);
+        int code   = sp.getInt("wx_code", 2);
+        boolean isDay = sp.getBoolean("wx_is_day", true);
+        int tmax   = sp.getInt("wx_max", Math.max(temp, 16));
+        int tmin   = sp.getInt("wx_min", Math.min(temp - 4, 9));
+        boolean hasLoc = hasConfiguredLocation(ctx);
+        boolean has    = sp.getBoolean("wx_has", false) && hasLoc;
+
+        // Parse 4-slot hourly forecast (or synthesize clean graceful defaults before first refresh)
+        String[] hLabels = parseStrings(sp.getString("wx_h_labels", ""), defaultHourLabels());
+        int[] hTemps     = parseInts(sp.getString("wx_h_temps", ""), new int[]{temp, temp - 2, temp - 4, Math.max(tmin, temp - 5)});
+        int[] hPrecip    = parseInts(sp.getString("wx_h_precip", ""), new int[]{10, 20, 35, 45});
+
         // 1. MK.II Armored Obsidian Chassis
         CyberStyle.drawHudPanelMk2(c, W, H, 5.5f, 20f);
 
-        SharedPreferences sp = CyberStyle.prefs(ctx);
-        int temp = sp.getInt("wx_temp", 16);
-        int feels = sp.getInt("wx_feels", temp);
-        int hum = sp.getInt("wx_hum", 66);
-        int wind = sp.getInt("wx_wind", 30);
-        int code = sp.getInt("wx_code", 0);
-        int tmax = sp.getInt("wx_max", 17);
-        int tmin = sp.getInt("wx_min", 8);
-        String sunset = sp.getString("wx_sunset", "");
-        boolean hasLoc = hasConfiguredLocation(ctx);
-        boolean has = sp.getBoolean("wx_has", false) && hasLoc;
+        // 2. Living Dynamic Atmospheric Weather Backdrop clipped cleanly inside inner glass
+        c.save();
+        Path innerClip = CyberStyle.chamferPath(14f, 14f, W - 14f, H - 14f, 16f);
+        c.clipPath(innerClip);
+        drawAtmosphericBackdrop(c, W, H, code, isDay);
+        c.restore();
 
-        // 2. Clean Kiroshi Header (clean breathing room past asymmetric 45° chamfer)
+        // Re-stroke thin subtle inner Kiroshi rail over the backdrop edges so frame stays razor sharp
+        Paint rail = new Paint(Paint.ANTI_ALIAS_FLAG);
+        rail.setStyle(Paint.Style.STROKE);
+        rail.setStrokeWidth(1.4f);
+        rail.setColor(0x5550949D);
+        c.drawPath(innerClip, rail);
+
+        // 3. Unified Glowing Cyan MK.II Header + cyan accent underline
         String statusLbl = has ? "LIVE FEED" : (hasLoc ? "SYNCING" : "SETUP");
         int statusCol = has ? CyberStyle.GREEN : CyberStyle.RED;
-        drawMk2DuoHeader(ctx, c, W,
-                "WX // " + CyberStyle.city(ctx),
-                statusLbl, statusCol);
+        drawAtmosphericHeader(ctx, c, W, "WX // " + CyberStyle.city(ctx), statusLbl, statusCol);
 
         float hdrDiv = 78f;
-        float footY = H - 28f;
-        float footTop = H - 46f;
-        float bodyH = footTop - hdrDiv;
+        boolean wide = W >= 800;
 
-        // Vertical bands dynamically distributed across H (440..620)
-        float thermH = 44f;
-        float thermY1 = footTop - 8f;
-        float thermY0 = thermY1 - thermH;
+        // 4. Layout Geometry
+        float dockH   = Math.max(132f, Math.min(168f, H * 0.285f));
+        float dockY1  = H - 22f;
+        float dockY0  = dockY1 - dockH;
+        float heroTop = hdrDiv + 10f;
+        float heroBot = dockY0 - 16f;
+        float heroH   = Math.max(170f, heroBot - heroTop);
 
-        float cardH = Math.max(90f, Math.min(114f, bodyH * 0.275f));
-        float cardY1 = thermY0 - 12f;
-        float cardY0 = cardY1 - cardH;
-
-        float heroTop = hdrDiv + 6f;
-        float heroBot = cardY0 - 10f;
-        float heroH = Math.max(132f, heroBot - heroTop);
-        float heroCy = (heroTop + heroBot) * 0.5f;
-
-        // =====================================================================
-        // 3. HERO ROW: GIANT NEON TEMP + CONDITION (LEFT) & HOLO ICON (RIGHT)
-        // =====================================================================
-        float iconCx = W - 118f;
-        float iconCy = heroCy - 4f;
-        float iconScale = Math.max(0.84f, Math.min(1.06f, heroH / 168f));
-        drawGlowingWeatherIcon(c, iconCx, iconCy, has ? code : 2, iconScale);
-
+        // 5. Left Foreground Hero Readout (16°, CLOUDY // FEELS 13°, HUM · WIND)
+        float leftX = 34f;
+        Paint tempP = new Paint(Paint.ANTI_ALIAS_FLAG);
+        tempP.setTypeface(CyberStyle.fontBold(ctx));
+        float tempSz = Math.min(118f, Math.max(82f, heroH * 0.48f));
+        tempP.setTextSize(tempSz);
+        tempP.setLetterSpacing(-0.02f);
         String tempStr = has ? (temp + "°") : "--°";
-        Paint big = new Paint(Paint.ANTI_ALIAS_FLAG);
-        big.setTypeface(CyberStyle.fontBold(ctx));
-        float bigSz = Math.min(118f, heroH * 0.72f);
-        big.setTextSize(bigSz);
-        big.setLetterSpacing(0.02f);
-        float maxTempW = (iconCx - 66f * iconScale) - 34f;
-        while (big.measureText(tempStr) > maxTempW && bigSz > 64f) {
-            bigSz -= 3f;
-            big.setTextSize(bigSz);
-        }
-        float tempY = heroCy + bigSz * 0.14f;
-        CyberStyle.drawNeonText(c, tempStr, 30f, tempY, big,
-                0xFFA4F6FF, CyberStyle.CYAN, 20f, 8f, 135, 170);
+        float tempY = heroTop + heroH * 0.50f;
+        CyberStyle.drawNeonText(c, tempStr, leftX, tempY, tempP,
+                0xFFF4FBFF, CyberStyle.CYAN, 20f, 7f, 115, 145);
 
-        // Condition & feels-like readout under temperature
-        String condTxt = has ? (codeLabel(code) + " // FEELS " + feels + "°")
-                : (hasLoc ? "SYNCING // ATMOS" : "SET CITY // TAP");
         Paint condP = new Paint(Paint.ANTI_ALIAS_FLAG);
-        condP.setTypeface(CyberStyle.fontSemiBold(ctx));
-        float condSz = 19.5f;
+        condP.setTypeface(CyberStyle.fontBold(ctx));
+        float condSz = wide ? 24f : 21f;
         condP.setTextSize(condSz);
-        condP.setLetterSpacing(0.06f);
-        float maxCondW = Math.max(210f, (iconCx - 54f * iconScale) - 32f);
-        while (condP.measureText(condTxt) > maxCondW && condSz > 13.5f) {
-            condSz -= 1f;
-            condP.setTextSize(condSz);
-        }
-        float condY = Math.min(heroBot - 6f, tempY + 36f);
-        CyberStyle.drawNeonText(c, condTxt, 32f, condY, condP,
-                CyberStyle.MUTED, CyberStyle.CYAN, 7f, 0f, 75, 0);
+        condP.setLetterSpacing(0.04f);
+        condP.setColor(0xFFEBF4FA);
+        String condLine = has ? (codeLabel(code) + " // FEELS " + feels + "°")
+                : (hasLoc ? "SYNCING FEED..." : "TAP TO SET CITY");
+        float condY = tempY + 34f;
+        c.drawText(condLine, leftX + 2f, condY, condP);
 
-        // =====================================================================
-        // 4. TWO RECESSED DARK-GLASS SUB-CARDS: HUMIDITY // & WIND //
-        // =====================================================================
-        float gap = 12f;
-        float midX = W * 0.5f;
-        drawHumidityCard(ctx, c, 32f, cardY0, midX - gap * 0.5f, cardY1,
-                has ? (hum + "%") : "--%", has ? (hum / 100f) : 0f);
-        drawWindCard(ctx, c, midX + gap * 0.5f, cardY0, W - 32f, cardY1,
-                has ? (wind + " KM/H") : "-- KM/H", has ? Math.min(1f, wind / 60f) : 0f);
+        Paint metaP = new Paint(Paint.ANTI_ALIAS_FLAG);
+        metaP.setTypeface(CyberStyle.fontMono(ctx));
+        metaP.setTextSize(wide ? 16.5f : 14f);
+        metaP.setLetterSpacing(0.03f);
+        metaP.setColor(0xFFA9C2D6);
+        String metaLine = has
+                ? ("HUM " + hum + "%  ·  WIND " + wind + " KM/H")
+                : "OPEN-METEO // STANDBY";
+        c.drawText(metaLine, leftX + 2f, condY + 25f, metaP);
 
-        // =====================================================================
-        // 5. THERMAL RANGE RECESSED GLASS STRIP (CALM SECONDARY TEAL)
-        // =====================================================================
-        CyberStyle.drawGlassCard(c, 32f, thermY0, W - 32f, thermY1, 9f,
-                0xCC0A111D, 0xDD060A12, 0x5550949D, 1.3f, false, CyberStyle.TEAL_FRAME);
+        // 6. Right Foreground Vertical Thermal Range Spine (16° HI / glowing node / 09° LO)
+        float spineX = W - 52f;
+        float spTop  = heroTop + heroH * 0.16f;
+        float spBot  = heroBot - 14f;
+        drawThermalSpine(ctx, c, spineX, spTop, spBot, temp, tmin, tmax, has);
 
-        float thermMidY = (thermY0 + thermY1) * 0.5f;
-        Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
-        tp.setTypeface(CyberStyle.fontMono(ctx));
-        tp.setTextSize(14f);
-        tp.setLetterSpacing(0.03f);
-        tp.setColor(0xFF7D97A8);
-        String tPrefix = "RANGE // ";
-        c.drawText(tPrefix, 46f, thermMidY + 5f, tp);
-        float valX = 46f + tp.measureText(tPrefix);
-
-        Paint tv = new Paint(Paint.ANTI_ALIAS_FLAG);
-        tv.setTypeface(CyberStyle.fontMono(ctx));
-        tv.setTextSize(15.5f);
-        tv.setColor(CyberStyle.TEXT);
-        String rangeTxt = has ? (tmin + "°–" + tmax + "°") : "--°–--°";
-        c.drawText(rangeTxt, valX, thermMidY + 5f, tv);
-
-        float thermalFrac = 0f;
-        if (has) {
-            int span = Math.max(1, tmax - tmin);
-            thermalFrac = Math.max(0.12f, Math.min(1f, (float) (temp - tmin) / (float) span));
-        }
-        float ledW = 108f;
-        float ledX0 = W - 46f - ledW;
-        CyberStyle.drawGlowingSegmentedBar(c, ledX0, thermMidY - 7f, ledW, 14f, 10,
-                thermalFrac, has ? 0xCC50949D : 0xFF28384A, 0xFF142030);
-
-        // =====================================================================
-        // 6. CLEAN MONO FOOTER STRIP (WELL INSIDE ASYMMETRIC CHAMFER)
-        // =====================================================================
-        Paint fp = new Paint(Paint.ANTI_ALIAS_FLAG);
-        fp.setTypeface(CyberStyle.fontMono(ctx));
-        fp.setTextSize(12.5f);
-        fp.setLetterSpacing(0.03f);
-        fp.setColor(0xFF6E8899);
-        String leftFoot = (has && !sunset.isEmpty())
-                ? ("SUNSET " + sunset)
-                : "ENV // STANDBY";
-        c.drawText(leftFoot, 34f, footY, fp);
-
-        float rightEnd = W - 52f;
-        CyberStyle.drawHazardStripes(c, rightEnd - 44f, footY - 9f, rightEnd, footY - 1.5f,
-                CyberStyle.quietStripeColor(), 5f);
+        // 7. Bottom Frosted Asymmetric-Chamfered Hourly Forecast Curve Dock
+        drawHourlyCurveDock(ctx, c, 28f, dockY0, W - 28f, dockY1, hLabels, hTemps, hPrecip, has);
 
         return bmp;
     }
 
-    private static void drawMk2DuoHeader(Context ctx, Canvas c, int w,
-                                         String title,
-                                         String statusText, int statusCol) {
-        float leftEdge = 44f;
-        float rightEdge = w - 32f;
+    // =========================================================================
+    // LIVING ATMOSPHERIC SKY BACKDROP (REACTS TO LIVE WEATHER CODE & DAY/NIGHT)
+    // =========================================================================
+    private static void drawAtmosphericBackdrop(Canvas c, int W, int H, int code, boolean isDay) {
+        boolean isClear = (code == 0);
+        boolean isRain  = (code >= 51 && code <= 67) || (code >= 80 && code <= 82);
+        boolean isSnow  = (code >= 71 && code <= 77);
+        boolean isStorm = (code >= 95);
+        boolean isFog   = (code >= 45 && code <= 48);
 
-        // Top-right quiet structural hazard stripes
-        float stripeW = 72f;
-        CyberStyle.drawHazardStripes(c, rightEdge - stripeW, 30f, rightEdge, 41f,
-                CyberStyle.quietStripeColor(), 6.5f);
+        // 1. Rich Atmospheric Sky Gradient
+        Paint sky = new Paint(Paint.ANTI_ALIAS_FLAG);
+        int topCol, midCol, horCol;
+        if (isClear && isDay) {
+            topCol = 0xFF0A1728;
+            midCol = 0xFF13314A;
+            horCol = 0xFF285266;
+        } else if (isClear) {
+            topCol = 0xFF050914;
+            midCol = 0xFF0B182A;
+            horCol = 0xFF153042;
+        } else if (isStorm) {
+            topCol = 0xFF070B14;
+            midCol = 0xFF142130;
+            horCol = 0xFF1E3747;
+        } else if (isRain) {
+            topCol = 0xFF08101C;
+            midCol = 0xFF132738;
+            horCol = 0xFF214658;
+        } else {
+            // Cloudy / Overcast / Fog — signature Concept 3 moody slate-cyan storm atmosphere
+            topCol = 0xFF09121E;
+            midCol = 0xFF172D3D;
+            horCol = 0xFF275060;
+        }
+        sky.setShader(new LinearGradient(0f, 60f, 0f, H * 0.72f,
+                new int[]{topCol, midCol, horCol, 0xFF070C14},
+                new float[]{0f, 0.42f, 0.78f, 1f}, Shader.TileMode.CLAMP));
+        c.drawRect(0f, 60f, W, H, sky);
 
-        // Sub-right crisp status dot + mono status badge
+        // 2. Distant Glowing Atmospheric Horizon Mist / Ocean Reflection (Concept 3 signature depth!)
+        float horY = H * 0.56f;
+        Paint horGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
+        int glowCol = (isClear && isDay) ? 0x55F5C842 : 0x555EF6FF;
+        horGlow.setShader(new RadialGradient(W * 0.54f, horY, W * 0.52f,
+                new int[]{glowCol, 0x1A5EF6FF, 0x00000000},
+                new float[]{0f, 0.52f, 1f}, Shader.TileMode.CLAMP));
+        c.save();
+        c.scale(1f, 0.34f, W * 0.54f, horY);
+        c.drawCircle(W * 0.54f, horY, W * 0.52f, horGlow);
+        c.restore();
+
+        // Subtle horizontal water/horizon reflection shimmer lines below horizon
+        Paint ref = new Paint(Paint.ANTI_ALIAS_FLAG);
+        ref.setStrokeWidth(1.2f);
+        for (int i = 0; i < 6; i++) {
+            float ry = horY + 10f + i * 11f;
+            float hw = W * (0.24f - i * 0.028f);
+            ref.setColor((isClear && isDay) ? (0x24F5C842) : (0x225EF6FF));
+            c.drawLine(W * 0.54f - hw, ry, W * 0.54f + hw, ry, ref);
+        }
+
+        // 3. Weather-Specific Volumetric Elements
+        if (isClear && isDay) {
+            // Radiant soft cyber-solar orb in upper-right sky
+            float sx = W * 0.72f, sy = H * 0.28f;
+            Paint sun = new Paint(Paint.ANTI_ALIAS_FLAG);
+            sun.setShader(new RadialGradient(sx, sy, W * 0.28f,
+                    new int[]{0xCCFFF6B8, 0x55F5C842, 0x145EF6FF, 0x00000000},
+                    new float[]{0f, 0.28f, 0.65f, 1f}, Shader.TileMode.CLAMP));
+            c.drawCircle(sx, sy, W * 0.28f, sun);
+        } else if (isClear) {
+            // Clear night starfield + subtle crescent moonlight glow
+            Paint star = new Paint(Paint.ANTI_ALIAS_FLAG);
+            float[][] stars = {
+                    {0.18f,0.22f},{0.32f,0.18f},{0.48f,0.25f},{0.64f,0.19f},{0.80f,0.24f},
+                    {0.25f,0.34f},{0.58f,0.32f},{0.74f,0.36f},{0.88f,0.29f},{0.42f,0.38f}
+            };
+            for (int i = 0; i < stars.length; i++) {
+                star.setColor(i % 3 == 0 ? 0xCC5EF6FF : 0xAAFFFFFF);
+                c.drawCircle(W * stars[i][0], H * stars[i][1], i % 3 == 0 ? 2.2f : 1.5f, star);
+            }
+            float mx = W * 0.72f, my = H * 0.26f;
+            Paint moonAura = new Paint(Paint.ANTI_ALIAS_FLAG);
+            moonAura.setShader(new RadialGradient(mx, my, W * 0.22f,
+                    new int[]{0x44A8E8FF, 0x125EF6FF, 0x00000000},
+                    new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
+            c.drawCircle(mx, my, W * 0.22f, moonAura);
+        } else {
+            // Layered volumetric dark storm-cloud puffs with soft backlit cyan-silver edges
+            float[][] clouds = {
+                    {0.26f, 0.27f, 0.20f, 0.72f},
+                    {0.44f, 0.23f, 0.24f, 0.85f},
+                    {0.62f, 0.25f, 0.22f, 0.88f},
+                    {0.78f, 0.30f, 0.19f, 0.70f},
+                    {0.52f, 0.34f, 0.26f, 0.78f},
+                    {0.34f, 0.36f, 0.20f, 0.65f}
+            };
+            Paint cp = new Paint(Paint.ANTI_ALIAS_FLAG);
+            for (float[] cl : clouds) {
+                float gx = W * cl[0];
+                float gy = H * cl[1];
+                float gr = W * cl[2];
+                // Subtle sunlit/cyan backlit top halo behind cloud puff
+                cp.setShader(new RadialGradient(gx, gy - gr * 0.25f, gr * 1.05f,
+                        new int[]{isStorm ? 0x3A68A0B8 : 0x447EC8DC, 0x181B3548, 0x00000000},
+                        new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
+                c.drawCircle(gx, gy - gr * 0.12f, gr * 1.05f, cp);
+
+                // Sculpted dark moody cloud core
+                cp.setShader(new RadialGradient(gx + gr * 0.08f, gy + gr * 0.10f, gr * 0.90f,
+                        new int[]{0xAA0C1824, 0x66132534, 0x00000000},
+                        new float[]{0f, 0.60f, 1f}, Shader.TileMode.CLAMP));
+                c.drawCircle(gx, gy + gr * 0.06f, gr * 0.90f, cp);
+            }
+        }
+
+        // 4. Slanted Atmospheric Rain Streaks (dense for rain/storm, delicate mist drizzle for cloudy)
+        if (isRain || isStorm || (!isClear && !isSnow && !isFog)) {
+            int count = isRain || isStorm ? 26 : 12;
+            Paint rp = new Paint(Paint.ANTI_ALIAS_FLAG);
+            rp.setStrokeCap(Paint.Cap.ROUND);
+            rp.setStrokeWidth(isRain || isStorm ? 1.7f : 1.1f);
+            rp.setColor(isRain || isStorm ? 0x558AEFFF : 0x267AD2E6);
+            for (int i = 0; i < count; i++) {
+                float rx = W * (((i * 37 + 19) % 94 + 3) / 100f);
+                float ry = H * (0.17f + ((i * 53 + 11) % 44) / 100f);
+                float len = (isRain || isStorm) ? 38f : 26f;
+                c.drawLine(rx, ry, rx - len * 0.34f, ry + len, rp);
+            }
+        } else if (isSnow) {
+            Paint sp = new Paint(Paint.ANTI_ALIAS_FLAG);
+            for (int i = 0; i < 24; i++) {
+                float sx = W * (((i * 41 + 13) % 92 + 4) / 100f);
+                float sy = H * (0.18f + ((i * 29 + 7) % 44) / 100f);
+                sp.setColor(i % 2 == 0 ? 0xBBFFFFFF : 0x885EF6FF);
+                c.drawCircle(sx, sy, i % 3 == 0 ? 2.8f : 1.8f, sp);
+            }
+        } else if (isFog) {
+            Paint fp = new Paint(Paint.ANTI_ALIAS_FLAG);
+            for (int i = 0; i < 5; i++) {
+                float fy = H * (0.28f + i * 0.08f);
+                fp.setShader(new LinearGradient(0f, fy, W, fy,
+                        new int[]{0x005EF6FF, 0x2890C8DC, 0x005EF6FF},
+                        new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
+                c.drawRect(0f, fy - 12f, W, fy + 12f, fp);
+            }
+        }
+
+        // 5. Crisp Forked Lightning Vein for Thunderstorms
+        if (isStorm) {
+            Path bolt = new Path();
+            float bx = W * 0.60f;
+            float by = H * 0.24f;
+            bolt.moveTo(bx, by);
+            bolt.lineTo(bx - 18f, by + 48f);
+            bolt.lineTo(bx - 4f, by + 52f);
+            bolt.lineTo(bx - 26f, by + 110f);
+            CyberStyle.drawGlowPath(c, bolt, 0xFFE8FEFF, 2.4f, 9f, 220);
+        }
+
+        // 6. Bottom darkening scrim so hero text & hourly dock pop with AAA contrast
+        Paint scrim = new Paint();
+        scrim.setShader(new LinearGradient(0f, H * 0.36f, 0f, H,
+                new int[]{0x00070B12, 0x66070B12, 0xCC060910},
+                new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
+        c.drawRect(0f, H * 0.36f, W, H, scrim);
+    }
+
+    // =========================================================================
+    // UNIFIED GLOWING CYAN HEADER + ACCENT UNDERLINE
+    // =========================================================================
+    private static void drawAtmosphericHeader(Context ctx, Canvas c, int W,
+                                              String title, String statusText, int statusCol) {
+        float leftEdge = 34f;
+        float rightEdge = W - 28f;
+
+        // Quiet top-right diagonal hazard stripes
+        float stripeW = W >= 800 ? 104f : 76f;
+        CyberStyle.drawHazardStripes(c, rightEdge - stripeW, 24f, rightEdge, 35f,
+                CyberStyle.quietStripeColor(), 6.8f);
+
+        // Status dot + mono LIVE FEED badge
         Paint sp = new Paint(Paint.ANTI_ALIAS_FLAG);
         sp.setTypeface(CyberStyle.fontMono(ctx));
         sp.setTextSize(13.5f);
         sp.setLetterSpacing(0.04f);
         sp.setTextAlign(Paint.Align.RIGHT);
         sp.setColor(statusCol);
-        c.drawText(statusText, rightEdge, 66f, sp);
+        c.drawText(statusText, rightEdge, 62f, sp);
         float stW = sp.measureText(statusText);
-        CyberStyle.drawGlowDot(c, rightEdge - stW - 10f, 61f, 3.8f, statusCol, 8f);
+        CyberStyle.drawGlowDot(c, rightEdge - stW - 10f, 57f, 3.8f, statusCol, 8f);
 
-        // Left glowing title clamped safely before hazard stripes
+        // Glowing Cyan Rajdhani Bold title
         Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
         tp.setTypeface(CyberStyle.fontBold(ctx));
-        float tSz = 27f;
+        float tSz = 26f;
         tp.setTextSize(tSz);
         tp.setLetterSpacing(0.06f);
         float maxTitleW = (rightEdge - stripeW - 14f) - leftEdge;
         String out = title == null ? "" : title;
-        while (tp.measureText(out) > maxTitleW && tSz > 19f) {
-            tSz -= 1.5f;
+        while (tp.measureText(out) > maxTitleW && tSz > 18f) {
+            tSz -= 1.2f;
             tp.setTextSize(tSz);
-        }
-        if (tp.measureText(out) > maxTitleW) {
-            while (out.length() > 1 && tp.measureText(out + "…") > maxTitleW) {
-                out = out.substring(0, out.length() - 1);
-            }
-            out = out + "…";
         }
         CyberStyle.drawNeonText(c, out, leftEdge, 54f, tp,
                 CyberStyle.CYAN, CyberStyle.CYAN, 11f, 5f, 130, 165);
 
-        // Muted teal-slate header divider
+        // Clean hairline divider + signature glowing cyan left accent bar
         Paint div = new Paint();
         div.setColor(0x5550949D);
-        c.drawRect(32f, 76f, w - 32f, 77.5f, div);
+        c.drawRect(28f, 74f, W - 28f, 75.6f, div);
+
+        Paint accGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
+        accGlow.setColor(0x775EF6FF);
+        accGlow.setMaskFilter(new BlurMaskFilter(5f, BlurMaskFilter.Blur.NORMAL));
+        c.drawRect(leftEdge, 72f, leftEdge + 84f, 77f, accGlow);
+        Paint acc = new Paint();
+        acc.setColor(CyberStyle.CYAN);
+        c.drawRect(leftEdge, 73f, leftEdge + 84f, 76.5f, acc);
     }
 
-    private static void drawHumidityCard(Context ctx, Canvas c,
-                                         float x0, float y0, float x1, float y1,
-                                         String value, float frac) {
-        CyberStyle.drawGlassCard(c, x0, y0, x1, y1, 10f,
-                0xCC0A111D, 0xDD060A12, 0x5550949D, 1.3f, false, CyberStyle.TEAL_FRAME);
-
-        Paint lbl = new Paint(Paint.ANTI_ALIAS_FLAG);
-        lbl.setTypeface(CyberStyle.fontMono(ctx));
-        lbl.setTextSize(13.5f);
-        lbl.setLetterSpacing(0.04f);
-        lbl.setColor(0xFF7D97A8);
-        c.drawText("HUMIDITY", x0 + 16f, y0 + 25f, lbl);
-
-        Paint val = new Paint(Paint.ANTI_ALIAS_FLAG);
-        val.setTypeface(CyberStyle.fontBold(ctx));
-        val.setTextSize(31f);
-        val.setLetterSpacing(0.03f);
-        val.setColor(CyberStyle.TEXT);
-        c.drawText(value, x0 + 16f, y1 - 27f, val);
-
-        // Calm secondary muted-teal rail (keeps bright cyan focused on primary 15° hero!)
-        float gx0 = x0 + 16f, gx1 = x1 - 16f, gy = y1 - 14f;
-        Paint track = new Paint(Paint.ANTI_ALIAS_FLAG);
-        track.setColor(0xFF162333);
-        c.drawRoundRect(new RectF(gx0, gy, gx1, gy + 5f), 2.5f, 2.5f, track);
-        if (frac > 0.01f) {
-            float fillEnd = gx0 + (gx1 - gx0) * Math.max(0.06f, Math.min(1f, frac));
-            Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG);
-            bar.setColor(0xCC50949D);
-            c.drawRoundRect(new RectF(gx0, gy, fillEnd, gy + 5f), 2.5f, 2.5f, bar);
+    // =========================================================================
+    // RIGHT VERTICAL THERMAL RANGE SPINE (HI / GLOWING NODE / LO + RULER TICKS)
+    // =========================================================================
+    private static void drawThermalSpine(Context ctx, Canvas c,
+                                         float sx, float yTop, float yBot,
+                                         int temp, int tmin, int tmax, boolean has) {
+        float h = Math.max(80f, yBot - yTop);
+        float frac = 0.5f;
+        if (has) {
+            int span = Math.max(1, tmax - tmin);
+            frac = Math.max(0.08f, Math.min(0.95f, (temp - tmin) / (float) span));
         }
-    }
+        float nodeY = yBot - h * frac;
 
-    private static void drawWindCard(Context ctx, Canvas c,
-                                     float x0, float y0, float x1, float y1,
-                                     String value, float frac) {
-        CyberStyle.drawGlassCard(c, x0, y0, x1, y1, 10f,
-                0xCC0A111D, 0xDD060A12, 0x5550949D, 1.3f, false, CyberStyle.TEAL_FRAME);
+        // Outer recessed vertical capsule track
+        Paint trkBg = new Paint(Paint.ANTI_ALIAS_FLAG);
+        trkBg.setColor(0xCC070E18);
+        c.drawRoundRect(new RectF(sx - 6f, yTop - 4f, sx + 6f, yBot + 4f), 6f, 6f, trkBg);
+        Paint trkSt = new Paint(Paint.ANTI_ALIAS_FLAG);
+        trkSt.setStyle(Paint.Style.STROKE);
+        trkSt.setStrokeWidth(1.3f);
+        trkSt.setColor(0x6650949D);
+        c.drawRoundRect(new RectF(sx - 6f, yTop - 4f, sx + 6f, yBot + 4f), 6f, 6f, trkSt);
 
-        Paint lbl = new Paint(Paint.ANTI_ALIAS_FLAG);
-        lbl.setTypeface(CyberStyle.fontMono(ctx));
-        lbl.setTextSize(13.5f);
-        lbl.setLetterSpacing(0.04f);
-        lbl.setColor(0xFF7D97A8);
-        c.drawText("WIND", x0 + 16f, y0 + 25f, lbl);
+        // Glowing cyan mercury column from LO up to current temp node
+        Paint colGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
+        colGlow.setStrokeWidth(10f);
+        colGlow.setStrokeCap(Paint.Cap.ROUND);
+        colGlow.setColor(0x555EF6FF);
+        colGlow.setMaskFilter(new BlurMaskFilter(9f, BlurMaskFilter.Blur.NORMAL));
+        c.drawLine(sx, nodeY, sx, yBot, colGlow);
 
-        // Right tactical compass rose in calm muted teal
-        float compR = Math.min(21f, (y1 - y0) * 0.22f);
-        float compCx = x1 - compR - 14f;
-        float compCy = (y0 + y1) * 0.5f + 4f;
-        drawWindCompass(c, compCx, compCy, compR);
+        Paint colBar = new Paint(Paint.ANTI_ALIAS_FLAG);
+        colBar.setStrokeWidth(6f);
+        colBar.setStrokeCap(Paint.Cap.ROUND);
+        colBar.setShader(new LinearGradient(sx, yTop, sx, yBot,
+                0xFF7CF8FF, 0xFF287D94, Shader.TileMode.CLAMP));
+        c.drawLine(sx, nodeY, sx, yBot, colBar);
 
-        Paint val = new Paint(Paint.ANTI_ALIAS_FLAG);
-        val.setTypeface(CyberStyle.fontBold(ctx));
-        float sz = 28f;
-        val.setTextSize(sz);
-        float maxW = (compCx - compR - 10f) - (x0 + 16f);
-        while (val.measureText(value) > maxW && sz > 17f) {
-            sz -= 1f;
-            val.setTextSize(sz);
-        }
-        val.setColor(CyberStyle.TEXT);
-        c.drawText(value, x0 + 16f, y1 - 27f, val);
+        // Bright glowing current-temp node
+        CyberStyle.drawGlowDot(c, sx, nodeY, 6.2f, 0xFFE8FEFF, 12f);
 
-        float ax0 = x0 + 16f;
-        float ax1 = Math.max(ax0 + 40f, compCx - compR - 12f);
-        float ay = y1 - 12f;
-        Paint ap = new Paint(Paint.ANTI_ALIAS_FLAG);
-        ap.setColor(frac > 0.55f ? CyberStyle.RED : 0x8850949D);
-        ap.setStrokeWidth(1.6f);
-        c.drawLine(ax0, ay, ax1, ay, ap);
-        c.drawLine(ax1 - 6f, ay - 3.5f, ax1, ay, ap);
-        c.drawLine(ax1 - 6f, ay + 3.5f, ax1, ay, ap);
-    }
-
-    private static void drawWindCompass(Canvas c, float cx, float cy, float r) {
-        Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
-        ring.setStyle(Paint.Style.STROKE);
-        ring.setStrokeWidth(1.6f);
-        ring.setColor(0x8850949D);
-        c.drawCircle(cx, cy, r, ring);
-
+        // Precision ruler ticks along right side of spine
         Paint tick = new Paint(Paint.ANTI_ALIAS_FLAG);
-        tick.setStrokeWidth(1.4f);
-        tick.setColor(0x8850949D);
-        c.drawLine(cx, cy - r - 4f, cx, cy - r + 2f, tick);
-        c.drawLine(cx, cy + r - 2f, cx, cy + r + 4f, tick);
-        c.drawLine(cx - r - 4f, cy, cx - r + 2f, cy, tick);
-        c.drawLine(cx + r - 2f, cy, cx + r + 4f, cy, tick);
+        tick.setStrokeWidth(1.3f);
+        int ticks = 12;
+        for (int i = 0; i <= ticks; i++) {
+            float ty = yTop + (h * i) / (float) ticks;
+            boolean major = (i % 4 == 0);
+            tick.setColor(major ? 0x998BB8CC : 0x5550949D);
+            c.drawLine(sx + 10f, ty, sx + (major ? 21f : 16f), ty, tick);
+        }
 
-        // Glowing directional arrow pointer (angled NE)
-        Path arrow = new Path();
-        arrow.moveTo(cx + r * 0.48f, cy - r * 0.48f);
-        arrow.lineTo(cx - r * 0.44f, cy - r * 0.06f);
-        arrow.lineTo(cx - r * 0.04f, cy + r * 0.06f);
-        arrow.lineTo(cx + r * 0.08f, cy + r * 0.46f);
-        arrow.close();
-        Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-        fill.setColor(0xCC5EF6FF);
-        c.drawPath(arrow, fill);
-        CyberStyle.drawGlowPath(c, arrow, CyberStyle.CYAN, 1.4f, 5f, 150);
+        // Crisp HI and LO monospace labels left of spine
+        Paint lp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        lp.setTypeface(CyberStyle.fontMono(ctx));
+        lp.setTextAlign(Paint.Align.RIGHT);
+        lp.setTextSize(14f);
+        lp.setColor(0xFFEBF4FA);
+        c.drawText(has ? (tmax + "° HI") : "--° HI", sx - 13f, yTop + 6f, lp);
+        lp.setColor(0xFF9EB6C9);
+        c.drawText(has ? (String.format(Locale.US, "%02d° LO", tmin)) : "--° LO", sx - 13f, yBot + 4f, lp);
     }
 
-    /** Holographic glowing angular Cyberpunk weather icons with neon bloom & scanline fill. */
-    private static void drawGlowingWeatherIcon(Canvas c, float ix, float iy, int code, float s) {
-        // Soft ambient cyan halo floating behind icon on the tactical grid
-        Paint halo = new Paint(Paint.ANTI_ALIAS_FLAG);
-        halo.setShader(new RadialGradient(ix, iy, 68f * s,
-                new int[]{0x325EF6FF, 0x0E5EF6FF, 0x00000000},
-                new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
-        c.drawCircle(ix, iy, 68f * s, halo);
+    // =========================================================================
+    // BOTTOM FROSTED HOURLY TEMPERATURE CURVE + PRECIPITATION % DOCK
+    // =========================================================================
+    private static void drawHourlyCurveDock(Context ctx, Canvas c,
+                                            float x0, float y0, float x1, float y1,
+                                            String[] labels, int[] temps, int[] precips, boolean has) {
+        CyberStyle.drawGlassCard(c, x0, y0, x1, y1, 12f,
+                0xD60A1320, 0xE6060B14, 0x6650949D, 1.5f, false, CyberStyle.TEAL_FRAME);
 
-        if (code == 0) {
-            // Clear sky: glowing faceted octagon sun + 8 glowing rays
-            Path oct = buildAngularOctagon(ix, iy, 28f * s);
-            fillHologramPath(c, oct, CyberStyle.CYAN);
-            CyberStyle.drawGlowPath(c, oct, CyberStyle.CYAN, 4.5f, 10f, 185);
-            for (int a = 0; a < 8; a++) {
-                double rad = Math.toRadians(a * 45);
-                float r0 = ((a % 2 == 0) ? 39f : 37f) * s;
-                float r1 = ((a % 2 == 0) ? 56f : 49f) * s;
-                CyberStyle.drawGlowLine(c,
-                        ix + (float) Math.cos(rad) * r0, iy + (float) Math.sin(rad) * r0,
-                        ix + (float) Math.cos(rad) * r1, iy + (float) Math.sin(rad) * r1,
-                        CyberStyle.CYAN, 4.2f, 7f, 165);
+        float w = x1 - x0;
+        float h = y1 - y0;
+        int n = 4;
+        float colW = w / (float) n;
+
+        int minT = temps[0], maxT = temps[0];
+        for (int i = 1; i < n; i++) {
+            if (temps[i] < minT) minT = temps[i];
+            if (temps[i] > maxT) maxT = temps[i];
+        }
+        int span = Math.max(2, maxT - minT);
+
+        float timeY   = y0 + 23f;
+        float tempY   = y0 + 49f;
+        float curveTop = y0 + 66f;
+        float curveBot = y1 - 34f;
+        float precipY = y1 - 12f;
+
+        float[] px = new float[n];
+        float[] py = new float[n];
+
+        Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        tp.setTextAlign(Paint.Align.CENTER);
+
+        for (int i = 0; i < n; i++) {
+            float cx = x0 + colW * (i + 0.5f);
+            px[i] = cx;
+            float norm = (temps[i] - minT) / (float) span;
+            py[i] = curveBot - norm * Math.max(16f, (curveBot - curveTop));
+
+            // Time header (e.g. 15:00)
+            tp.setTypeface(CyberStyle.fontMono(ctx));
+            tp.setTextSize(13f);
+            tp.setColor(0xFF8EA8BC);
+            c.drawText(labels[i], cx, timeY, tp);
+
+            // Bold hourly temp (e.g. 16°)
+            tp.setTypeface(CyberStyle.fontBold(ctx));
+            tp.setTextSize(23f);
+            tp.setColor(CyberStyle.TEXT);
+            c.drawText(has ? (temps[i] + "°") : "--°", cx, tempY, tp);
+
+            // Precipitation probability % below curve (e.g. 25%)
+            tp.setTypeface(CyberStyle.fontMono(ctx));
+            tp.setTextSize(12.5f);
+            tp.setColor(precips[i] >= 50 ? CyberStyle.CYAN : 0xFF7D97A8);
+            c.drawText(has ? (precips[i] + "%") : "--%", cx, precipY, tp);
+        }
+
+        // Smooth cubic Bezier path across the 4 temperature points
+        Path curve = new Path();
+        curve.moveTo(px[0], py[0]);
+        for (int i = 0; i < n - 1; i++) {
+            float midX = (px[i] + px[i + 1]) * 0.5f;
+            curve.cubicTo(midX, py[i], midX, py[i + 1], px[i + 1], py[i + 1]);
+        }
+
+        // Subtle cyan area-gradient fill beneath the curve
+        Path area = new Path(curve);
+        area.lineTo(px[n - 1], curveBot + 10f);
+        area.lineTo(px[0], curveBot + 10f);
+        area.close();
+        Paint areaP = new Paint(Paint.ANTI_ALIAS_FLAG);
+        areaP.setShader(new LinearGradient(0f, curveTop, 0f, curveBot + 12f,
+                0x385EF6FF, 0x005EF6FF, Shader.TileMode.CLAMP));
+        c.drawPath(area, areaP);
+
+        // Glowing cyan curve stroke + glowing dot nodes
+        CyberStyle.drawGlowPath(c, curve, CyberStyle.CYAN, 2.8f, 8f, 175);
+        for (int i = 0; i < n; i++) {
+            CyberStyle.drawGlowDot(c, px[i], py[i], 4.8f, 0xFFE8FEFF, 10f);
+        }
+    }
+
+    private static String[] defaultHourLabels() {
+        Calendar cal = Calendar.getInstance();
+        int h = cal.get(Calendar.HOUR_OF_DAY);
+        String[] out = new String[4];
+        for (int i = 0; i < 4; i++) {
+            out[i] = String.format(Locale.US, "%02d:00", (h + i * 3) % 24);
+        }
+        return out;
+    }
+
+    private static String[] parseStrings(String csv, String[] fallback) {
+        if (csv == null || csv.trim().isEmpty()) return fallback;
+        String[] parts = csv.split(",");
+        if (parts.length < 4) return fallback;
+        return new String[]{parts[0].trim(), parts[1].trim(), parts[2].trim(), parts[3].trim()};
+    }
+
+    private static int[] parseInts(String csv, int[] fallback) {
+        if (csv == null || csv.trim().isEmpty()) return fallback;
+        String[] parts = csv.split(",");
+        if (parts.length < 4) return fallback;
+        int[] out = new int[4];
+        for (int i = 0; i < 4; i++) {
+            try {
+                out[i] = Integer.parseInt(parts[i].trim());
+            } catch (Exception e) {
+                out[i] = fallback[i];
             }
-        } else if (code == 1 || code == 2) {
-            // Partly cloudy: glowing sun peeking behind upper-right of holographic cloud
-            float sx = ix + 24f * s, sy = iy - 22f * s;
-            Path sun = buildAngularOctagon(sx, sy, 18f * s);
-            CyberStyle.drawGlowPath(c, sun, CyberStyle.CYAN, 3.8f, 8f, 170);
-            int[] angles = {-90, -45, 0, 45};
-            for (int deg : angles) {
-                double rad = Math.toRadians(deg);
-                CyberStyle.drawGlowLine(c,
-                        sx + (float) Math.cos(rad) * 25f * s, sy + (float) Math.sin(rad) * 25f * s,
-                        sx + (float) Math.cos(rad) * 34f * s, sy + (float) Math.sin(rad) * 34f * s,
-                        CyberStyle.CYAN, 3.5f, 6f, 155);
-            }
-            Path cloud = buildAngularCloud(ix - 6f * s, iy + 8f * s, 0.96f * s);
-            Paint mask = new Paint(Paint.ANTI_ALIAS_FLAG);
-            mask.setColor(0xE008111F);
-            c.drawPath(cloud, mask);
-            fillHologramPath(c, cloud, CyberStyle.CYAN);
-            CyberStyle.drawGlowPath(c, cloud, CyberStyle.CYAN, 4.8f, 11f, 195);
-        } else if (code <= 3) {
-            // Cloudy / Overcast: iconic glowing holographic cloud (Picture 08)
-            Path cloud = buildAngularCloud(ix, iy + 6f * s, 1.04f * s);
-            fillHologramPath(c, cloud, CyberStyle.CYAN);
-            CyberStyle.drawGlowPath(c, cloud, CyberStyle.CYAN, 5.0f, 12f, 200);
-        } else if (code <= 48) {
-            // Fog / Mist: glowing cloud + 3 glowing stepped horizontal mist bars
-            Path cloud = buildAngularCloud(ix, iy - 6f * s, 0.90f * s);
-            fillHologramPath(c, cloud, CyberStyle.CYAN);
-            CyberStyle.drawGlowPath(c, cloud, CyberStyle.CYAN, 4.6f, 10f, 185);
-            CyberStyle.drawGlowLine(c, ix - 42f * s, iy + 28f * s, ix + 26f * s, iy + 28f * s, CyberStyle.CYAN, 3.8f, 6f, 155);
-            CyberStyle.drawGlowLine(c, ix - 26f * s, iy + 40f * s, ix + 44f * s, iy + 40f * s, CyberStyle.CYAN, 3.8f, 6f, 155);
-            CyberStyle.drawGlowLine(c, ix - 38f * s, iy + 52f * s, ix + 18f * s, iy + 52f * s, CyberStyle.CYAN, 3.8f, 6f, 155);
-        } else if (code <= 67 || (code >= 80 && code <= 82)) {
-            // Rain / Showers: glowing cloud + glowing diagonal cyan rain streaks
-            Path cloud = buildAngularCloud(ix, iy - 8f * s, 0.94f * s);
-            fillHologramPath(c, cloud, CyberStyle.CYAN);
-            CyberStyle.drawGlowPath(c, cloud, CyberStyle.CYAN, 4.6f, 10f, 185);
-            CyberStyle.drawGlowLine(c, ix - 28f * s, iy + 24f * s, ix - 36f * s, iy + 45f * s, CyberStyle.CYAN, 4.0f, 7f, 175);
-            CyberStyle.drawGlowLine(c, ix - 4f * s, iy + 24f * s, ix - 12f * s, iy + 49f * s, CyberStyle.CYAN, 4.0f, 7f, 175);
-            CyberStyle.drawGlowLine(c, ix + 20f * s, iy + 24f * s, ix + 12f * s, iy + 45f * s, CyberStyle.CYAN, 4.0f, 7f, 175);
-        } else if (code <= 77) {
-            // Snow: glowing cloud + 3 glowing faceted diamond snowflakes
-            Path cloud = buildAngularCloud(ix, iy - 8f * s, 0.94f * s);
-            fillHologramPath(c, cloud, CyberStyle.CYAN);
-            CyberStyle.drawGlowPath(c, cloud, CyberStyle.CYAN, 4.6f, 10f, 185);
-            CyberStyle.drawGlowPath(c, buildDiamondFlake(ix - 26f * s, iy + 36f * s, 7f * s), CyberStyle.TEXT, 3.2f, 6f, 175);
-            CyberStyle.drawGlowPath(c, buildDiamondFlake(ix, iy + 44f * s, 7f * s), CyberStyle.TEXT, 3.2f, 6f, 175);
-            CyberStyle.drawGlowPath(c, buildDiamondFlake(ix + 26f * s, iy + 36f * s, 7f * s), CyberStyle.TEXT, 3.2f, 6f, 175);
-        } else {
-            // Storm: glowing cloud + sharp glowing neon crimson lightning bolt
-            Path cloud = buildAngularCloud(ix, iy - 10f * s, 0.94f * s);
-            fillHologramPath(c, cloud, CyberStyle.CYAN);
-            CyberStyle.drawGlowPath(c, cloud, CyberStyle.CYAN, 4.6f, 10f, 185);
-            Path zig = new Path();
-            zig.moveTo(ix + 6f * s, iy + 18f * s);
-            zig.lineTo(ix - 10f * s, iy + 36f * s);
-            zig.lineTo(ix + 4f * s, iy + 36f * s);
-            zig.lineTo(ix - 8f * s, iy + 56f * s);
-            CyberStyle.drawGlowPath(c, zig, CyberStyle.RED, 4.5f, 9f, 200);
         }
-    }
-
-    /** Translucent cyan holographic fill with interior CRT scanlines (matching Picture 08 cloud). */
-    private static void fillHologramPath(Canvas c, Path path, int color) {
-        Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-        fill.setColor((color & 0x00FFFFFF) | 0x26000000);
-        c.drawPath(path, fill);
-
-        c.save();
-        c.clipPath(path);
-        RectF bounds = new RectF();
-        path.computeBounds(bounds, true);
-        Paint scan = new Paint();
-        scan.setColor((color & 0x00FFFFFF) | 0x33000000);
-        for (float y = bounds.top; y <= bounds.bottom; y += 4.5f) {
-            c.drawRect(bounds.left, y, bounds.right, y + 1.4f, scan);
-        }
-        c.restore();
-    }
-
-    /** Recognizable angular faceted cloud: flat bottom, 3 distinct faceted bumps on top, chamfered ends. */
-    private static Path buildAngularCloud(float cx, float cy, float s) {
-        Path p = new Path();
-        p.moveTo(cx - 46f * s, cy + 20f * s);
-        p.lineTo(cx - 56f * s, cy + 10f * s);
-        p.lineTo(cx - 56f * s, cy - 2f * s);
-        p.lineTo(cx - 44f * s, cy - 14f * s);
-        p.lineTo(cx - 26f * s, cy - 14f * s);
-        p.lineTo(cx - 20f * s, cy - 8f * s);
-        p.lineTo(cx - 10f * s, cy - 28f * s);
-        p.lineTo(cx + 16f * s, cy - 28f * s);
-        p.lineTo(cx + 26f * s, cy - 10f * s);
-        p.lineTo(cx + 42f * s, cy - 10f * s);
-        p.lineTo(cx + 54f * s, cy + 2f * s);
-        p.lineTo(cx + 54f * s, cy + 11f * s);
-        p.lineTo(cx + 45f * s, cy + 20f * s);
-        p.close();
-        return p;
-    }
-
-    private static Path buildAngularOctagon(float cx, float cy, float r) {
-        Path oct = new Path();
-        for (int i = 0; i < 8; i++) {
-            double rad = Math.toRadians(i * 45.0 + 22.5);
-            float x = cx + (float) Math.cos(rad) * r;
-            float y = cy + (float) Math.sin(rad) * r;
-            if (i == 0) oct.moveTo(x, y);
-            else oct.lineTo(x, y);
-        }
-        oct.close();
-        return oct;
-    }
-
-    private static Path buildDiamondFlake(float cx, float cy, float r) {
-        Path d = new Path();
-        d.moveTo(cx, cy - r);
-        d.lineTo(cx + r, cy);
-        d.lineTo(cx, cy + r);
-        d.lineTo(cx - r, cy);
-        d.close();
-        return d;
+        return out;
     }
 }

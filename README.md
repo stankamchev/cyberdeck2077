@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/Android-12%2B%20(API%2031--37)-5EF6FF?style=for-the-badge&logo=android&logoColor=060910" alt="Android 12+" />
   <img src="https://img.shields.io/badge/Live%20HUD%20Widgets-20%20Panels-EC6458?style=for-the-badge" alt="20 Live HUD Widgets" />
   <img src="https://img.shields.io/badge/Dependencies-Zero%20%2F%20Pure%20Java-EBF4FA?style=for-the-badge" alt="Zero Dependencies" />
-  <img src="https://img.shields.io/badge/Release-v1.17.0-1DB866?style=for-the-badge" alt="v1.17.0" />
+  <img src="https://img.shields.io/badge/Release-v1.18.0-1DB866?style=for-the-badge" alt="v1.18.0" />
 </p>
 
 **20 custom-drawn Canvas HUD widgets · True 3D Holographic Earth & Phone Diagnostics · Real Android Security Firewall & 6-Point Audit · Live Kiroshi GPS Minimap · 6-Slot AI Matrix · Offline QR Data Shard · Universal Earbuds HUD · 1-Tap System Theme Engine · 64-Icon Pack**
@@ -29,7 +29,7 @@ Most "cyberpunk" Android themes are static PNG wallpapers or eye-straining neon 
 - **Authentic Cyberpunk 2077 Anti-Fatigue Architecture** — Instead of competing high-chroma neon red and electric blue borders, Cyberdeck 2077 follows CDPR's real `MainColors.*` hierarchy: deep obsidian navy-black glass (`#080B12`), quiet structural borders (**Kiroshi Optic Slate** `#50949D` or **V's Journal Maroon** `#7C2626`, switchable in 1 tap), asymmetric 45° chamfered inner modules, glowing soft cyan (`#5EF6FF`) reserved strictly for live values, and warm coral (`#EC6458`) reserved for real alerts.
 - **Zero-Stretch Live Adaptive Canvas** — Every widget resolves its exact live launcher dimensions in `onAppWidgetOptionsChanged`, redrawing razor-sharp vectors edge-to-edge across `2×2`, `4×1`, `4×2`, `4×3`, and `4×4` grids. Circles always stay circles.
 - **Real Hardware, Real Astronomy, Real Security** — No fake sci-fi numbers. Live 5G/Wi-Fi `dBm` and ping waveform, real astronomical Day/Night Earth terminator & Moon phase, real Per-App VPN Whitelist Firewall & Private DNS threat blocking, real hardware step sensor, real BLE/A2DP earbuds telemetry, and a 100% offline pure-Java QR encoder.
-- **Universal Android 12+ Plug-and-Play** — Includes a plain-English **Admin Dashboard** for all 20 widgets, customizable callsign, automatic device model/OS detection, Auto-GPS or worldwide custom city weather/clock, and a **1-Tap Android System Theme Switcher** (`Cyberdeck Cyan`, `Cyberdeck Crimson`, `OS Monochrome`, `OS Wallpaper`).
+- **Universal Android 12+ Plug-and-Play + 1-Tap GitHub Self-Updater** — Includes a plain-English **Admin Dashboard** for all 20 widgets, customizable callsign, automatic device model/OS detection, Auto-GPS or worldwide custom city weather/clock, a **1-Tap GitHub Releases Self-Updater** right inside the app, and a **1-Tap Android System Theme Switcher** (`Cyberdeck Cyan`, `Cyberdeck Crimson`, `OS Monochrome`, `OS Wallpaper`).
 
 ---
 
@@ -119,8 +119,8 @@ Most "cyberpunk" Android themes are static PNG wallpapers or eye-straining neon 
   <tr>
     <td width="50%" align="center">
       <img src="docs/screenshots/widgets/03_weather.jpg" alt="WX // SECTOR WEATHER Widget" width="320" /><br/>
-      <b>CYBER // Sector Weather (<code>2×2</code>)</b><br/>
-      <sub>Live Open-Meteo temperature, feels-like, faceted angular weather glyphs, humidity, wind compass, daily HI/LO range bar, and sunset time. Works with Auto-GPS or any city worldwide.</sub>
+      <b>CYBER // Sector Weather (<code>2×2 → 4×2</code>)</b><br/>
+      <sub>Living Atmospheric Glass HUD: dynamic weather-reactive storm clouds, neon rain, lightning, solar glow &amp; night stars, vertical HI/LO Thermal Spine with ruler ticks, and frosted 4-slot hourly temperature curve + precipitation <code>%</code> dock via Open-Meteo.</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/screenshots/widgets/04_vitals.jpg" alt="VITALS // BATTERY & STORAGE Widget" width="320" /><br/>
@@ -327,7 +327,7 @@ Cyberdeck 2077 includes **two switchable authentic palettes** right in the Admin
    ```bash
    adb install -r Cyberdeck-2077.apk
    ```
-3. Open **Cyberdeck 2077** to browse all **20 widgets** in the plain-English **Admin Dashboard**, set your **Callsign**, pick your **Widget Color Palette**, and pin widgets directly to your home screen (or long-press your home screen → **Widgets** → **Cyberdeck 2077**).
+3. Open **Cyberdeck 2077** to browse all **20 widgets** in the plain-English **Admin Dashboard**, tap **CHECK UPDATES** anytime to pull future GitHub releases in 1 tap directly on your phone, set your **Callsign**, pick your **Widget Color Palette**, and pin widgets straight to your home screen.
 4. **Optional Power-User ADB Unlock** *(enables 1-tap Android System Theme switching, 1-tap GPS/Stealth radio kill, Private DNS ICE switching, and 1-tap Focus/DND toggles)*:
    ```bash
    adb shell pm grant io.stambeto.cyberdeck2077 android.permission.WRITE_SECURE_SETTINGS
