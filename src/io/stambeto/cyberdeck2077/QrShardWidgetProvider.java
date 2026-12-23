@@ -115,6 +115,12 @@ public final class QrShardWidgetProvider extends AppWidgetProvider {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
         boolean hasShard = active != null;
+        // Clear expired reveal state so CyberdeckApp stops per-minute polling once auto-hide elapses
+        long untilMs = QrShardStore.revealedUntilMs(ctx);
+        if (untilMs > 0L && System.currentTimeMillis() >= untilMs) {
+            QrShardStore.hideNow(ctx);
+        }
+        boolean revealed = hasShard && QrShardStore.isRevealed(ctx, active);
 
         for (int id : ids) {
             int[] dim = computeDimensions(ctx, mgr, id);
@@ -122,7 +128,16 @@ public final class QrShardWidgetProvider extends AppWidgetProvider {
             RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.widget_qrshard);
             rv.setImageViewBitmap(R.id.img_qrshard, bmp);
             rv.setOnClickPendingIntent(R.id.qr_header_tap, cfgPi);
-            rv.setOnClickPendingIntent(R.id.qr_code_tap, hasShard ? scanPi : cfgPi);
+            // When locked with autoHideMin > 0, tapping QR reveals in-place instead of bypassing to fullscreen
+            PendingIntent qrTapPi;
+            if (!hasShard) {
+                qrTapPi = cfgPi;
+            } else if (active.autoHideMin > 0 && !revealed) {
+                qrTapPi = togglePi;
+            } else {
+                qrTapPi = scanPi;
+            }
+            rv.setOnClickPendingIntent(R.id.qr_code_tap, qrTapPi);
             rv.setOnClickPendingIntent(R.id.qr_info_tap, list.size() > 1 ? cyclePi : cfgPi);
             // Bottom action button:
             // - No shard -> Setup
@@ -229,7 +244,8 @@ public final class QrShardWidgetProvider extends AppWidgetProvider {
         } else {
             boolean[][] mat = QrMatrixEncoder.encode(shard.toWifiQrPayload());
             if (mat != null) {
-                drawCyberQrMatrix(c, qrRect, mat, CyberStyle.CYAN, 0xFF050912);
+                // Positive polarity (dark modules on light ice card) for universal iOS & Android scanning
+                drawCyberQrMatrix(c, qrRect, mat, 0xFF04070E, 0xFFE8F8FF);
             } else {
                 drawEmptyQrPlaceholder(ctx, c, qrRect);
             }
@@ -499,10 +515,10 @@ public final class QrShardWidgetProvider extends AppWidgetProvider {
         CyberStyle.drawGlowPath(c, cyanBrackets, CyberStyle.CYAN, 4.0f, 8.5f, 185);
     }
 
-    /** Draws a sharp, standards-compliant QR matrix with full 2-module quiet zone for instant scanning. */
+    /** Draws a sharp, ISO/IEC 18004 standards-compliant QR matrix with full 4-module quiet zone for instant scanning. */
     static void drawCyberQrMatrix(Canvas c, RectF rect, boolean[][] mat, int fgColor, int bgColor) {
         int n = mat.length;
-        int quiet = 2;
+        int quiet = 4;
         int total = n + quiet * 2;
         float cell = Math.min(rect.width(), rect.height()) / (float) total;
         float drawnSize = cell * total;

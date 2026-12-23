@@ -88,12 +88,30 @@ public final class HoloChassisWidgetProvider extends AppWidgetProvider {
     }
 
     @Override
+    public void onDeleted(Context ctx, int[] appWidgetIds) {
+        super.onDeleted(ctx, appWidgetIds);
+        if (appWidgetIds == null) return;
+        SharedPreferences.Editor ed = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit();
+        for (int id : appWidgetIds) ed.remove(KEY_ANGLE + "_" + id);
+        ed.apply();
+    }
+
+    @Override
     public void onReceive(Context ctx, Intent intent) {
         super.onReceive(ctx, intent);
         String action = intent == null ? "" : intent.getAction();
         if (ACTION_ROTATE.equals(action)) {
-            int next = (getAngleIdx(ctx) + 1) % ANGLES.length;
-            setAngleIdx(ctx, next);
+            int wid = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID);
+            if (wid != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                int next = (getAngleIdx(ctx, wid) + 1) % ANGLES.length;
+                setAngleIdx(ctx, wid, next);
+                AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
+                updateAll(ctx, mgr, new int[]{wid});
+                return;
+            } else {
+                int next = (getAngleIdx(ctx) + 1) % ANGLES.length;
+                setAngleIdx(ctx, next);
+            }
         }
         if (ACTION_ROTATE.equals(action)
                 || ACTION_REFRESH.equals(action)
@@ -107,31 +125,48 @@ public final class HoloChassisWidgetProvider extends AppWidgetProvider {
     }
 
     public static int getAngleIdx(Context ctx) {
+        return getAngleIdx(ctx, AppWidgetManager.INVALID_APPWIDGET_ID);
+    }
+
+    public static int getAngleIdx(Context ctx, int appWidgetId) {
         SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        int idx = p.getInt(KEY_ANGLE, 0);
+        int def = p.getInt(KEY_ANGLE, 0);
+        int idx = appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID
+                ? def
+                : p.getInt(KEY_ANGLE + "_" + appWidgetId, def);
         return (idx >= 0 && idx < ANGLES.length) ? idx : 0;
     }
 
     public static void setAngleIdx(Context ctx, int idx) {
+        setAngleIdx(ctx, AppWidgetManager.INVALID_APPWIDGET_ID, idx);
+    }
+
+    public static void setAngleIdx(Context ctx, int appWidgetId, int idx) {
         int safe = ((idx % ANGLES.length) + ANGLES.length) % ANGLES.length;
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_ANGLE, safe).apply();
+        String key = appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID
+                ? KEY_ANGLE
+                : (KEY_ANGLE + "_" + appWidgetId);
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(key, safe).apply();
     }
 
     static void updateAll(Context ctx, AppWidgetManager mgr, int[] ids) {
         if (ids == null || ids.length == 0) return;
         Telemetry t = readTelemetry(ctx);
-        int angleIdx = getAngleIdx(ctx);
 
-        PendingIntent rotatePi = PendingIntent.getBroadcast(
-                ctx, 2101,
-                new Intent(ctx, HoloChassisWidgetProvider.class).setAction(ACTION_ROTATE),
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         PendingIntent refreshPi = PendingIntent.getBroadcast(
                 ctx, 2102,
                 new Intent(ctx, HoloChassisWidgetProvider.class).setAction(ACTION_REFRESH),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
         for (int id : ids) {
+            int angleIdx = getAngleIdx(ctx, id);
+            PendingIntent rotatePi = PendingIntent.getBroadcast(
+                    ctx, 21000 + (id & 0x3FFF),
+                    new Intent(ctx, HoloChassisWidgetProvider.class)
+                            .setAction(ACTION_ROTATE)
+                            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id),
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
             float[] dp = CyberStyle.resolveWidgetDp(ctx, mgr.getAppWidgetOptions(id), 340f, 175f);
             float wDp = Math.max(120f, dp[0]);
             float hDp = Math.max(120f, dp[1]);
@@ -864,24 +899,45 @@ public final class HoloChassisWidgetProvider extends AppWidgetProvider {
         int ramCol = t.ramFrac > 0.85f ? CyberStyle.RED : CyberStyle.CYAN;
         String ramTag = "NEURAL RAM // ";
         String ramVal = String.format(Locale.US, "%.1f / %.0f GB", t.ramUsedGb, t.ramTotGb);
-        CyberStyle.drawNeonText(c, ramTag, leftX, botRowY, lblP, CyberStyle.TEXT, CyberStyle.CYAN, 6f, 0f, 55, 0);
         float rw1 = lblP.measureText(ramTag);
+        float rw2 = valP.measureText(ramVal);
+        float maxLeftW = Math.max(120f, leftLimitX - 10f - leftX);
+        float rScale = (rw1 + rw2 > maxLeftW) ? (maxLeftW / (rw1 + rw2)) : 1f;
+        if (rScale < 1f) {
+            lblP.setTextSize(23.5f * rScale);
+            valP.setTextSize(24.5f * rScale);
+            rw1 = lblP.measureText(ramTag);
+            rw2 = valP.measureText(ramVal);
+        }
+        CyberStyle.drawNeonText(c, ramTag, leftX, botRowY, lblP, CyberStyle.TEXT, CyberStyle.CYAN, 6f, 0f, 55, 0);
         CyberStyle.drawNeonText(c, ramVal, leftX + rw1, botRowY, valP, ramCol, ramCol, 10f, 0f, 115, 0);
-        float ramEnd = leftX + rw1 + valP.measureText(ramVal);
+        float ramEnd = leftX + rw1 + rw2;
+        lblP.setTextSize(23.5f);
+        valP.setTextSize(24.5f);
 
         drawThinHoloBar(c, leftX, botRowY + 13f, ledW * 0.88f, 6f, t.ramFrac, ramCol);
         drawCalloutLeader(c, Math.min(ramEnd + 14f, leftLimitX), botRowY - 7f,
                 anchors[1][0], anchors[1][1], true, ramCol);
 
         // --- 3. TOP-RIGHT: 5G UPLINK // -78 dBm + 4 glowing signal bars ---
+        float maxRightW = Math.max(120f, rightEdgeX - rightMinX);
         int sigCol = t.online ? CyberStyle.CYAN : CyberStyle.RED;
         String sigTag = t.netLabel + " // ";
         String sigVal = (t.online && t.dbm < 0) ? (t.dbm + " dBm") : (t.online ? "ONLINE" : "OFFLINE");
         float sw1 = lblP.measureText(sigTag);
         float sw2 = valP.measureText(sigVal);
+        float sScale = (sw1 + sw2 > maxRightW) ? (maxRightW / (sw1 + sw2)) : 1f;
+        if (sScale < 1f) {
+            lblP.setTextSize(23.5f * sScale);
+            valP.setTextSize(24.5f * sScale);
+            sw1 = lblP.measureText(sigTag);
+            sw2 = valP.measureText(sigVal);
+        }
         float sigStart = Math.max(rightMinX, rightEdgeX - (sw1 + sw2));
         CyberStyle.drawNeonText(c, sigTag, sigStart, topRowY, lblP, CyberStyle.TEXT, CyberStyle.CYAN, 6f, 0f, 55, 0);
         CyberStyle.drawNeonText(c, sigVal, sigStart + sw1, topRowY, valP, sigCol, sigCol, 11f, 0f, 125, 0);
+        lblP.setTextSize(23.5f);
+        valP.setTextSize(24.5f);
 
         drawSignalBars(c, sigStart, topRowY + 14f, t.online ? t.bars : 0, sigCol);
         drawCalloutLeader(c, sigStart - 14f, topRowY - 7f, anchors[2][0], anchors[2][1], false, sigCol);
@@ -892,9 +948,18 @@ public final class HoloChassisWidgetProvider extends AppWidgetProvider {
         String stVal = Math.round(t.stFreeGb) + " GB FREE";
         float stw1 = lblP.measureText(stTag);
         float stw2 = valP.measureText(stVal);
+        float stScale = (stw1 + stw2 > maxRightW) ? (maxRightW / (stw1 + stw2)) : 1f;
+        if (stScale < 1f) {
+            lblP.setTextSize(23.5f * stScale);
+            valP.setTextSize(24.5f * stScale);
+            stw1 = lblP.measureText(stTag);
+            stw2 = valP.measureText(stVal);
+        }
         float stStart = Math.max(rightMinX, rightEdgeX - (stw1 + stw2));
         CyberStyle.drawNeonText(c, stTag, stStart, botRowY, lblP, CyberStyle.TEXT, CyberStyle.CYAN, 6f, 0f, 55, 0);
         CyberStyle.drawNeonText(c, stVal, stStart + stw1, botRowY, valP, stCol, stCol, 10f, 0f, 115, 0);
+        lblP.setTextSize(23.5f);
+        valP.setTextSize(24.5f);
 
         float stFreeFrac = (float) Math.max(0.0, Math.min(1.0, t.stFreeGb / Math.max(1.0, t.stTotGb)));
         drawThinHoloBar(c, stStart, botRowY + 13f, Math.min(230f, rightEdgeX - stStart), 6.5f, stFreeFrac, stCol);

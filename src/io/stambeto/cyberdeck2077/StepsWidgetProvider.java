@@ -44,13 +44,13 @@ public final class StepsWidgetProvider extends AppWidgetProvider {
     private static final long DAILY_GOAL = 8000L;
 
     @Override public void onUpdate(Context ctx, AppWidgetManager mgr, int[] ids) {
-        refresh(ctx, mgr, ids);
+        refresh(ctx, mgr, ids, goAsync());
     }
 
     @Override public void onAppWidgetOptionsChanged(Context ctx, AppWidgetManager mgr,
                                                     int appWidgetId, Bundle newOptions) {
         super.onAppWidgetOptionsChanged(ctx, mgr, appWidgetId, newOptions);
-        refresh(ctx, mgr, new int[]{appWidgetId});
+        refresh(ctx, mgr, new int[]{appWidgetId}, goAsync());
     }
 
     @Override public void onReceive(Context ctx, Intent intent) {
@@ -63,15 +63,24 @@ public final class StepsWidgetProvider extends AppWidgetProvider {
                 || Intent.ACTION_BOOT_COMPLETED.equals(action)) {
             AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
             int[] ids = mgr.getAppWidgetIds(new ComponentName(ctx, StepsWidgetProvider.class));
-            refresh(ctx, mgr, ids);
+            refresh(ctx, mgr, ids, goAsync());
         }
     }
 
     static void refresh(Context ctx, AppWidgetManager mgr, int[] ids) {
-        if (ids == null || ids.length == 0) return;
+        refresh(ctx, mgr, ids, null);
+    }
+
+    static void refresh(final Context ctx, final AppWidgetManager mgr, final int[] ids,
+                        final PendingResult pending) {
+        if (ids == null || ids.length == 0) {
+            finishQuietly(pending);
+            return;
+        }
         if (ctx.checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION)
                 != PackageManager.PERMISSION_GRANTED) {
             show(ctx, mgr, ids, "PERMISSION NEEDED", "OPEN CYBERDECK", 0, false);
+            finishQuietly(pending);
             return;
         }
 
@@ -79,9 +88,11 @@ public final class StepsWidgetProvider extends AppWidgetProvider {
         Sensor sensor = sm == null ? null : sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
         if (sensor == null) {
             show(ctx, mgr, ids, "SENSOR OFFLINE", "NO STEP COUNTER", 0, false);
+            finishQuietly(pending);
             return;
         }
 
+        final Context appCtx = ctx.getApplicationContext();
         final Handler handler = new Handler(Looper.getMainLooper());
         final SensorManager sensorManager = sm;
         final boolean[] done = new boolean[1];
@@ -90,28 +101,44 @@ public final class StepsWidgetProvider extends AppWidgetProvider {
             @Override public void onSensorChanged(SensorEvent event) {
                 if (done[0] || event.values.length == 0) return;
                 done[0] = true;
-                sensorManager.unregisterListener(this);
-                long total = Math.max(0L, (long) event.values[0]);
-                long steps = dailySteps(ctx, total);
-                show(ctx, mgr, ids, "PEDOMETER // " + CyberStyle.deviceCode(), "DAILY // STEPS", steps, true);
+                try {
+                    sensorManager.unregisterListener(this);
+                    long total = Math.max(0L, (long) event.values[0]);
+                    long steps = dailySteps(appCtx, total);
+                    show(appCtx, AppWidgetManager.getInstance(appCtx), ids,
+                            "PEDOMETER // " + CyberStyle.deviceCode(), "DAILY // STEPS", steps, true);
+                } finally {
+                    finishQuietly(pending);
+                }
             }
             @Override public void onAccuracyChanged(Sensor s, int accuracy) { }
         };
         if (!sm.registerListener(holder[0], sensor, SensorManager.SENSOR_DELAY_NORMAL, handler)) {
             show(ctx, mgr, ids, "SENSOR OFFLINE", "NO STEP COUNTER", 0, false);
+            finishQuietly(pending);
             return;
         }
         handler.postDelayed(new Runnable() {
             @Override public void run() {
-                SensorEventListener listener = holder[0];
-                sm.unregisterListener(listener);
-                if (!done[0]) {
-                    done[0] = true;
-                    long cached = cachedDailySteps(ctx);
-                    show(ctx, mgr, ids, "PEDOMETER // " + CyberStyle.deviceCode(), "DAILY // STEPS", cached, true);
+                if (done[0]) return;
+                done[0] = true;
+                try {
+                    SensorEventListener listener = holder[0];
+                    sensorManager.unregisterListener(listener);
+                    long cached = cachedDailySteps(appCtx);
+                    show(appCtx, AppWidgetManager.getInstance(appCtx), ids,
+                            "PEDOMETER // " + CyberStyle.deviceCode(), "DAILY // STEPS", cached, true);
+                } finally {
+                    finishQuietly(pending);
                 }
             }
         }, 3000L);
+    }
+
+    private static void finishQuietly(PendingResult pending) {
+        if (pending != null) {
+            try { pending.finish(); } catch (Exception ignored) { }
+        }
     }
 
     private static String todayKey() {
@@ -124,28 +151,59 @@ public final class StepsWidgetProvider extends AppWidgetProvider {
         if (!day.equals(p.getString("day", ""))) return 0L;
         long baseline = p.getLong("baseline", 0L);
         long last = p.getLong("last", baseline);
-        return Math.max(0L, last - baseline);
+        long offset = Math.max(0L, p.getLong("day_offset", 0L));
+        return offset + Math.max(0L, last - baseline);
+    }
+
+    /**
+     * Pure-Java daily step state transition preserving mid-day pre-reboot steps via dayOffset.
+     * Returns {newBaseline, newDayOffset, newDailySteps, deltaSteps}.
+     */
+    static long[] computeDailyStepState(boolean newDay, long total,
+                                        long storedBaseline, long storedLast, long storedOffset) {
+        long baseline;
+        long offset;
+        long prevDaily;
+        if (newDay) {
+            baseline = total;
+            offset = 0L;
+            prevDaily = 0L;
+        } else {
+            prevDaily = Math.max(0L, storedOffset) + Math.max(0L, storedLast - storedBaseline);
+            if (total < storedLast) {
+                // Mid-day reboot detected: hardware counter reset to 0 at boot.
+                // Accumulate all pre-reboot steps from today into day_offset and reset baseline to 0.
+                offset = prevDaily;
+                baseline = 0L;
+            } else {
+                offset = Math.max(0L, storedOffset);
+                baseline = storedBaseline;
+            }
+        }
+        long steps = offset + Math.max(0L, total - baseline);
+        long delta = Math.max(0L, steps - prevDaily);
+        return new long[]{baseline, offset, steps, delta};
     }
 
     private static long dailySteps(Context ctx, long total) {
         String day = todayKey();
         SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String storedDay = p.getString("day", "");
-        long baseline = p.getLong("baseline", total);
-        long last = p.getLong("last", total);
+        long storedBaseline = p.getLong("baseline", total);
+        long storedLast = p.getLong("last", total);
+        long storedOffset = p.getLong("day_offset", 0L);
         boolean newDay = !day.equals(storedDay);
-        long prevDaily = newDay ? 0L : Math.max(0L, last - baseline);
 
-        if (newDay || total < last) {
-            baseline = total;
-            prevDaily = 0L;
-        }
-        long steps = Math.max(0L, total - baseline);
-        long delta = Math.max(0L, steps - prevDaily);
+        long[] next = computeDailyStepState(newDay, total, storedBaseline, storedLast, storedOffset);
+        long baseline = next[0];
+        long offset = next[1];
+        long steps = next[2];
+        long delta = next[3];
 
         SharedPreferences.Editor ed = p.edit()
                 .putString("day", day)
                 .putLong("baseline", baseline)
+                .putLong("day_offset", offset)
                 .putLong("last", total);
 
         if (newDay) {

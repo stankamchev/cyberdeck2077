@@ -6,7 +6,6 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
@@ -15,10 +14,7 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Shader;
-import android.net.Uri;
 import android.os.Bundle;
-import android.provider.MediaStore;
-import android.speech.RecognizerIntent;
 import android.widget.RemoteViews;
 
 /**
@@ -45,15 +41,7 @@ public final class SearchBarWidgetProvider extends AppWidgetProvider {
     @Override public void onReceive(Context ctx, Intent intent) {
         super.onReceive(ctx, intent);
         String act = intent == null ? null : intent.getAction();
-        if (act == null) return;
-
-        if (ACTION_SEARCH.equals(act)) {
-            launchSearch(ctx);
-        } else if (ACTION_VOICE.equals(act)) {
-            launchVoice(ctx);
-        } else if (ACTION_LENS.equals(act)) {
-            launchLens(ctx);
-        } else if ("io.stambeto.cyberdeck2077.REFRESH_ALL".equals(act)) {
+        if ("io.stambeto.cyberdeck2077.REFRESH_ALL".equals(act)) {
             AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
             updateAll(ctx, mgr, mgr.getAppWidgetIds(new ComponentName(ctx, SearchBarWidgetProvider.class)));
         }
@@ -62,14 +50,23 @@ public final class SearchBarWidgetProvider extends AppWidgetProvider {
     static void updateAll(Context ctx, AppWidgetManager mgr, int[] ids) {
         if (ids == null || ids.length == 0) return;
 
-        PendingIntent searchPi = PendingIntent.getBroadcast(ctx, 3601,
-                new Intent(ctx, SearchBarWidgetProvider.class).setAction(ACTION_SEARCH),
+        PendingIntent searchPi = PendingIntent.getActivity(ctx, 3601,
+                new Intent(ctx, SearchBarLaunchActivity.class)
+                        .setAction(ACTION_SEARCH)
+                        .putExtra(SearchBarLaunchActivity.EXTRA_MODE, SearchBarLaunchActivity.MODE_SEARCH)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        PendingIntent voicePi = PendingIntent.getBroadcast(ctx, 3602,
-                new Intent(ctx, SearchBarWidgetProvider.class).setAction(ACTION_VOICE),
+        PendingIntent voicePi = PendingIntent.getActivity(ctx, 3602,
+                new Intent(ctx, SearchBarLaunchActivity.class)
+                        .setAction(ACTION_VOICE)
+                        .putExtra(SearchBarLaunchActivity.EXTRA_MODE, SearchBarLaunchActivity.MODE_VOICE)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        PendingIntent lensPi = PendingIntent.getBroadcast(ctx, 3603,
-                new Intent(ctx, SearchBarWidgetProvider.class).setAction(ACTION_LENS),
+        PendingIntent lensPi = PendingIntent.getActivity(ctx, 3603,
+                new Intent(ctx, SearchBarLaunchActivity.class)
+                        .setAction(ACTION_LENS)
+                        .putExtra(SearchBarLaunchActivity.EXTRA_MODE, SearchBarLaunchActivity.MODE_LENS)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
         for (int id : ids) {
@@ -366,71 +363,5 @@ public final class SearchBarWidgetProvider extends AppWidgetProvider {
         lbl.setTextAlign(Paint.Align.CENTER);
         CyberStyle.drawNeonText(c, "SCAN", cx, y1 - 8f, lbl,
                 0xFFDDFBFF, CyberStyle.CYAN, 6f, 2f, 95, 165);
-    }
-
-    private static void launchSearch(Context ctx) {
-        PackageManager pm = ctx.getPackageManager();
-        Intent googleLaunch = null;
-        try {
-            googleLaunch = pm.getLaunchIntentForPackage("com.google.android.googlequicksearchbox");
-        } catch (Exception ignored) { }
-
-        Intent[] tries = new Intent[]{
-                new Intent("android.search.action.GLOBAL_SEARCH")
-                        .setPackage("com.google.android.googlequicksearchbox"),
-                new Intent(Intent.ACTION_WEB_SEARCH)
-                        .setPackage("com.google.android.googlequicksearchbox"),
-                new Intent(Intent.ACTION_WEB_SEARCH),
-                googleLaunch,
-                new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com")),
-                new Intent(ctx, MainActivity.class)
-        };
-        launchFirstWorking(ctx, tries);
-    }
-
-    private static void launchVoice(Context ctx) {
-        Intent[] tries = new Intent[]{
-                new Intent(RecognizerIntent.ACTION_VOICE_SEARCH_HANDS_FREE)
-                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH),
-                new Intent(RecognizerIntent.ACTION_WEB_SEARCH)
-                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH),
-                new Intent("android.intent.action.VOICE_ASSIST"),
-                new Intent(Intent.ACTION_VOICE_COMMAND),
-                new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-        };
-        if (!launchFirstWorking(ctx, tries)) launchSearch(ctx);
-    }
-
-    private static void launchLens(Context ctx) {
-        PackageManager pm = ctx.getPackageManager();
-        Intent lensApp = null;
-        try {
-            lensApp = pm.getLaunchIntentForPackage("com.google.ar.lens");
-        } catch (Exception ignored) { }
-
-        Intent[] tries = new Intent[]{
-                lensApp,
-                new Intent(Intent.ACTION_VIEW, Uri.parse("googleapp://lens"))
-                        .setPackage("com.google.android.googlequicksearchbox"),
-                new Intent().setComponent(new ComponentName(
-                        "com.google.android.googlequicksearchbox",
-                        "com.google.android.apps.search.lens.LensActivity")),
-                new Intent("com.google.android.gms.actions.SEARCH_ACTION"),
-                new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
-        };
-        if (!launchFirstWorking(ctx, tries)) launchSearch(ctx);
-    }
-
-    private static boolean launchFirstWorking(Context ctx, Intent[] candidates) {
-        for (Intent i : candidates) {
-            if (i == null) continue;
-            try {
-                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                ctx.startActivity(i);
-                return true;
-            } catch (Exception ignored) { }
-        }
-        return false;
     }
 }

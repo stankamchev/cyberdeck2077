@@ -129,6 +129,17 @@ public final class DockStore {
             Intent cam = new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA);
             cam.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             if (cam.resolveActivity(pm) != null) return cam;
+            for (String cPkg : new String[]{
+                    "com.nothing.camera", "com.google.android.GoogleCamera",
+                    "com.android.camera", "com.android.camera2",
+                    "com.sec.android.app.camera", "com.oneplus.camera"}) {
+                Intent launch = pm.getLaunchIntentForPackage(cPkg);
+                if (launch != null) {
+                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+                    return launch;
+                }
+            }
+            return cam;
         }
         if (BUILTIN_SETTINGS.equals(pkg)) {
             Intent s = new Intent(Settings.ACTION_SETTINGS);
@@ -136,7 +147,7 @@ public final class DockStore {
             return s;
         }
 
-        if (pkg != null && !pkg.isEmpty()) {
+        if (pkg != null && !pkg.isEmpty() && !isBuiltin(pkg)) {
             Intent launch = pm.getLaunchIntentForPackage(pkg);
             if (launch != null) {
                 launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);

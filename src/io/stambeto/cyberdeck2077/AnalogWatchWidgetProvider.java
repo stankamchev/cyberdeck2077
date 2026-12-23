@@ -64,12 +64,28 @@ public final class AnalogWatchWidgetProvider extends AppWidgetProvider {
     }
 
     private static PendingIntent clockIntent(Context ctx) {
-        Intent clock = new Intent(AlarmClock.ACTION_SHOW_ALARMS);
-        clock.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        if (clock.resolveActivity(ctx.getPackageManager()) == null) {
-            clock = new Intent(ctx, MainActivity.class);
-            clock.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        android.content.pm.PackageManager pm = ctx.getPackageManager();
+        Intent clock = null;
+        for (String pkg : new String[]{
+                "com.google.android.deskclock", "com.android.deskclock",
+                "com.sec.android.app.clockpackage", "com.oneplus.deskclock"}) {
+            try {
+                clock = pm.getLaunchIntentForPackage(pkg);
+                if (clock != null) break;
+            } catch (Exception ignored) { }
         }
+        if (clock == null) {
+            Intent alarms = new Intent(AlarmClock.ACTION_SHOW_ALARMS);
+            if (alarms.resolveActivity(pm) != null) clock = alarms;
+        }
+        if (clock == null) {
+            Intent timers = new Intent(AlarmClock.ACTION_SHOW_TIMERS);
+            if (timers.resolveActivity(pm) != null) clock = timers;
+        }
+        if (clock == null) {
+            clock = new Intent(ctx, MainActivity.class);
+        }
+        clock.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         return PendingIntent.getActivity(ctx, 1301, clock,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
@@ -289,8 +305,7 @@ public final class AnalogWatchWidgetProvider extends AppWidgetProvider {
 
         // Date + UTC Offset (Center)
         String dateIso = new SimpleDateFormat("yyyy.MM.dd", Locale.US).format(cal.getTime());
-        int offMin = TimeZone.getDefault().getOffset(cal.getTimeInMillis()) / 60000;
-        String utcStr = String.format(Locale.US, "UTC%s%02d", offMin >= 0 ? "+" : "-", Math.abs(offMin / 60));
+        String utcStr = CyberStyle.formatUtcOffset(cal.getTimeInMillis());
 
         sp.setTypeface(CyberStyle.fontSemiBold(ctx));
         sp.setTextSize(21f);

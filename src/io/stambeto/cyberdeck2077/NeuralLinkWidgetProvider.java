@@ -77,26 +77,9 @@ public final class NeuralLinkWidgetProvider extends AppWidgetProvider {
     @Override public void onReceive(final Context ctx, Intent intent) {
         super.onReceive(ctx, intent);
         String action = intent == null ? null : intent.getAction();
-        AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
-        final int[] ids = mgr.getAppWidgetIds(new ComponentName(ctx, NeuralLinkWidgetProvider.class));
-
-        if (ACTION_LAUNCH.equals(action)) {
-            int slot = intent.getIntExtra(EXTRA_SLOT, -1);
-            if (slot >= 0 && slot < SLOTS.length) {
-                // Flash clicked card glowing electric yellow as it launches!
-                updateAll(ctx, mgr, ids, slot);
-                launchAiApp(ctx, SLOTS[slot]);
-
-                final Context app = ctx.getApplicationContext();
-                MAIN.postDelayed(new Runnable() {
-                    @Override public void run() {
-                        AppWidgetManager m = AppWidgetManager.getInstance(app);
-                        updateAll(app, m,
-                                m.getAppWidgetIds(new ComponentName(app, NeuralLinkWidgetProvider.class)), -1);
-                    }
-                }, 1600L);
-            }
-        } else if ("io.stambeto.cyberdeck2077.REFRESH_ALL".equals(action)) {
+        if ("io.stambeto.cyberdeck2077.REFRESH_ALL".equals(action)) {
+            AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
+            int[] ids = mgr.getAppWidgetIds(new ComponentName(ctx, NeuralLinkWidgetProvider.class));
             updateAll(ctx, mgr, ids, -1);
         }
     }
@@ -152,7 +135,8 @@ public final class NeuralLinkWidgetProvider extends AppWidgetProvider {
     private static int[] computeDimensions(Context ctx, AppWidgetManager mgr, int widgetId) {
         float[] dp = CyberStyle.resolveWidgetDp(ctx, mgr.getAppWidgetOptions(widgetId), 350f, 350f);
         int outW = 1000;
-        int outH = Math.max(480, Math.min(1260, Math.round(outW * (dp[1] / Math.max(120f, dp[0])))));
+        // Cap tall 4x4 bitmap height at 1040px (~4.16 MB max instead of 5.04 MB RemoteViews IPC pressure)
+        int outH = Math.max(480, Math.min(1040, Math.round(outW * (dp[1] / Math.max(120f, dp[0])))));
         return new int[]{outW, outH};
     }
 

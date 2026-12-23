@@ -137,21 +137,35 @@ public final class BlackwallWidgetProvider extends AppWidgetProvider {
         PendingIntent piAudit = PendingIntent.getActivity(ctx, 1605, openAudit,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
-        PendingIntent piEngage = PendingIntent.getBroadcast(ctx, 1600,
-                new Intent(ctx, BlackwallWidgetProvider.class).setAction(ACTION_TOGGLE_ENGAGE),
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        PendingIntent piStealth = PendingIntent.getBroadcast(ctx, 1601,
-                new Intent(ctx, BlackwallWidgetProvider.class).setAction(ACTION_TILE_STEALTH),
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        PendingIntent piDns = PendingIntent.getBroadcast(ctx, 1602,
-                new Intent(ctx, BlackwallWidgetProvider.class).setAction(ACTION_TILE_DNS),
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        PendingIntent piVault = PendingIntent.getBroadcast(ctx, 1603,
-                new Intent(ctx, BlackwallWidgetProvider.class).setAction(ACTION_TILE_VAULT),
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        PendingIntent piFw = PendingIntent.getBroadcast(ctx, 1604,
-                new Intent(ctx, BlackwallWidgetProvider.class).setAction(ACTION_TILE_FIREWALL),
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        boolean hasSecure = BlackwallManager.canWriteSecureSettings(ctx);
+
+        // Route all paths that may require VPN consent or Settings fallbacks unconditionally through
+        // foreground BlackwallBridgeActivity so Android 14/15 BAL never drops taps even if consent/state changes.
+        PendingIntent piEngage = !st.engaged
+                ? bridgePendingIntent(ctx, 1600, BlackwallBridgeActivity.ACT_ENGAGE)
+                : PendingIntent.getBroadcast(ctx, 1600,
+                    new Intent(ctx, BlackwallWidgetProvider.class).setAction(ACTION_TOGGLE_ENGAGE),
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent piStealth = !hasSecure
+                ? bridgePendingIntent(ctx, 1601, BlackwallBridgeActivity.ACT_STEALTH)
+                : PendingIntent.getBroadcast(ctx, 1601,
+                    new Intent(ctx, BlackwallWidgetProvider.class).setAction(ACTION_TILE_STEALTH),
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent piDns = !hasSecure
+                ? bridgePendingIntent(ctx, 1602, BlackwallBridgeActivity.ACT_DNS)
+                : PendingIntent.getBroadcast(ctx, 1602,
+                    new Intent(ctx, BlackwallWidgetProvider.class).setAction(ACTION_TILE_DNS),
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent piVault = !hasSecure
+                ? bridgePendingIntent(ctx, 1603, BlackwallBridgeActivity.ACT_VAULT)
+                : PendingIntent.getBroadcast(ctx, 1603,
+                    new Intent(ctx, BlackwallWidgetProvider.class).setAction(ACTION_TILE_VAULT),
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent piFw = !st.localFirewallOn
+                ? bridgePendingIntent(ctx, 1604, BlackwallBridgeActivity.ACT_FIREWALL)
+                : PendingIntent.getBroadcast(ctx, 1604,
+                    new Intent(ctx, BlackwallWidgetProvider.class).setAction(ACTION_TILE_FIREWALL),
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
         rv.setOnClickPendingIntent(R.id.bw_zone_hero, piAudit);
         rv.setOnClickPendingIntent(R.id.bw_btn_engage, piEngage);
@@ -161,6 +175,15 @@ public final class BlackwallWidgetProvider extends AppWidgetProvider {
         rv.setOnClickPendingIntent(R.id.bw_tile_vpn, piFw);
 
         mgr.updateAppWidget(appWidgetId, rv);
+    }
+
+    private static PendingIntent bridgePendingIntent(Context ctx, int reqCode, String bwAction) {
+        Intent bi = new Intent(ctx, BlackwallBridgeActivity.class)
+                .setAction("io.stambeto.cyberdeck2077.BW_BRIDGE_" + bwAction)
+                .putExtra(BlackwallBridgeActivity.EXTRA_ACTION, bwAction)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+        return PendingIntent.getActivity(ctx, reqCode, bi,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
     // =========================================================================

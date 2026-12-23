@@ -28,9 +28,10 @@ public final class SignalWidgetProvider extends AppWidgetProvider {
     static final String ACTION_DIAGNOSE = "io.stambeto.cyberdeck2077.SIGNAL_DIAGNOSE";
 
     private static final int COL_STABLE = 0xFF1DED83;
+    private static final double DAILY_BAR_SCALE_BYTES = 5.0 * 1024.0 * 1024.0 * 1024.0;
 
     @Override public void onUpdate(Context ctx, AppWidgetManager mgr, int[] ids) {
-        updateAll(ctx, mgr, ids, true);
+        updateAll(ctx, mgr, ids, true, goAsync());
     }
 
     @Override public void onAppWidgetOptionsChanged(Context ctx, AppWidgetManager mgr,
@@ -47,35 +48,63 @@ public final class SignalWidgetProvider extends AppWidgetProvider {
         int[] ids = mgr.getAppWidgetIds(new ComponentName(ctx, SignalWidgetProvider.class));
 
         if (ACTION_DIAGNOSE.equals(action)) {
-            updateAll(ctx, mgr, ids, false);
-            SignalDiagnosticsManager.runPingDiagnose(ctx, true, new Runnable() {
+            final Context appCtx = ctx.getApplicationContext();
+            final PendingResult pr = goAsync();
+            // Start ping FIRST so pinging=true is already set before rendering "PROBING // 8.8.8.8"
+            SignalDiagnosticsManager.runPingDiagnose(appCtx, true, new Runnable() {
                 @Override public void run() {
-                    AppWidgetManager m = AppWidgetManager.getInstance(ctx);
-                    updateAll(ctx, m, m.getAppWidgetIds(new ComponentName(ctx, SignalWidgetProvider.class)), false);
+                    try {
+                        AppWidgetManager m = AppWidgetManager.getInstance(appCtx);
+                        updateAll(appCtx, m, m.getAppWidgetIds(new ComponentName(appCtx, SignalWidgetProvider.class)), false);
+                    } finally {
+                        if (pr != null) {
+                            try { pr.finish(); } catch (Exception ignored) { }
+                        }
+                    }
                 }
             });
+            updateAll(ctx, mgr, ids, false);
         } else if ("io.stambeto.cyberdeck2077.REFRESH_ALL".equals(action)) {
             updateAll(ctx, mgr, ids, false);
         }
     }
 
     static void updateAll(final Context ctx, AppWidgetManager mgr, int[] ids, boolean triggerPing) {
-        if (ids == null || ids.length == 0) return;
-        SignalDiagnosticsManager.Snapshot snap = SignalDiagnosticsManager.readSnapshot(ctx);
-        for (int id : ids) {
-            updateOne(ctx, mgr, id, mgr.getAppWidgetOptions(id), snap);
+        updateAll(ctx, mgr, ids, triggerPing, null);
+    }
+
+    static void updateAll(final Context ctx, AppWidgetManager mgr, int[] ids,
+                          boolean triggerPing, final PendingResult pr) {
+        if (ids == null || ids.length == 0) {
+            if (pr != null) {
+                try { pr.finish(); } catch (Exception ignored) { }
+            }
+            return;
         }
+        final Context appCtx = ctx.getApplicationContext();
         if (triggerPing) {
-            SignalDiagnosticsManager.runPingDiagnose(ctx, false, new Runnable() {
+            SignalDiagnosticsManager.runPingDiagnose(appCtx, false, new Runnable() {
                 @Override public void run() {
-                    AppWidgetManager m = AppWidgetManager.getInstance(ctx);
-                    int[] cur = m.getAppWidgetIds(new ComponentName(ctx, SignalWidgetProvider.class));
-                    if (cur != null && cur.length > 0) {
-                        SignalDiagnosticsManager.Snapshot s2 = SignalDiagnosticsManager.readSnapshot(ctx);
-                        for (int id : cur) updateOne(ctx, m, id, m.getAppWidgetOptions(id), s2);
+                    try {
+                        AppWidgetManager m = AppWidgetManager.getInstance(appCtx);
+                        int[] cur = m.getAppWidgetIds(new ComponentName(appCtx, SignalWidgetProvider.class));
+                        if (cur != null && cur.length > 0) {
+                            SignalDiagnosticsManager.Snapshot s2 = SignalDiagnosticsManager.readSnapshot(appCtx);
+                            for (int id : cur) updateOne(appCtx, m, id, m.getAppWidgetOptions(id), s2);
+                        }
+                    } finally {
+                        if (pr != null) {
+                            try { pr.finish(); } catch (Exception ignored) { }
+                        }
                     }
                 }
             });
+        } else if (pr != null) {
+            try { pr.finish(); } catch (Exception ignored) { }
+        }
+        SignalDiagnosticsManager.Snapshot snap = SignalDiagnosticsManager.readSnapshot(ctx);
+        for (int id : ids) {
+            updateOne(ctx, mgr, id, mgr.getAppWidgetOptions(id), snap);
         }
     }
 
@@ -119,9 +148,7 @@ public final class SignalWidgetProvider extends AppWidgetProvider {
         RemoteViews rv = new RemoteViews(ctx.getPackageName(), layoutId);
         rv.setImageViewBitmap(R.id.img_signal_bg, bmp);
         rv.setOnClickPendingIntent(R.id.sig_zone_diag, piDiag);
-        if (!isStrip) {
-            rv.setOnClickPendingIntent(R.id.sig_zone_net, piNet);
-        }
+        rv.setOnClickPendingIntent(R.id.sig_zone_net, piNet);
         mgr.updateAppWidget(appWidgetId, rv);
     }
 
@@ -255,7 +282,7 @@ public final class SignalWidgetProvider extends AppWidgetProvider {
         p.setTypeface(CyberStyle.fontMedium(ctx));
         p.setTextSize(15.5f);
         p.setColor(0xFF9EB0C8);
-        c.drawText("DATA TODAY", dBarX0, row1Y, p);
+        c.drawText(s.dataIsWifi ? "WI-FI TODAY" : "MOBILE TODAY", dBarX0, row1Y, p);
 
         p.setTextAlign(Paint.Align.RIGHT);
         p.setTypeface(CyberStyle.fontBold(ctx));
@@ -265,20 +292,23 @@ public final class SignalWidgetProvider extends AppWidgetProvider {
         p.setTextAlign(Paint.Align.LEFT);
 
         float todayFrac = s.todayBytes > 0
-                ? Math.max(0.08f, Math.min(1f, (float) (s.todayBytes / (2.0 * 1024 * 1024 * 1024))))
+                ? Math.max(0.08f, Math.min(1f, (float) (s.todayBytes / DAILY_BAR_SCALE_BYTES)))
                 : 0f;
         drawRecessedBar(c, dBarX0, row1Y + 9f, dBarW, roomy ? 16f : 13f, todayFrac, CyberStyle.CYAN, false);
 
-        // Monthly Limit row
+        // Monthly Limit row (only apply Mobile Plan cap to Mobile data, never mislabel Wi-Fi against Mobile cap)
         float row2Y = dInnerTop + dInnerH * 0.65f;
         p.setTypeface(CyberStyle.fontMedium(ctx));
         p.setTextSize(14.5f);
         p.setColor(0xFF9EB0C8);
-        String monLbl = s.planGb > 0 ? ("MONTHLY LIMIT // " + s.planGb + " GB") : "DATA THIS MONTH";
+        boolean applyPlanCap = !s.dataIsWifi && s.planGb > 0;
+        String monLbl = s.dataIsWifi
+                ? "WI-FI THIS MONTH"
+                : (s.planGb > 0 ? ("MOBILE PLAN // " + s.planGb + " GB") : "MOBILE THIS MONTH");
         c.drawText(monLbl, dBarX0, row2Y, p);
 
         String monVal = SignalDiagnosticsManager.formatBytesShort(s.monthBytes)
-                + (s.planGb > 0 ? (" / " + s.planGb + " GB") : "");
+                + (applyPlanCap ? (" / " + s.planGb + " GB") : "");
         p.setTextAlign(Paint.Align.RIGHT);
         p.setTypeface(CyberStyle.fontBold(ctx));
         p.setTextSize(18f);
@@ -286,9 +316,9 @@ public final class SignalWidgetProvider extends AppWidgetProvider {
         c.drawText(monVal, dBarX1, row2Y + 21f, p);
         p.setTextAlign(Paint.Align.LEFT);
 
-        float monthFrac = (s.monthBytes > 0 && s.planGb > 0)
+        float monthFrac = (s.monthBytes > 0 && applyPlanCap)
                 ? Math.max(0.06f, Math.min(1f, (float) (s.monthBytes / (s.planGb * 1024.0 * 1024.0 * 1024.0))))
-                : (s.monthBytes > 0 ? 0.30f : 0f);
+                : (s.monthBytes > 0 ? Math.min(1f, (float) (s.monthBytes / (100.0 * 1024.0 * 1024.0 * 1024.0))) : 0f);
         drawRecessedBar(c, dBarX0, row2Y + 29f, dBarW, roomy ? 16f : 13f, monthFrac, CyberStyle.RED, true);
 
         // =====================================================================
@@ -418,7 +448,7 @@ public final class SignalWidgetProvider extends AppWidgetProvider {
         p.setTextSize(28f);
         p.setColor(CyberStyle.TEXT);
         c.drawText(SignalDiagnosticsManager.formatBytesShort(s.todayBytes), 762f, cy + 12f, p);
-        float todayFrac = s.todayBytes > 0 ? Math.min(1f, (float) (s.todayBytes / (5.0 * 1024 * 1024 * 1024))) : 0f;
+        float todayFrac = s.todayBytes > 0 ? Math.min(1f, (float) (s.todayBytes / DAILY_BAR_SCALE_BYTES)) : 0f;
         drawRecessedBar(c, 762f, cy + 20f, W - 792f, 11f, todayFrac, CyberStyle.CYAN, false);
 
         return bmp;
@@ -478,15 +508,14 @@ public final class SignalWidgetProvider extends AppWidgetProvider {
                 s.pingOk ? COL_STABLE : CyberStyle.TEXT, 5f);
 
         p.setTextAlign(Paint.Align.RIGHT);
-        p.setTextSize(27f);
+        p.setTextSize(26f);
         p.setColor(CyberStyle.CYAN);
-        String ratePair = SignalDiagnosticsManager.formatRateValue(s.downKbps) + " / "
-                + SignalDiagnosticsManager.formatRateValue(s.upKbps);
-        c.drawText(ratePair, W - 30f, r2Y + 34f, p);
+        String[] pair = SignalDiagnosticsManager.formatTileRatePair(s.downKbps, s.upKbps);
+        c.drawText(pair[0], W - 30f, r2Y + 34f, p);
         p.setTypeface(CyberStyle.fontMedium(ctx));
         p.setTextSize(15.5f);
         p.setColor(0xFF9EB0C8);
-        c.drawText(SignalDiagnosticsManager.formatRateUnit(Math.max(s.downKbps, s.upKbps)), W - 30f, r2Y + 56f, p);
+        c.drawText(pair[1], W - 30f, r2Y + 56f, p);
         p.setTextAlign(Paint.Align.LEFT);
 
         // Data Today Bar
@@ -503,7 +532,7 @@ public final class SignalWidgetProvider extends AppWidgetProvider {
         c.drawText(SignalDiagnosticsManager.formatBytesShort(s.todayBytes), W - 30f, barLabelY, p);
         p.setTextAlign(Paint.Align.LEFT);
 
-        float todayFrac = s.todayBytes > 0 ? Math.min(1f, (float) (s.todayBytes / (5.0 * 1024 * 1024 * 1024))) : 0f;
+        float todayFrac = s.todayBytes > 0 ? Math.min(1f, (float) (s.todayBytes / DAILY_BAR_SCALE_BYTES)) : 0f;
         drawRecessedBar(c, 30f, barLabelY + 12f, W - 60f, 16f, todayFrac, CyberStyle.CYAN, false);
 
         // Footer

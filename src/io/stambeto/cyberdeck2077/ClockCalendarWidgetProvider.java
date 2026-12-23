@@ -15,6 +15,7 @@ import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.os.Bundle;
+import android.text.format.DateFormat;
 import android.widget.RemoteViews;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
@@ -30,6 +31,7 @@ public class ClockCalendarWidgetProvider extends AppWidgetProvider {
     static final String ACTION_CAL_NEXT  = "io.stambeto.cyberdeck2077.CAL_NEXT_MONTH";
     static final String ACTION_CAL_TODAY = "io.stambeto.cyberdeck2077.CAL_TODAY_MONTH";
     private static final String KEY_MONTH_OFFSET = "cal_month_offset";
+    private static long lastAuxTickRefreshMs = 0L;
 
     @Override
     public void onUpdate(Context ctx, AppWidgetManager mgr, int[] ids) {
@@ -62,6 +64,17 @@ public class ClockCalendarWidgetProvider extends AppWidgetProvider {
                     mgr.getAppWidgetIds(new ComponentName(ctx, AnalogWatchWidgetProvider.class)));
             OrbitalWorldWidgetProvider.updateAll(ctx, mgr,
                     mgr.getAppWidgetIds(new ComponentName(ctx, OrbitalWorldWidgetProvider.class)));
+            long now = System.currentTimeMillis();
+            if (now - lastAuxTickRefreshMs >= 180_000L) {
+                lastAuxTickRefreshMs = now;
+                AirPodsWidgetProvider.updateAll(ctx, mgr,
+                        mgr.getAppWidgetIds(new ComponentName(ctx, AirPodsWidgetProvider.class)));
+                NeuralLoadWidgetProvider.updateAll(ctx, mgr,
+                        mgr.getAppWidgetIds(new ComponentName(ctx, NeuralLoadWidgetProvider.class)));
+                TelemetryWidgetProvider.updateAll(ctx, mgr,
+                        mgr.getAppWidgetIds(new ComponentName(ctx, TelemetryWidgetProvider.class)));
+            }
+            ClockTickScheduler.scheduleNextMinuteIfInteractive(ctx);
             return;
         } else if (!"io.stambeto.cyberdeck2077.REFRESH_ALL".equals(act)
                 && !Intent.ACTION_TIME_CHANGED.equals(act)
@@ -89,11 +102,23 @@ public class ClockCalendarWidgetProvider extends AppWidgetProvider {
         PendingIntent clockPi = PendingIntent.getActivity(ctx, 101, clockIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
-        Intent calIntent = clockIntent;
+        Intent calIntent = null;
         try {
-            Intent gcal = ctx.getPackageManager().getLaunchIntentForPackage("com.google.android.calendar");
-            if (gcal != null) calIntent = gcal;
+            calIntent = ctx.getPackageManager().getLaunchIntentForPackage("com.google.android.calendar");
         } catch (Exception ignored) { }
+        if (calIntent == null) {
+            Intent catCal = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR);
+            if (catCal.resolveActivity(ctx.getPackageManager()) != null) {
+                calIntent = catCal;
+            }
+        }
+        if (calIntent == null) {
+            calIntent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("content://com.android.calendar/time/"));
+            if (calIntent.resolveActivity(ctx.getPackageManager()) == null) {
+                calIntent = new Intent(ctx, MainActivity.class);
+            }
+        }
+        calIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent calPi = PendingIntent.getActivity(ctx, 105, calIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
@@ -145,7 +170,7 @@ public class ClockCalendarWidgetProvider extends AppWidgetProvider {
         CyberStyle.drawHudPanelMk2(c, W, H, 5.5f, 22f);
 
         Calendar nowCal = Calendar.getInstance();
-        String utcTag = formatUtcOffset(nowCal.getTimeInMillis());
+        String utcTag = CyberStyle.formatUtcOffset(nowCal.getTimeInMillis());
 
         // 2. Clean Kiroshi Header (well inside asymmetric 45° chamfer; dropped crowded top micro-label)
         drawMk2Header(ctx, c, W, 56f, 70f,
@@ -160,9 +185,18 @@ public class ClockCalendarWidgetProvider extends AppWidgetProvider {
         drawCenterSpine(c, 502f, bodyTop + 4f, bodyBot - 4f);
 
         // =====================================================================
-        // LEFT HALF: LIVE DIGITAL CLOCK + 24H BADGE + DATE + LIVE CHRONO BAR
+        // LEFT HALF: LIVE DIGITAL CLOCK + 24H/AM/PM BADGE + DATE + LIVE CHRONO BAR
         // =====================================================================
-        String timeStr = new SimpleDateFormat("HH:mm", Locale.US).format(nowCal.getTime());
+        boolean is24h = DateFormat.is24HourFormat(ctx);
+        String timeStr;
+        String formatBadge;
+        if (is24h) {
+            timeStr = new SimpleDateFormat("HH:mm", Locale.US).format(nowCal.getTime());
+            formatBadge = "24H";
+        } else {
+            timeStr = new SimpleDateFormat("hh:mm", Locale.US).format(nowCal.getTime());
+            formatBadge = nowCal.get(Calendar.HOUR_OF_DAY) >= 12 ? "PM" : "AM";
+        }
         String dateStr = new SimpleDateFormat("EEE // dd MMM yyyy", Locale.US)
                 .format(nowCal.getTime()).toUpperCase(Locale.US);
 
@@ -182,7 +216,7 @@ public class ClockCalendarWidgetProvider extends AppWidgetProvider {
         // Dual-pass luminous cyan-white neon bloom behind crisp white clock digits (Picture 06 glow)
         drawNeonText(c, timeStr, clkX, clkBaseY, clkP, CyberStyle.TEXT, CyberStyle.CYAN, 22f, 10f, 130, 155);
 
-        // Glowing Cyan "24H" pill badge right beside top-right of the clock digits
+        // Glowing Cyan "24H" / "AM" / "PM" pill badge right beside top-right of the clock digits
         float clkRight = clkX + clkP.measureText(timeStr);
         float badgeX0 = Math.min(424f, clkRight + 12f);
         float badgeY0 = clkBaseY - clkSz * 0.68f;
@@ -200,7 +234,7 @@ public class ClockCalendarWidgetProvider extends AppWidgetProvider {
         bp.setTextSize(19f);
         bp.setTextAlign(Paint.Align.CENTER);
         bp.setColor(0xFF040912);
-        c.drawText("24H", badgeRect.centerX(), badgeRect.centerY() + 7f, bp);
+        c.drawText(formatBadge, badgeRect.centerX(), badgeRect.centerY() + 7f, bp);
 
         // Glowing Cyan date line + NC-STAMP micro subline
         Paint dateP = new Paint(Paint.ANTI_ALIAS_FLAG);

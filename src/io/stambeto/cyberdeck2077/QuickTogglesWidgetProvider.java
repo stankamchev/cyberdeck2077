@@ -129,9 +129,8 @@ public final class QuickTogglesWidgetProvider extends AppWidgetProvider {
     static void toggleFocusDnd(Context ctx) {
         try {
             NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-            if (nm == null) return;
-            if (!nm.isNotificationPolicyAccessGranted()) {
-                launchBridge(ctx, QuickToggleBridgeActivity.TARGET_FOCUS);
+            if (nm == null || !nm.isNotificationPolicyAccessGranted()) {
+                // PendingIntent is re-bound to QuickToggleBridgeActivity on next updateAll() — avoid BAL startActivity from BroadcastReceiver
                 return;
             }
             boolean currentlyOn = isFocusDndOn(ctx);
@@ -142,7 +141,7 @@ public final class QuickTogglesWidgetProvider extends AppWidgetProvider {
     }
 
     private static void openWifiPanel(Context ctx) {
-        launchBridge(ctx, QuickToggleBridgeActivity.TARGET_UPLINK);
+        // Bound directly to QuickToggleBridgeActivity via PendingIntent.getActivity()
     }
 
     private static boolean hasSecureSettingsPermission(Context ctx) {
@@ -151,30 +150,21 @@ public final class QuickTogglesWidgetProvider extends AppWidgetProvider {
     }
 
     private static void toggleOrOpenLocation(Context ctx) {
-        if (hasSecureSettingsPermission(ctx)) {
-            try {
-                boolean currentlyOn = isLocationEnabled(ctx);
-                int nextMode = currentlyOn ? Settings.Secure.LOCATION_MODE_OFF : Settings.Secure.LOCATION_MODE_HIGH_ACCURACY;
-                Settings.Secure.putInt(ctx.getContentResolver(), Settings.Secure.LOCATION_MODE, nextMode);
-                final Context appCtx = ctx.getApplicationContext();
-                new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
-                    @Override public void run() {
-                        appCtx.sendBroadcast(new Intent(appCtx, SectorMapWidgetProvider.class)
-                                .setAction(SectorStore.ACTION_REFRESH));
-                    }
-                }, 250L);
-                return;
-            } catch (Exception ignored) { }
+        if (!hasSecureSettingsPermission(ctx)) {
+            // Bound directly to QuickToggleBridgeActivity via PendingIntent.getActivity() when permission is absent
+            return;
         }
-        launchBridge(ctx, QuickToggleBridgeActivity.TARGET_LOCATION);
-    }
-
-    private static void launchBridge(Context ctx, String target) {
-        Intent i = new Intent(ctx, QuickToggleBridgeActivity.class)
-                .putExtra(QuickToggleBridgeActivity.EXTRA_TARGET, target);
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
         try {
-            ctx.startActivity(i);
+            boolean currentlyOn = isLocationEnabled(ctx);
+            int nextMode = currentlyOn ? Settings.Secure.LOCATION_MODE_OFF : Settings.Secure.LOCATION_MODE_HIGH_ACCURACY;
+            Settings.Secure.putInt(ctx.getContentResolver(), Settings.Secure.LOCATION_MODE, nextMode);
+            final Context appCtx = ctx.getApplicationContext();
+            new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+                @Override public void run() {
+                    appCtx.sendBroadcast(new Intent(appCtx, SectorMapWidgetProvider.class)
+                            .setAction(SectorStore.ACTION_REFRESH));
+                }
+            }, 250L);
         } catch (Exception ignored) { }
     }
 
@@ -255,11 +245,8 @@ public final class QuickTogglesWidgetProvider extends AppWidgetProvider {
                 }
             }
         } catch (Exception ignored) { }
-        try {
-            return Settings.Global.getInt(ctx.getContentResolver(), "mobile_data", 0) == 1;
-        } catch (Exception e) {
-            return false;
-        }
+        // Strictly trust active/available TRANSPORT_CELLULAR networks (never raw mobile_data toggle when offline)
+        return false;
     }
 
     private static boolean isLocationEnabled(Context ctx) {
@@ -361,10 +348,10 @@ public final class QuickTogglesWidgetProvider extends AppWidgetProvider {
                 "FOCUS", "DND MODE", focusOn ? "MUTE // ACTIVE" : "MUTE // READY",
                 focusOn, 1);
 
-        String netTitle = (wifiConn || wifiOn) ? "WI-FI" : (cellConn ? "5G NET" : "NET");
-        String netSub = (wifiConn || wifiOn) ? "NET // UPLINK" : (cellConn ? "MOBILE // 5G" : "NET // UPLINK");
+        String netTitle = (wifiConn || wifiOn) ? "WI-FI" : (cellConn ? "MOBILE" : "NET");
+        String netSub = (wifiConn || wifiOn) ? "NET // UPLINK" : (cellConn ? "CELL // DATA" : "NET // UPLINK");
         String netFooter = wifiConn ? "WIFI // LOCKED"
-                : (wifiOn ? "WIFI // SCAN" : (cellConn ? "5G // ACTIVE" : "NET // OFFLINE"));
+                : (wifiOn ? "WIFI // SCAN" : (cellConn ? "CELL // ACTIVE" : "NET // OFFLINE"));
         drawModuleCardMk2(ctx, c, 504f, cardsTop, 726f, cardsBot,
                 netTitle, netSub, netFooter,
                 netOn, (wifiConn || wifiOn) ? 4 : 2);

@@ -32,6 +32,7 @@ public final class QrShardConfigActivity extends Activity {
     private Button hide15Btn;
     private EditText ssidInput;
     private EditText passInput;
+    private LinearLayout passRow;
     private TextView feedback;
     private LinearLayout shardList;
 
@@ -190,7 +191,7 @@ public final class QrShardConfigActivity extends Activity {
         form.addView(ssidInput, sLp);
 
         // Password + Show/Hide toggle
-        LinearLayout passRow = new LinearLayout(this);
+        passRow = new LinearLayout(this);
         passRow.setOrientation(LinearLayout.HORIZONTAL);
         passRow.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams pLp = new LinearLayout.LayoutParams(-1, -2);
@@ -353,7 +354,9 @@ public final class QrShardConfigActivity extends Activity {
         boolean isWpa = QrShardStore.SEC_WPA.equals(selectedSec);
         styleChoice(secWpaBtn, isWpa, CyberStyle.CYAN);
         styleChoice(secOpenBtn, !isWpa, CyberStyle.CYAN);
-        passInput.setVisibility(isWpa ? View.VISIBLE : View.GONE);
+        if (passRow != null) {
+            passRow.setVisibility(isWpa ? View.VISIBLE : View.GONE);
+        }
 
         styleChoice(hideOffBtn, selectedHideMin == 0, CyberStyle.CYAN);
         styleChoice(hide1Btn, selectedHideMin == 1, CyberStyle.RED);

@@ -9,4 +9,14 @@
         android:layout_height="match_parent"
         android:scaleType="fitCenter"
         android:contentDescription="Sector weather HUD" />
+    <TextView
+        android:id="@+id/txt_weather_fallback"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:background="#F2080B12"
+        android:text="ERR // SYNC LOST — TAP TO RETRY"
+        android:textColor="#EBF4FA"
+        android:textSize="14sp"
+        android:visibility="gone" />
 </FrameLayout>

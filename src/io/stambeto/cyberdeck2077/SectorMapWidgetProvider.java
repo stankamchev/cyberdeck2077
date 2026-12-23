@@ -24,16 +24,21 @@ import android.location.Location;
 import android.location.LocationManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.widget.RemoteViews;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Adaptive 2x2 -> 4x2 Cyberpunk 2077 tactical sector minimap widget with live GPS, OSRM routes & Google Maps launch. */
 public final class SectorMapWidgetProvider extends AppWidgetProvider {
     private static final ExecutorService EXEC = Executors.newSingleThreadExecutor();
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static final long GO_ASYNC_TIMEOUT_MS = 7500L;
     private static final Object CACHE_LOCK = new Object();
     private static final String CACHE_FILE = "sector_map_tiles.png";
     private static final String CACHE_TMP_FILE = "sector_map_tiles.tmp";
@@ -53,13 +58,13 @@ public final class SectorMapWidgetProvider extends AppWidgetProvider {
     }
 
     @Override public void onUpdate(Context ctx, AppWidgetManager mgr, int[] ids) {
-        updateAll(ctx, mgr, ids, true, null);
+        updateAll(ctx, mgr, ids, true, goAsync());
     }
 
     @Override public void onAppWidgetOptionsChanged(Context ctx, AppWidgetManager mgr,
                                                     int appWidgetId, Bundle newOptions) {
         super.onAppWidgetOptionsChanged(ctx, mgr, appWidgetId, newOptions);
-        updateAll(ctx, mgr, new int[]{appWidgetId}, true, null);
+        updateAll(ctx, mgr, new int[]{appWidgetId}, true, goAsync());
     }
 
     @Override public void onReceive(Context ctx, Intent intent) {
@@ -74,8 +79,6 @@ public final class SectorMapWidgetProvider extends AppWidgetProvider {
                 SectorStore.cycleActiveWaypoint(ctx);
             }
             updateAll(ctx, mgr, ids, true, goAsync());
-        } else if (SectorStore.ACTION_NAVIGATE.equals(action)) {
-            launchGoogleMaps(ctx);
         } else if (SectorStore.ACTION_REFRESH.equals(action)
                 || "io.stambeto.cyberdeck2077.REFRESH_ALL".equals(action)
                 || LocationManager.MODE_CHANGED_ACTION.equals(action)) {
@@ -157,15 +160,26 @@ public final class SectorMapWidgetProvider extends AppWidgetProvider {
         }
 
         final Context appCtx = ctx.getApplicationContext();
+        final AtomicBoolean finished = new AtomicBoolean(false);
+        final Runnable finishOnce = new Runnable() {
+            @Override public void run() {
+                if (pending != null && finished.compareAndSet(false, true)) {
+                    try { pending.finish(); } catch (Exception ignored) { }
+                }
+            }
+        };
+        if (pending != null) {
+            MAIN.postDelayed(finishOnce, GO_ASYNC_TIMEOUT_MS);
+        }
+
         EXEC.execute(new Runnable() {
             @Override public void run() {
                 try {
                     refreshDataAndRedraw(appCtx, ids);
                 } catch (Exception ignored) {
                 } finally {
-                    if (pending != null) {
-                        try { pending.finish(); } catch (Exception ignored) { }
-                    }
+                    MAIN.removeCallbacks(finishOnce);
+                    finishOnce.run();
                 }
             }
         });
@@ -305,8 +319,10 @@ public final class SectorMapWidgetProvider extends AppWidgetProvider {
         PendingIntent cyclePi = PendingIntent.getBroadcast(ctx, 3041, cycle,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
-        Intent nav = new Intent(ctx, SectorMapWidgetProvider.class).setAction(SectorStore.ACTION_NAVIGATE);
-        PendingIntent navPi = PendingIntent.getBroadcast(ctx, 3042, nav,
+        Intent nav = new Intent(ctx, SectorNavLaunchActivity.class)
+                .setAction(SectorStore.ACTION_NAVIGATE)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+        PendingIntent navPi = PendingIntent.getActivity(ctx, 3042, nav,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
         RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.widget_sector);

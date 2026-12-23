@@ -156,6 +156,19 @@ public final class CyberStyle {
         return "LOCAL";
     }
 
+    /** Formats local UTC offset cleanly, preserving half-hour and 45-min zones (e.g. UTC+05:30, UTC+05:45). */
+    public static String formatUtcOffset(long utcMs) {
+        int offMin = java.util.TimeZone.getDefault().getOffset(utcMs) / 60000;
+        String sign = offMin >= 0 ? "+" : "-";
+        int absMin = Math.abs(offMin);
+        int h = absMin / 60;
+        int m = absMin % 60;
+        if (m == 0) {
+            return String.format(java.util.Locale.US, "UTC%s%02d", sign, h);
+        }
+        return String.format(java.util.Locale.US, "UTC%s%02d:%02d", sign, h, m);
+    }
+
     /** Dynamic short hardware model (e.g. A059, PIXEL 9, S24 ULTRA) for Vitals/Steps headers. */
     public static String deviceCode() {
         String m = Build.MODEL == null ? "DECK" : Build.MODEL.trim().toUpperCase();

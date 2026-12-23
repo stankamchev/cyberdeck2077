@@ -1,0 +1,49 @@
+{
+  "governance": {
+    "widget_id": "wx-mk3-v3",
+    "current_stage": "STAGE_4_QA_R2",
+    "founder_approval_status": "APPROVED",
+    "approved_at_utc": "2026-12-23T14:35:47Z",
+    "qa_round": 2,
+    "active_owner": "cyber-qa",
+    "last_handoff_id": "WX-MK3-V3-S4-R2-ENGINEER2QA"
+  },
+  "design": {
+    "spec_path": "workspace/widgets/wx-mk3-v3/01-design-spec.md",
+    "archetype": "D \u2014 Cached Telemetry & Weather Feeds",
+    "grid_sizes": [
+      "compact 250\u2013299\u00d7120\u2013149dp",
+      "standard 270\u2013349\u00d7135\u2013184dp",
+      "wide 350\u2013440\u00d7185\u2013280dp",
+      "targetCell 4\u00d72"
+    ],
+    "estimated_bitmap_bytes": 985600,
+    "behavioral_bullets_count": 9,
+    "status": "COMPLETE"
+  },
+  "engineering": {
+    "branch_name": "main",
+    "commit_sha": null,
+    "files_changed": [
+      "src/io/stambeto/cyberdeck2077/WeatherWidgetProvider.java",
+      "res/xml/widget_weather_info.xml",
+      "res/layout/widget_weather.xml",
+      "AndroidManifest.xml",
+      "src/io/stambeto/cyberdeck2077/BootAndRefreshReceiver.java"
+    ],
+    "build_passed": true,
+    "apk_verified": true,
+    "handoff_path": "workspace/widgets/wx-mk3-v3/03-eng-handoff-r1.md",
+    "status": "COMPLETE"
+  },
+  "qa": {
+    "round": 2,
+    "report_path": "workspace/widgets/wx-mk3-v3/04-qa-report-r2.md",
+    "verdict": "FAIL",
+    "battery_gate": "FAIL",
+    "memory_gate": "FAIL",
+    "open_bugs_critical": 0,
+    "open_bugs_high": 0,
+    "status": "COMPLETE"
+  }
+}

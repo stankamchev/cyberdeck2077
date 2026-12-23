@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider;
 import android.bluetooth.BluetoothA2dp;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothProfile;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -18,6 +19,8 @@ import android.graphics.Path;
 import android.graphics.RectF;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.util.SizeF;
 import android.widget.RemoteViews;
@@ -39,10 +42,10 @@ public final class AirPodsWidgetProvider extends AppWidgetProvider {
     static final String ACTION_VOL_UP    = "io.stambeto.cyberdeck2077.AIRPODS_VOL_UP";
 
     private static final int COL_SAFE = 0xFF1DED83;
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     @Override public void onUpdate(Context ctx, AppWidgetManager mgr, int[] ids) {
         updateAll(ctx, mgr, ids);
-        triggerScanAndRefresh(ctx);
     }
 
     @Override public void onAppWidgetOptionsChanged(Context ctx, AppWidgetManager mgr,
@@ -53,27 +56,34 @@ public final class AirPodsWidgetProvider extends AppWidgetProvider {
     }
 
     @Override public void onReceive(final Context ctx, Intent intent) {
-        super.onReceive(ctx, intent);
         String action = intent == null ? null : intent.getAction();
         AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
         int[] ids = mgr.getAppWidgetIds(new ComponentName(ctx, AirPodsWidgetProvider.class));
+
+        if (AppWidgetManager.ACTION_APPWIDGET_UPDATE.equals(action)) {
+            super.onReceive(ctx, intent);
+            if (ids != null && ids.length > 0) {
+                triggerScanAndRefresh(ctx, goAsync());
+            }
+            return;
+        }
+        super.onReceive(ctx, intent);
 
         if (AirPodsManager.ACTION_BT_BATTERY_CHANGED.equals(action)) {
             AirPodsManager.handleSystemBatteryBroadcast(ctx, intent);
             updateAll(ctx, mgr, ids);
         } else if (ACTION_SCAN.equals(action)) {
             if (!AirPodsManager.hasBluetoothPermissions(ctx)) {
-                ctx.startActivity(new Intent(ctx, WidgetDetailActivity.class)
-                        .putExtra(WidgetDetailActivity.EXTRA_WIDGET_ID, "buds")
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                updateAll(ctx, mgr, ids);
                 return;
             }
             updateAll(ctx, mgr, ids);
-            triggerScanAndRefresh(ctx);
+            triggerScanAndRefresh(ctx, goAsync());
         } else if (ACTION_PRIMARY.equals(action)) {
             AirPodsManager.State st = AirPodsManager.readState(ctx);
             if (st.protocol == AirPodsManager.PROTO_NOTHING_CMF && st.connected) {
-                AirPodsManager.cycleNothingAncMode(ctx, refreshRunnable(ctx));
+                PendingResult pr = goAsync();
+                AirPodsManager.cycleNothingAncMode(ctx, refreshRunnable(ctx, pr));
                 updateAll(ctx, mgr, ids);
             } else {
                 AirPodsManager.togglePlayPause(ctx);
@@ -82,7 +92,8 @@ public final class AirPodsWidgetProvider extends AppWidgetProvider {
         } else if (ACTION_MODE_ANC.equals(action)) {
             AirPodsManager.State st = AirPodsManager.readState(ctx);
             if (st.protocol == AirPodsManager.PROTO_NOTHING_CMF && st.connected) {
-                AirPodsManager.requestListeningMode(ctx, AirPodsManager.MODE_ANC, refreshRunnable(ctx));
+                PendingResult pr = goAsync();
+                AirPodsManager.requestListeningMode(ctx, AirPodsManager.MODE_ANC, refreshRunnable(ctx, pr));
             } else {
                 AirPodsManager.adjustVolume(ctx, -1);
             }
@@ -90,7 +101,8 @@ public final class AirPodsWidgetProvider extends AppWidgetProvider {
         } else if (ACTION_MODE_AMB.equals(action)) {
             AirPodsManager.State st = AirPodsManager.readState(ctx);
             if (st.protocol == AirPodsManager.PROTO_NOTHING_CMF && st.connected) {
-                AirPodsManager.requestListeningMode(ctx, AirPodsManager.MODE_TRANSPARENCY, refreshRunnable(ctx));
+                PendingResult pr = goAsync();
+                AirPodsManager.requestListeningMode(ctx, AirPodsManager.MODE_TRANSPARENCY, refreshRunnable(ctx, pr));
             } else {
                 AirPodsManager.togglePlayPause(ctx);
             }
@@ -98,7 +110,8 @@ public final class AirPodsWidgetProvider extends AppWidgetProvider {
         } else if (ACTION_MODE_OFF.equals(action)) {
             AirPodsManager.State st = AirPodsManager.readState(ctx);
             if (st.protocol == AirPodsManager.PROTO_NOTHING_CMF && st.connected) {
-                AirPodsManager.requestListeningMode(ctx, AirPodsManager.MODE_OFF, refreshRunnable(ctx));
+                PendingResult pr = goAsync();
+                AirPodsManager.requestListeningMode(ctx, AirPodsManager.MODE_OFF, refreshRunnable(ctx, pr));
             } else {
                 AirPodsManager.adjustVolume(ctx, 1);
             }
@@ -109,31 +122,64 @@ public final class AirPodsWidgetProvider extends AppWidgetProvider {
         } else if (ACTION_VOL_UP.equals(action)) {
             AirPodsManager.adjustVolume(ctx, 1);
             updateAll(ctx, mgr, ids);
-        } else if ("io.stambeto.cyberdeck2077.REFRESH_ALL".equals(action)
-                || BluetoothDevice.ACTION_ACL_CONNECTED.equals(action)
+        } else if ("io.stambeto.cyberdeck2077.REFRESH_ALL".equals(action)) {
+            updateAll(ctx, mgr, ids);
+        } else if (BluetoothDevice.ACTION_ACL_CONNECTED.equals(action)
                 || BluetoothDevice.ACTION_ACL_DISCONNECTED.equals(action)
                 || BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED.equals(action)
                 || BluetoothAdapter.ACTION_STATE_CHANGED.equals(action)) {
+            boolean disconnected = AirPodsManager.handleConnectionBroadcast(ctx, intent);
             updateAll(ctx, mgr, ids);
-            if (BluetoothDevice.ACTION_ACL_CONNECTED.equals(action)
-                    || BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED.equals(action)) {
-                triggerScanAndRefresh(ctx);
+            if (disconnected) {
+                scheduleDelayedRecheck(ctx, goAsync(), 1500L);
+            } else if (BluetoothDevice.ACTION_ACL_CONNECTED.equals(action)
+                    || (BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED.equals(action)
+                        && intent.getIntExtra(BluetoothProfile.EXTRA_STATE, -1) == BluetoothProfile.STATE_CONNECTED)) {
+                triggerScanAndRefresh(ctx, goAsync());
             }
         }
     }
 
-    private static Runnable refreshRunnable(final Context ctx) {
+    private static void scheduleDelayedRecheck(final Context ctx, final PendingResult pr, long delayMs) {
+        final Context app = ctx.getApplicationContext();
+        MAIN.postDelayed(new Runnable() {
+            @Override public void run() {
+                try {
+                    AirPodsManager.State st = AirPodsManager.readState(app);
+                    if (!st.connected) AirPodsManager.clearPersistedBattery(app);
+                    AppWidgetManager m = AppWidgetManager.getInstance(app);
+                    updateAll(app, m, m.getAppWidgetIds(new ComponentName(app, AirPodsWidgetProvider.class)));
+                } finally {
+                    if (pr != null) {
+                        try { pr.finish(); } catch (Exception ignored) { }
+                    }
+                }
+            }
+        }, delayMs);
+    }
+
+    private static Runnable refreshRunnable(final Context ctx, final PendingResult pr) {
         final Context app = ctx.getApplicationContext();
         return new Runnable() {
             @Override public void run() {
-                AppWidgetManager m = AppWidgetManager.getInstance(app);
-                updateAll(app, m, m.getAppWidgetIds(new ComponentName(app, AirPodsWidgetProvider.class)));
+                try {
+                    AppWidgetManager m = AppWidgetManager.getInstance(app);
+                    updateAll(app, m, m.getAppWidgetIds(new ComponentName(app, AirPodsWidgetProvider.class)));
+                } finally {
+                    if (pr != null) {
+                        try { pr.finish(); } catch (Exception ignored) { }
+                    }
+                }
             }
         };
     }
 
     static void triggerScanAndRefresh(final Context ctx) {
-        AirPodsManager.triggerBleScan(ctx.getApplicationContext(), refreshRunnable(ctx));
+        triggerScanAndRefresh(ctx, null);
+    }
+
+    static void triggerScanAndRefresh(final Context ctx, final PendingResult pr) {
+        AirPodsManager.triggerBleScan(ctx.getApplicationContext(), refreshRunnable(ctx, pr));
     }
 
     static void updateAll(Context ctx, AppWidgetManager mgr, int[] ids) {
@@ -161,9 +207,11 @@ public final class AirPodsWidgetProvider extends AppWidgetProvider {
         PendingIntent piBt = PendingIntent.getActivity(ctx, 1500, btIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
-        PendingIntent piScan = PendingIntent.getBroadcast(ctx, 1501,
-                new Intent(ctx, AirPodsWidgetProvider.class).setAction(ACTION_SCAN),
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent piScan = st.btPermissionGranted
+                ? PendingIntent.getBroadcast(ctx, 1501,
+                    new Intent(ctx, AirPodsWidgetProvider.class).setAction(ACTION_SCAN),
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)
+                : piBt;
         PendingIntent piPrimary = PendingIntent.getBroadcast(ctx, 1502,
                 new Intent(ctx, AirPodsWidgetProvider.class).setAction(ACTION_PRIMARY),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -322,11 +370,11 @@ public final class AirPodsWidgetProvider extends AppWidgetProvider {
             drawMk2Gauge(ctx, c, cx0, ringCy, ringR, "BATTERY",
                     bat < 0 ? "--%" : (bat + "%"),
                     bat < 0 ? 0f : (bat / 100f),
-                    CyberStyle.CYAN, true);
+                    CyberStyle.CYAN, st.connected && bat >= 0);
             drawMk2Gauge(ctx, c, cx1, ringCy, ringR, "VOLUME",
                     st.volumePct + "%",
                     st.volumePct / 100f,
-                    CyberStyle.RED, true);
+                    CyberStyle.RED, st.connected);
             drawMk2Gauge(ctx, c, cx2, ringCy, ringR, "LINK",
                     st.connected ? "ON" : "OFF",
                     st.connected ? 1f : 0f,

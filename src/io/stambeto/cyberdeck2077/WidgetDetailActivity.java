@@ -224,7 +224,10 @@ public final class WidgetDetailActivity extends Activity {
                 }
                 CyberStyle.setCallsign(WidgetDetailActivity.this, val);
                 WidgetRegistry.refreshWidget(WidgetDetailActivity.this, entry);
-                showFeedback("Banner updated to: " + CyberStyle.callsign(WidgetDetailActivity.this), CyberStyle.CYAN);
+                AppWidgetManager mgr = AppWidgetManager.getInstance(WidgetDetailActivity.this);
+                SearchBarWidgetProvider.updateAll(WidgetDetailActivity.this, mgr,
+                        mgr.getAppWidgetIds(new ComponentName(WidgetDetailActivity.this, SearchBarWidgetProvider.class)));
+                showFeedback("Banner & Search Bar updated to: " + CyberStyle.callsign(WidgetDetailActivity.this), CyberStyle.CYAN);
             }
         });
         LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(-1, dp(44));
@@ -321,6 +324,8 @@ public final class WidgetDetailActivity extends Activity {
         WeatherWidgetProvider.updateAll(this, mgr, mgr.getAppWidgetIds(new ComponentName(this, WeatherWidgetProvider.class)), true);
         ClockCalendarWidgetProvider.updateAll(this, mgr, mgr.getAppWidgetIds(new ComponentName(this, ClockCalendarWidgetProvider.class)));
         SignalWidgetProvider.updateAll(this, mgr, mgr.getAppWidgetIds(new ComponentName(this, SignalWidgetProvider.class)), false);
+        SearchBarWidgetProvider.updateAll(this, mgr, mgr.getAppWidgetIds(new ComponentName(this, SearchBarWidgetProvider.class)));
+        OrbitalWorldWidgetProvider.updateAll(this, mgr, mgr.getAppWidgetIds(new ComponentName(this, OrbitalWorldWidgetProvider.class)));
     }
 
     private void buildBlackwallControls() {
@@ -542,20 +547,37 @@ public final class WidgetDetailActivity extends Activity {
 
     private void applyAuditFix(String id) {
         if ("stealth".equals(id)) {
-            BlackwallManager.setStealthEnabled(this, true);
-            showFeedback("GPS, Wi-Fi scan, and BLE beacon scanning cut off!", CyberStyle.CYAN);
+            if (BlackwallManager.setStealthEnabled(this, true)) {
+                showFeedback("GPS, Wi-Fi scan, and BLE beacon scanning cut off!", CyberStyle.CYAN);
+            } else {
+                showFeedback("ADB WRITE_SECURE_SETTINGS needed — opening Location settings.", CyberStyle.RED);
+                BlackwallManager.openSettingsFallback(this, Settings.ACTION_LOCATION_SOURCE_SETTINGS);
+            }
         } else if ("dns".equals(id)) {
-            BlackwallManager.setPrivateDnsShield(this, true);
-            showFeedback("Threat-blocking DNS ICE enabled!", CyberStyle.CYAN);
+            if (BlackwallManager.setPrivateDnsShield(this, true)) {
+                showFeedback("Threat-blocking DNS ICE enabled!", CyberStyle.CYAN);
+            } else {
+                showFeedback("ADB WRITE_SECURE_SETTINGS needed — opening Network settings.", CyberStyle.RED);
+                BlackwallManager.openSettingsFallback(this, Settings.ACTION_WIRELESS_SETTINGS);
+            }
         } else if ("timeout".equals(id)) {
-            BlackwallManager.fixScreenTimeout30s(this);
-            showFeedback("Screen auto-lock tightened to 30 seconds.", CyberStyle.CYAN);
+            if (BlackwallManager.fixScreenTimeout30s(this)) {
+                showFeedback("Screen auto-lock tightened to 30 seconds.", CyberStyle.CYAN);
+            } else {
+                showFeedback("Write Settings permission needed — opening Display settings.", CyberStyle.RED);
+                BlackwallManager.openSettingsFallback(this, Settings.ACTION_DISPLAY_SETTINGS);
+            }
         } else if ("notifs".equals(id)) {
-            BlackwallManager.fixHideLockNotifs(this);
-            showFeedback("Lock-screen sensitive notifications & 2FA codes hidden.", CyberStyle.CYAN);
+            if (BlackwallManager.fixHideLockNotifs(this)) {
+                showFeedback("Lock-screen sensitive notifications & 2FA codes hidden.", CyberStyle.CYAN);
+            } else {
+                showFeedback("ADB WRITE_SECURE_SETTINGS needed — opening Notification settings.", CyberStyle.RED);
+                BlackwallManager.openSettingsFallback(this, Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+            }
         } else if ("firewall".equals(id)) {
-            BlackwallManager.startLocalFirewall(this);
-            showFeedback("Starting Blackwall Firewall...", CyberStyle.CYAN);
+            boolean started = BlackwallManager.startLocalFirewall(this);
+            showFeedback(started ? "Blackwall Firewall started!" : "Approve Android VPN prompt to start Firewall.",
+                    started ? CyberStyle.CYAN : CyberStyle.AMBER);
         } else if ("accessibility".equals(id)) {
             BlackwallManager.openSettingsFallback(this, Settings.ACTION_ACCESSIBILITY_SETTINGS);
             return;
@@ -586,7 +608,6 @@ public final class WidgetDetailActivity extends Activity {
         lbLp.topMargin = dp(6);
         settingsHost.addView(listBox, lbLp);
 
-        int shown = 0;
         for (ResolveInfo ri : apps) {
             if (ri.activityInfo == null) continue;
             final String pkg = ri.activityInfo.packageName;
@@ -609,7 +630,6 @@ public final class WidgetDetailActivity extends Activity {
             LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, dp(38));
             rl.bottomMargin = dp(5);
             listBox.addView(row, rl);
-            if (++shown >= 40) break;
         }
     }
 

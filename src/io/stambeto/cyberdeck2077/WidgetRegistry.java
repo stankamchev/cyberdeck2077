@@ -162,7 +162,7 @@ public final class WidgetRegistry {
                     "Map & Directions", "CYBER // Sector Map", "2×2 to 4×2",
                     "Live dark-mode minimap with saved places, walking/driving time, and Google Maps launch.",
                     "Displays a real dark-cyan map around your live location, lets you save favorite places, and shows your walking or driving time to them.",
-                    "• Tap the top bar to switch between your saved places.\n• Tap the bottom right to open directions in Google Maps.\n• Tap 'Manage Saved Places' below to add or edit locations.",
+                    "• Tap the top bar to open Sector Map settings and manage saved places.\n• Tap the bottom-left ETA/place readout to cycle through your saved places.\n• Tap the map or bottom-right button to open directions in Google Maps.",
                     SectorMapWidgetProvider.class),
 
             new Entry("neurallink", CAT_SHORTCUTS,
@@ -181,9 +181,9 @@ public final class WidgetRegistry {
 
             new Entry("searchbar", CAT_SHORTCUTS,
                     "Netrunner Search Bar", "CYBER // Search Bar", "4×1",
-                    "Cyberpunk web search bar with one-tap Google Search, Voice Search, and Lens visual scan.",
-                    "Replaces the stock search bar with a glowing MK.II armored search terminal featuring dedicated Voice and Lens scanner buttons.",
-                    "• Tap the search box to open Google Search right away.\n• Tap VOICE to search with your voice.\n• Tap SCAN to open Google Lens / visual scanner.",
+                    "Cyberpunk web bar with one-tap default browser launch, Voice Search, and Lens visual scan.",
+                    "Replaces the stock search bar with a glowing MK.II armored terminal that opens your default web browser, voice assistant, or visual Lens scanner.",
+                    "• Tap the search bar to open your default web browser right away.\n• Tap VOICE to search with your voice.\n• Tap SCAN to open Google Lens / visual scanner.",
                     SearchBarWidgetProvider.class)
     };
 
@@ -279,6 +279,7 @@ public final class WidgetRegistry {
                 case "sector":     SectorMapWidgetProvider.updateAll(ctx, mgr, ids, true); break;
                 case "neurallink": NeuralLinkWidgetProvider.updateAll(ctx, mgr, ids, -1); break;
                 case "quickdeck":  QuickDeckWidgetProvider.updateAll(ctx, mgr, ids); break;
+                case "searchbar":  SearchBarWidgetProvider.updateAll(ctx, mgr, ids); break;
                 default:           BootAndRefreshReceiver.refreshAllWidgets(ctx); break;
             }
         } catch (Exception ignored) { }

@@ -2,6 +2,7 @@ package io.stambeto.cyberdeck2077;
 
 import android.app.AppOpsManager;
 import android.app.usage.UsageEvents;
+import android.app.usage.UsageStats;
 import android.app.usage.UsageStatsManager;
 import android.content.Context;
 import android.content.Intent;
@@ -9,6 +10,7 @@ import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.os.PowerManager;
 import android.os.Process;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -107,15 +109,22 @@ final class NeuralLoadStats {
         long yesterdayStart = todayStart - 24L * 3600L * 1000L;
         long yesterdaySameTime = yesterdayStart + elapsedToday;
 
-        Set<String> excluded = buildExcludedPackages(ctx);
+        Set<String> homePackages = buildHomePackages(ctx);
+        Set<String> excluded = buildExcludedPackages(ctx, homePackages);
         PackageManager pm = ctx.getPackageManager();
         Set<String> launchableCache = new HashSet<String>();
         Set<String> nonLaunchableCache = new HashSet<String>();
 
+        PowerManager power = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+        boolean interactiveNow = power == null || power.isInteractive();
+
         Map<String, Long> todayPerPkg = sumForegroundEvents(
-                usm, todayStart, now, excluded, pm, launchableCache, nonLaunchableCache);
+                usm, todayStart, now, interactiveNow, homePackages, excluded, pm, launchableCache, nonLaunchableCache);
+        reconcileWithDailyStats(
+                usm, todayPerPkg, todayStart, now, excluded, pm, launchableCache, nonLaunchableCache);
+
         Map<String, Long> yestPerPkg = sumForegroundEvents(
-                usm, yesterdayStart, yesterdaySameTime, excluded, pm, launchableCache, nonLaunchableCache);
+                usm, yesterdayStart, yesterdaySameTime, true, homePackages, excluded, pm, launchableCache, nonLaunchableCache);
 
         long todayTotal = 0L;
         for (Long v : todayPerPkg.values()) todayTotal += v;
@@ -158,61 +167,185 @@ final class NeuralLoadStats {
         return pkg;
     }
 
+    static final class SimpleEvent {
+        final String pkg;
+        final String cls;
+        final int type;
+        final long ts;
+
+        SimpleEvent(String pkg, String cls, int type, long ts) {
+            this.pkg = pkg;
+            this.cls = cls;
+            this.type = type;
+            this.ts = ts;
+        }
+    }
+
+    interface PackageChecker {
+        boolean isTracked(String pkg);
+    }
+
     private static Map<String, Long> sumForegroundEvents(UsageStatsManager usm, long startMs, long endMs,
-                                                         Set<String> excluded, PackageManager pm,
-                                                         Set<String> launchableCache, Set<String> nonLaunchableCache) {
-        Map<String, Long> totals = new HashMap<String, Long>();
-        if (endMs <= startMs) return totals;
+                                                         boolean interactiveAtEnd,
+                                                         Set<String> homePackages, Set<String> excluded,
+                                                         final PackageManager pm,
+                                                         final Set<String> launchableCache,
+                                                         final Set<String> nonLaunchableCache) {
+        if (endMs <= startMs) return new HashMap<String, Long>();
 
-        // Look back up to 2h before startMs so sessions spanning midnight are seeded accurately,
+        // Look back up to 8h before startMs so long evening sessions crossing midnight are seeded accurately,
         // while every accumulated interval is strictly clipped to [startMs, endMs].
-        long queryStart = Math.max(0L, startMs - 2L * 3600L * 1000L);
+        long queryStart = Math.max(0L, startMs - 8L * 3600L * 1000L);
         UsageEvents events = usm.queryEvents(queryStart, endMs);
-        if (events == null) return totals;
+        if (events == null) return new HashMap<String, Long>();
 
+        List<SimpleEvent> list = new ArrayList<SimpleEvent>();
         UsageEvents.Event ev = new UsageEvents.Event();
+        while (events.hasNextEvent()) {
+            events.getNextEvent(ev);
+            int type = ev.getEventType();
+            if (type == UsageEvents.Event.ACTIVITY_RESUMED
+                    || type == UsageEvents.Event.ACTIVITY_PAUSED
+                    || type == UsageEvents.Event.SCREEN_INTERACTIVE
+                    || type == UsageEvents.Event.SCREEN_NON_INTERACTIVE
+                    || type == UsageEvents.Event.KEYGUARD_SHOWN
+                    || type == UsageEvents.Event.KEYGUARD_HIDDEN
+                    || type == UsageEvents.Event.DEVICE_SHUTDOWN) {
+                list.add(new SimpleEvent(ev.getPackageName(), ev.getClassName(), type, ev.getTimeStamp()));
+            }
+        }
+
+        final Set<String> ex = excluded;
+        return aggregateEvents(list, startMs, endMs, interactiveAtEnd, homePackages, new PackageChecker() {
+            @Override public boolean isTracked(String pkg) {
+                return isTrackedUserApp(pkg, ex, pm, launchableCache, nonLaunchableCache);
+            }
+        });
+    }
+
+    /** Pure-Java event aggregator supporting multi-hour sessions, multi-resume overlays, and brief screen dim/wake. */
+    static Map<String, Long> aggregateEvents(List<SimpleEvent> events, long startMs, long endMs,
+                                             boolean interactiveAtEnd, Set<String> homePackages,
+                                             PackageChecker checker) {
+        Map<String, Long> totals = new HashMap<String, Long>();
+        if (events == null || endMs <= startMs) return totals;
+
         String activeKey = null;
         String activeClass = null;
         long activeSince = -1L;
 
-        while (events.hasNextEvent()) {
-            events.getNextEvent(ev);
-            String rawPkg = ev.getPackageName();
-            String cls = ev.getClassName();
-            int type = ev.getEventType();
-            long ts = ev.getTimeStamp();
+        String suspendedKey = null;
+        String suspendedClass = null;
+
+        String lastPausedKey = null;
+        String lastPausedClass = null;
+        long lastPausedAt = -1L;
+
+        boolean screenInteractive = true;
+        boolean keyguardShown = false;
+
+        for (SimpleEvent ev : events) {
+            String rawPkg = ev.pkg;
+            String cls = ev.cls;
+            int type = ev.type;
+            long ts = ev.ts;
 
             if (type == UsageEvents.Event.ACTIVITY_RESUMED) {
-                if (activeKey != null && activeSince >= 0L && ts > activeSince) {
-                    addClippedDuration(totals, activeKey, activeSince, ts, startMs, endMs);
-                }
-                if (isTrackedUserApp(rawPkg, excluded, pm, launchableCache, nonLaunchableCache)) {
-                    activeKey = normalizePkgKey(rawPkg, cls);
-                    activeClass = cls;
-                    activeSince = ts;
-                } else {
+                if (rawPkg != null && homePackages != null && homePackages.contains(rawPkg)) {
+                    // User returned to Home launcher -> end foreground session cleanly
+                    if (activeKey != null && activeSince >= 0L && ts > activeSince) {
+                        addClippedDuration(totals, activeKey, activeSince, ts, startMs, endMs);
+                    }
                     activeKey = null;
                     activeClass = null;
                     activeSince = -1L;
+                    suspendedKey = null;
+                    suspendedClass = null;
+                    lastPausedKey = null;
+                    lastPausedClass = null;
+                    lastPausedAt = -1L;
+                } else if (checker.isTracked(rawPkg)) {
+                    if (activeKey != null && activeSince >= 0L && ts > activeSince) {
+                        addClippedDuration(totals, activeKey, activeSince, ts, startMs, endMs);
+                    }
+                    activeKey = normalizePkgKey(rawPkg, cls);
+                    activeClass = cls;
+                    activeSince = ts;
+                    suspendedKey = null;
+                    suspendedClass = null;
+                    lastPausedKey = null;
+                    lastPausedClass = null;
+                    lastPausedAt = -1L;
+                    screenInteractive = true;
                 }
-            } else if (type == UsageEvents.Event.SCREEN_NON_INTERACTIVE
-                    || type == UsageEvents.Event.KEYGUARD_SHOWN
-                    || type == UsageEvents.Event.DEVICE_SHUTDOWN) {
+                // Non-tracked transient overlays (autofill, biometric/permission dialog, PiP, share sheet)
+                // intentionally leave activeKey intact under Android 10+ multi-resume.
+            } else if (type == UsageEvents.Event.SCREEN_NON_INTERACTIVE) {
+                if (activeKey != null && activeSince >= 0L && ts > activeSince) {
+                    addClippedDuration(totals, activeKey, activeSince, ts, startMs, endMs);
+                    suspendedKey = activeKey;
+                    suspendedClass = activeClass;
+                } else if (suspendedKey == null && lastPausedKey != null && ts - lastPausedAt <= 2500L) {
+                    suspendedKey = lastPausedKey;
+                    suspendedClass = lastPausedClass;
+                }
+                activeKey = null;
+                activeClass = null;
+                activeSince = -1L;
+                screenInteractive = false;
+            } else if (type == UsageEvents.Event.KEYGUARD_SHOWN) {
+                if (activeKey != null && activeSince >= 0L && ts > activeSince) {
+                    addClippedDuration(totals, activeKey, activeSince, ts, startMs, endMs);
+                    suspendedKey = activeKey;
+                    suspendedClass = activeClass;
+                } else if (suspendedKey == null && lastPausedKey != null && ts - lastPausedAt <= 2500L) {
+                    suspendedKey = lastPausedKey;
+                    suspendedClass = lastPausedClass;
+                }
+                activeKey = null;
+                activeClass = null;
+                activeSince = -1L;
+                keyguardShown = true;
+            } else if (type == UsageEvents.Event.DEVICE_SHUTDOWN) {
                 if (activeKey != null && activeSince >= 0L && ts > activeSince) {
                     addClippedDuration(totals, activeKey, activeSince, ts, startMs, endMs);
                 }
                 activeKey = null;
                 activeClass = null;
                 activeSince = -1L;
+                suspendedKey = null;
+                suspendedClass = null;
+                lastPausedKey = null;
+                lastPausedClass = null;
+                lastPausedAt = -1L;
+                screenInteractive = false;
+            } else if (type == UsageEvents.Event.SCREEN_INTERACTIVE) {
+                screenInteractive = true;
+                if (!keyguardShown && activeKey == null && suspendedKey != null) {
+                    activeKey = suspendedKey;
+                    activeClass = suspendedClass;
+                    activeSince = ts;
+                    suspendedKey = null;
+                    suspendedClass = null;
+                }
+            } else if (type == UsageEvents.Event.KEYGUARD_HIDDEN) {
+                keyguardShown = false;
+                if (screenInteractive && activeKey == null && suspendedKey != null) {
+                    activeKey = suspendedKey;
+                    activeClass = suspendedClass;
+                    activeSince = ts;
+                    suspendedKey = null;
+                    suspendedClass = null;
+                }
             } else if (type == UsageEvents.Event.ACTIVITY_PAUSED) {
-                // Close ONLY on ACTIVITY_PAUSED (never ACTIVITY_STOPPED!):
-                // Apps like Instagram push a second ModalActivity instance before stopping the previous
-                // instance ~1s later; closing on ACTIVITY_STOPPED wrongly kills the newly resumed session.
                 String evKey = normalizePkgKey(rawPkg, cls);
                 boolean sameActivity = activeKey != null && activeKey.equals(evKey)
                         && (activeClass == null || cls == null || activeClass.equals(cls));
                 if (sameActivity && activeSince >= 0L && ts > activeSince) {
                     addClippedDuration(totals, activeKey, activeSince, ts, startMs, endMs);
+                    lastPausedKey = activeKey;
+                    lastPausedClass = activeClass;
+                    lastPausedAt = ts;
                     activeKey = null;
                     activeClass = null;
                     activeSince = -1L;
@@ -220,14 +353,51 @@ final class NeuralLoadStats {
             }
         }
 
-        // Close any still-open foreground session up to endMs (capped to 2h to avoid stale screen-off gaps)
+        // Credit any still-open foreground session up to endMs — never drop sessions >= 2h!
         if (activeKey != null && activeSince >= 0L && endMs > activeSince) {
-            long tail = endMs - activeSince;
-            if (tail < 2L * 3600L * 1000L) {
+            if (screenInteractive && !keyguardShown && interactiveAtEnd) {
                 addClippedDuration(totals, activeKey, activeSince, endMs, startMs, endMs);
+            } else if (screenInteractive && !keyguardShown) {
+                // Screen is currently off without a flushed SCREEN_NON_INTERACTIVE event: cap conservatively instead of dropping
+                long cappedEnd = Math.min(endMs, activeSince + 2L * 3600L * 1000L);
+                addClippedDuration(totals, activeKey, activeSince, cappedEnd, startMs, endMs);
             }
         }
         return totals;
+    }
+
+    /**
+     * Reconciles event-derived durations against UsageStatsManager INTERVAL_DAILY buckets as a floor,
+     * guarding bucket timestamps so yesterday's usage is never merged into today.
+     */
+    private static void reconcileWithDailyStats(UsageStatsManager usm, Map<String, Long> totals,
+                                                long startMs, long endMs, Set<String> excluded,
+                                                PackageManager pm, Set<String> launchableCache,
+                                                Set<String> nonLaunchableCache) {
+        try {
+            List<UsageStats> stats = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, startMs, endMs);
+            if (stats == null || stats.isEmpty()) return;
+            long windowLen = Math.max(0L, endMs - startMs);
+            Map<String, Long> dailyFloor = new HashMap<String, Long>();
+            for (UsageStats u : stats) {
+                if (u == null) continue;
+                String pkg = u.getPackageName();
+                if (!isTrackedUserApp(pkg, excluded, pm, launchableCache, nonLaunchableCache)) continue;
+                // Only accept buckets whose start falls on/after today's boundary (allow 5m clock skew)
+                if (u.getFirstTimeStamp() < startMs - 5L * 60L * 1000L) continue;
+                if (u.getLastTimeUsed() < startMs) continue;
+                long fg = u.getTotalTimeInForeground();
+                if (fg <= 0L) continue;
+                Long prev = dailyFloor.get(pkg);
+                dailyFloor.put(pkg, Math.min(windowLen, (prev == null ? 0L : prev) + fg));
+            }
+            for (Map.Entry<String, Long> e : dailyFloor.entrySet()) {
+                Long evMs = totals.get(e.getKey());
+                if (evMs == null || e.getValue() > evMs) {
+                    totals.put(e.getKey(), e.getValue());
+                }
+            }
+        } catch (Exception ignored) { }
     }
 
     private static void addClippedDuration(Map<String, Long> totals, String pkg,
@@ -235,7 +405,7 @@ final class NeuralLoadStats {
         long s = Math.max(segStart, winStart);
         long e = Math.min(segEnd, winEnd);
         if (e <= s) return;
-        addDuration(totals, pkg, Math.min(e - s, 4L * 3600L * 1000L));
+        addDuration(totals, pkg, Math.min(e - s, winEnd - winStart));
     }
 
     private static void addDuration(Map<String, Long> totals, String pkg, long ms) {
@@ -257,15 +427,12 @@ final class NeuralLoadStats {
         return false;
     }
 
-    private static Set<String> buildExcludedPackages(Context ctx) {
+    private static Set<String> buildHomePackages(Context ctx) {
         Set<String> s = new HashSet<String>();
-        s.add("android");
-        s.add("com.android.systemui");
         s.add("com.nothing.launcher");
         s.add("com.google.android.apps.nexuslauncher");
         s.add("com.sec.android.app.launcher");
         s.add("com.miui.home");
-        s.add(ctx.getPackageName());
         try {
             Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
             List<ResolveInfo> homes = ctx.getPackageManager().queryIntentActivities(home, 0);
@@ -275,6 +442,14 @@ final class NeuralLoadStats {
                 }
             }
         } catch (Exception ignored) { }
+        return s;
+    }
+
+    private static Set<String> buildExcludedPackages(Context ctx, Set<String> homePackages) {
+        Set<String> s = new HashSet<String>(homePackages);
+        s.add("android");
+        s.add("com.android.systemui");
+        s.add(ctx.getPackageName());
         return s;
     }
 

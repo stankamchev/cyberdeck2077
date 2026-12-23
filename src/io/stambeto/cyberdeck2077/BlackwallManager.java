@@ -384,7 +384,26 @@ public final class BlackwallManager {
     // =========================================================================
     // FULL LOCKDOWN ENGAGE / DISENGAGE (SAVES & RESTORES BASELINE CLEANLY)
     // =========================================================================
-    public static void engage(Context ctx) {
+    public static boolean engage(Context ctx) {
+        State before = readState(ctx);
+        boolean anyApplied = engageAvailableShields(ctx);
+
+        // 4) Firewall: Engage Whitelist/Airgap Firewall if enabled and no external VPN
+        if (includeFirewallOnEngage(ctx) && !before.externalVpnOn) {
+            if (startLocalFirewall(ctx)) {
+                anyApplied = true;
+            }
+        }
+
+        if (anyApplied || readState(ctx).shieldedCount() > 0) {
+            markEngaged(ctx);
+            return true;
+        }
+        return false;
+    }
+
+    /** Applies all non-VPN system shields that current permissions allow; returns true if >=1 shield engaged. */
+    public static boolean engageAvailableShields(Context ctx) {
         SharedPreferences p = prefs(ctx);
         State before = readState(ctx);
 
@@ -414,22 +433,15 @@ public final class BlackwallManager {
                     .apply();
         }
 
-        // 1) Stealth: Cut GPS + Wi-Fi scan + BLE scan
-        setStealthEnabled(ctx, true);
-
-        // 2) DNS ICE: Encrypted threat-blocking DNS
-        setPrivateDnsShield(ctx, true);
-
-        // 3) Vault Lock: Wipe clipboard + hide lock-screen 2FA notifs + 30s auto-lock
+        boolean s1 = setStealthEnabled(ctx, true);
+        boolean s2 = setPrivateDnsShield(ctx, true);
         wipeClipboard(ctx);
-        setVaultHardened(ctx, true);
+        boolean s3 = setVaultHardened(ctx, true);
+        return s1 || s2 || s3;
+    }
 
-        // 4) Firewall: Engage Whitelist/Airgap Firewall if enabled and no external VPN
-        if (includeFirewallOnEngage(ctx) && !before.externalVpnOn) {
-            startLocalFirewall(ctx);
-        }
-
-        p.edit()
+    public static void markEngaged(Context ctx) {
+        prefs(ctx).edit()
                 .putBoolean("engaged", true)
                 .putLong("engaged_since_ms", System.currentTimeMillis())
                 .apply();
@@ -495,8 +507,17 @@ public final class BlackwallManager {
             boolean ok3 = putGlobalInt(ctx, "ble_scan_always_enabled", 0);
             return ok1 || ok2 || ok3;
         } else {
-            // Re-enable GPS on toggle off (keeping hidden Wi-Fi/BLE scanning off unless user had them on)
-            return setLocationEnabled(ctx, true);
+            // Restore saved tile_prev_loc (never force GPS ON if it was OFF before Stealth)
+            int prevLoc = p.getInt("tile_prev_loc", 3);
+            if (prevLoc != 0) {
+                return setLocationEnabled(ctx, true);
+            }
+            // GPS was originally off (only background scans were active): restore prior scan flags
+            int prevW = p.getInt("tile_prev_wscan", 1);
+            int prevB = p.getInt("tile_prev_bscan", 1);
+            boolean ok1 = putGlobalInt(ctx, "wifi_scan_always_enabled", prevW);
+            boolean ok2 = putGlobalInt(ctx, "ble_scan_always_enabled", prevB);
+            return ok1 || ok2;
         }
     }
 
@@ -517,44 +538,47 @@ public final class BlackwallManager {
         State st = readState(ctx);
         wipeClipboard(ctx);
         if (!st.vaultHardened) {
-            setVaultHardened(ctx, true);
+            boolean ok = setVaultHardened(ctx, true);
             if (lockScreenOnVaultTap(ctx)) {
                 lockScreenNow(ctx);
+            }
+            if (!ok) {
+                openSettingsFallback(ctx, Settings.ACTION_DISPLAY_SETTINGS);
             }
         } else {
             if (lockScreenOnVaultTap(ctx) && st.deviceAdminActive) {
                 lockScreenNow(ctx);
-            } else {
-                setVaultHardened(ctx, false);
+            } else if (!setVaultHardened(ctx, false)) {
+                openSettingsFallback(ctx, Settings.ACTION_DISPLAY_SETTINGS);
             }
         }
     }
 
-    public static void setVaultHardened(Context ctx, boolean harden) {
+    public static boolean setVaultHardened(Context ctx, boolean harden) {
         SharedPreferences p = prefs(ctx);
         if (harden) {
             int curTimeout = getSystemInt(ctx, Settings.System.SCREEN_OFF_TIMEOUT, 60000);
             int curNotif = getSecureInt(ctx, "lock_screen_allow_private_notifications", 1);
             if (curTimeout > 60000) p.edit().putInt("tile_prev_timeout", curTimeout).apply();
             p.edit().putInt("tile_prev_lock_notif", curNotif).apply();
-            putSecureInt(ctx, "lock_screen_allow_private_notifications", 0);
-            if (curTimeout > 30000) {
-                putSystemInt(ctx, Settings.System.SCREEN_OFF_TIMEOUT, 30000);
-            }
+            boolean okNotif = putSecureInt(ctx, "lock_screen_allow_private_notifications", 0);
+            boolean okTime = curTimeout <= 30000 || putSystemInt(ctx, Settings.System.SCREEN_OFF_TIMEOUT, 30000);
+            return okNotif || (curTimeout > 30000 && okTime);
         } else {
             int prevTimeout = p.getInt("tile_prev_timeout", 120000);
             int prevNotif = p.getInt("tile_prev_lock_notif", 1);
-            putSecureInt(ctx, "lock_screen_allow_private_notifications", prevNotif);
-            putSystemInt(ctx, Settings.System.SCREEN_OFF_TIMEOUT, prevTimeout);
+            boolean okNotif = putSecureInt(ctx, "lock_screen_allow_private_notifications", prevNotif);
+            boolean okTime = putSystemInt(ctx, Settings.System.SCREEN_OFF_TIMEOUT, prevTimeout);
+            return okNotif || okTime;
         }
     }
 
-    public static void fixScreenTimeout30s(Context ctx) {
-        putSystemInt(ctx, Settings.System.SCREEN_OFF_TIMEOUT, 30000);
+    public static boolean fixScreenTimeout30s(Context ctx) {
+        return putSystemInt(ctx, Settings.System.SCREEN_OFF_TIMEOUT, 30000);
     }
 
-    public static void fixHideLockNotifs(Context ctx) {
-        putSecureInt(ctx, "lock_screen_allow_private_notifications", 0);
+    public static boolean fixHideLockNotifs(Context ctx) {
+        return putSecureInt(ctx, "lock_screen_allow_private_notifications", 0);
     }
 
     public static boolean wipeClipboard(Context ctx) {
@@ -595,19 +619,23 @@ public final class BlackwallManager {
         }
     }
 
-    public static void startLocalFirewall(Context ctx) {
+    public static boolean startLocalFirewall(Context ctx) {
         try {
             Intent prep = VpnService.prepare(ctx);
             if (prep == null) {
                 Intent svc = new Intent(ctx, BlackwallVpnService.class).setAction(BlackwallVpnService.ACTION_START);
                 if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(svc);
                 else ctx.startService(svc);
+                return true;
             } else {
                 Intent bridge = new Intent(ctx, BlackwallVpnActivity.class);
                 bridge.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 ctx.startActivity(bridge);
+                return false;
             }
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     public static void restartLocalFirewall(Context ctx) {
@@ -643,8 +671,13 @@ public final class BlackwallManager {
                 if (info == null || info.getResolveInfo() == null || info.getResolveInfo().serviceInfo == null) continue;
                 String pkg = info.getResolveInfo().serviceInfo.packageName;
                 if (pkg == null) continue;
-                try {
-                    ApplicationInfo ai = pm.getApplicationInfo(pkg, 0);
+                // Read ApplicationInfo directly from ServiceInfo so Android 11+ package visibility
+                // never hides headless (no-launcher) spyware services.
+                ApplicationInfo ai = info.getResolveInfo().serviceInfo.applicationInfo;
+                if (ai == null) {
+                    try { ai = pm.getApplicationInfo(pkg, 0); } catch (Exception ignored) { }
+                }
+                if (ai != null) {
                     boolean isSystem = (ai.flags & ApplicationInfo.FLAG_SYSTEM) != 0
                             || (ai.flags & ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0;
                     if (!isSystem) {
@@ -654,7 +687,11 @@ public final class BlackwallManager {
                             firstName = lbl == null ? pkg : lbl.toString();
                         }
                     }
-                } catch (Exception ignored) { }
+                } else {
+                    // Conservatively flag unresolved services rather than silently dropping them
+                    count++;
+                    if (firstName == null) firstName = pkg;
+                }
             }
             st.thirdPartyAccessibilityCount = count;
             st.thirdPartyAccessibilityName = firstName;

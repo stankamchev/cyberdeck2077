@@ -60,6 +60,7 @@ public final class SignalDiagnosticsManager {
         public boolean pingOk;
         public long todayBytes;     // -1 if no Usage Access
         public long monthBytes;     // -1 if no Usage Access
+        public boolean dataIsWifi;  // true if todayBytes/monthBytes reflect Wi-Fi rather than Mobile plan
         public int planGb;          // 0 = Unlimited, else 20/50/100/200
         public boolean diagnosing;
     }
@@ -138,7 +139,16 @@ public final class SignalDiagnosticsManager {
                         .putFloat("last_up_kbps", upKbps)
                         .apply();
             } else if (dtMs > 300_000L) {
-                p.edit().putLong("last_ts", now).putLong("last_rx", rx).putLong("last_tx", tx).apply();
+                // Reset stale throughput after >5 min idle instead of carrying over old speeds
+                downKbps = 0f;
+                upKbps = 0f;
+                p.edit()
+                        .putLong("last_ts", now)
+                        .putLong("last_rx", rx)
+                        .putLong("last_tx", tx)
+                        .putFloat("last_down_kbps", 0f)
+                        .putFloat("last_up_kbps", 0f)
+                        .apply();
             }
         } else if (rx >= 0 && tx >= 0) {
             p.edit().putLong("last_ts", now).putLong("last_rx", rx).putLong("last_tx", tx).apply();
@@ -157,9 +167,11 @@ public final class SignalDiagnosticsManager {
             long[] usage = queryDataUsage(ctx, s.isWifi);
             s.todayBytes = usage[0];
             s.monthBytes = usage[1];
+            s.dataIsWifi = usage.length > 2 && usage[2] == 1L;
         } else {
             s.todayBytes = -1L;
             s.monthBytes = -1L;
+            s.dataIsWifi = false;
         }
         return s;
     }
@@ -233,7 +245,7 @@ public final class SignalDiagnosticsManager {
 
     private static void readCellularRadio(Context ctx, Snapshot s) {
         ensureDisplayInfoListener(ctx);
-        s.netHero = "5G";
+        s.netHero = "CELL";
         s.netSub = "CELL // ACTIVE";
         s.bars = 3;
         boolean foundNrStrength = false;
@@ -353,11 +365,11 @@ public final class SignalDiagnosticsManager {
             long wifiMonth = queryBucketBytes(nsm, ConnectivityManager.TYPE_WIFI, startMonth, now);
 
             if (preferWifi && mobToday == 0 && wifiToday > 0) {
-                return new long[]{wifiToday, wifiMonth};
+                return new long[]{wifiToday, wifiMonth, 1L};
             }
-            return new long[]{Math.max(0L, mobToday), Math.max(0L, mobMonth)};
+            return new long[]{Math.max(0L, mobToday), Math.max(0L, mobMonth), 0L};
         } catch (Exception e) {
-            return new long[]{-1L, -1L};
+            return new long[]{-1L, -1L, 0L};
         }
     }
 
@@ -371,15 +383,34 @@ public final class SignalDiagnosticsManager {
         return 0L;
     }
 
-    /** Runs 3 quick TCP probes to 8.8.8.8:53 on a background thread and updates ping + jitter. */
-    public static void runPingDiagnose(final Context ctx, final boolean force, final Runnable onDone) {
+    private static boolean hasInternetConnectivity(Context ctx) {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) ctx.getSystemService(Context.CONNECTIVITY_SERVICE);
+            Network active = cm == null ? null : cm.getActiveNetwork();
+            NetworkCapabilities caps = (cm == null || active == null) ? null : cm.getNetworkCapabilities(active);
+            return caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    /** Runs 3 quick TCP probes to 8.8.8.8:53 on a background thread and updates ping + jitter. Returns true if a probe started. */
+    public static boolean runPingDiagnose(final Context ctx, final boolean force, final Runnable onDone) {
         SharedPreferences p = prefs(ctx);
+        if (!hasInternetConnectivity(ctx)) {
+            p.edit().putInt("ping_ms", -1).putInt("jitter_ms", 0).apply();
+            if (onDone != null) MAIN.post(onDone);
+            return false;
+        }
         long lastPingMs = p.getLong("last_ping_ts", 0L);
         if (!force && (System.currentTimeMillis() - lastPingMs < 90_000L)) {
             if (onDone != null) MAIN.post(onDone);
-            return;
+            return false;
         }
-        if (pinging) return;
+        if (pinging) {
+            if (onDone != null) MAIN.post(onDone);
+            return false;
+        }
         pinging = true;
 
         new Thread(new Runnable() {
@@ -424,6 +455,7 @@ public final class SignalDiagnosticsManager {
                 if (onDone != null) MAIN.post(onDone);
             }
         }, "SignalPing").start();
+        return true;
     }
 
     private static void pushHistorySample(SharedPreferences p, float totalKbps) {
@@ -459,6 +491,21 @@ public final class SignalDiagnosticsManager {
 
     public static String formatRateUnit(float kbps) {
         return kbps >= 1024f ? "MB/s" : "KB/s";
+    }
+
+    /** Formats a rate pair without mixing MB/s and KB/s under a single misleading unit. Returns {line1, line2}. */
+    public static String[] formatTileRatePair(float downKbps, float upKbps) {
+        boolean downMb = downKbps >= 1024f;
+        boolean upMb = upKbps >= 1024f;
+        if (downMb == upMb) {
+            return new String[]{
+                    formatRateValue(downKbps) + " / " + formatRateValue(upKbps),
+                    downMb ? "MB/s" : "KB/s"
+            };
+        }
+        String dStr = formatRateValue(downKbps) + (downMb ? "M" : "K");
+        String uStr = formatRateValue(upKbps) + (upMb ? "M" : "K");
+        return new String[]{dStr + " / " + uStr, "DOWN / UP"};
     }
 
     public static String formatBytesShort(long bytes) {

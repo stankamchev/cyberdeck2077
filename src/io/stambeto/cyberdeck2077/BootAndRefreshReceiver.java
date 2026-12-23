@@ -22,7 +22,7 @@ public class BootAndRefreshReceiver extends BroadcastReceiver {
         TelemetryWidgetProvider.updateAll(ctx, mgr,
                 mgr.getAppWidgetIds(new ComponentName(ctx, TelemetryWidgetProvider.class)));
         WeatherWidgetProvider.updateAll(ctx, mgr,
-                mgr.getAppWidgetIds(new ComponentName(ctx, WeatherWidgetProvider.class)), true);
+                mgr.getAppWidgetIds(new ComponentName(ctx, WeatherWidgetProvider.class)), false);
         QuickDeckWidgetProvider.updateAll(ctx, mgr,
                 mgr.getAppWidgetIds(new ComponentName(ctx, QuickDeckWidgetProvider.class)));
         StepsWidgetProvider.refresh(ctx, mgr,

@@ -118,30 +118,32 @@ public final class SonicShardWidgetProvider extends AppWidgetProvider {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_SCAN_CNT, 0);
     }
 
-    /** Launches instant audio song identification (Shazam instant tag -> deep link -> Google Song Search -> Store). */
-    static void launchAudioScan(Context ctx) {
+    /** Launches instant audio song identification (Shazam instant tag -> deep link -> Google Song Search -> Store).
+     *  Returns true only if a real audio recognizer launched (not the Play Store fallback). */
+    static boolean launchAudioScan(Context ctx) {
         // 1. Official Shazam instant-tagging broadcast/activity action (starts listening immediately)
-        if (tryStart(ctx, new Intent(ACT_SHAZAM_TAG).setPackage(PKG_SHAZAM))) return;
-        if (tryStart(ctx, new Intent(ACT_SHAZAM_TAG).setPackage(PKG_SHAZAM_ENCORE))) return;
-        if (tryStart(ctx, new Intent(ACT_SHAZAM_TAG))) return;
+        if (tryStart(ctx, new Intent(ACT_SHAZAM_TAG).setPackage(PKG_SHAZAM))) return true;
+        if (tryStart(ctx, new Intent(ACT_SHAZAM_TAG).setPackage(PKG_SHAZAM_ENCORE))) return true;
+        if (tryStart(ctx, new Intent(ACT_SHAZAM_TAG))) return true;
 
         // 2. Shazam deep link URI
-        if (tryStart(ctx, new Intent(Intent.ACTION_VIEW, Uri.parse("shazam://starttagging")).setPackage(PKG_SHAZAM))) return;
-        if (tryStart(ctx, new Intent(Intent.ACTION_VIEW, Uri.parse("shazam://starttagging")))) return;
+        if (tryStart(ctx, new Intent(Intent.ACTION_VIEW, Uri.parse("shazam://starttagging")).setPackage(PKG_SHAZAM))) return true;
+        if (tryStart(ctx, new Intent(Intent.ACTION_VIEW, Uri.parse("shazam://starttagging")))) return true;
 
         // 3. Direct Shazam launcher activity
-        if (tryLaunchPackage(ctx, PKG_SHAZAM)) return;
-        if (tryLaunchPackage(ctx, PKG_SHAZAM_ENCORE)) return;
+        if (tryLaunchPackage(ctx, PKG_SHAZAM)) return true;
+        if (tryLaunchPackage(ctx, PKG_SHAZAM_ENCORE)) return true;
 
         // 4. Fallback: Google Song Search (works out of the box on Android phones without Shazam)
-        if (tryStart(ctx, new Intent(ACT_GOOGLE_SONG))) return;
+        if (tryStart(ctx, new Intent(ACT_GOOGLE_SONG))) return true;
 
-        // 5. Final fallback: Play Store Shazam listing
+        // 5. Final fallback: Play Store Shazam listing (not a live scan)
         if (!tryStart(ctx, new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + PKG_SHAZAM)))) {
             tryStart(ctx, new Intent(Intent.ACTION_VIEW,
                     Uri.parse("https://play.google.com/store/apps/details?id=" + PKG_SHAZAM)));
         }
         Toast.makeText(ctx, "Install Shazam for 1-tap audio ID", Toast.LENGTH_SHORT).show();
+        return false;
     }
 
     /** Opens the song recognition app library to view previously identified tracks. */

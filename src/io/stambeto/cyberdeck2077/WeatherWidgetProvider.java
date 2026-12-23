@@ -1,6 +1,10 @@
 package io.stambeto.cyberdeck2077;
 
 import android.app.PendingIntent;
+import android.app.job.JobInfo;
+import android.app.job.JobParameters;
+import android.app.job.JobScheduler;
+import android.app.job.JobService;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
@@ -18,6 +22,13 @@ import android.graphics.RectF;
 import android.graphics.Shader;
 import android.location.Location;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.net.ConnectivityManager;
+import android.net.NetworkCapabilities;
+import android.graphics.Color;
+import android.graphics.Rect;
+import android.view.WindowManager;
 import android.widget.RemoteViews;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -28,6 +39,7 @@ import java.util.Calendar;
 import java.util.Date;
 import java.util.Locale;
 import java.util.TimeZone;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -41,6 +53,11 @@ import org.json.JSONObject;
 public class WeatherWidgetProvider extends AppWidgetProvider {
 
     private static final String ACTION_REFRESH = "io.stambeto.cyberdeck2077.REFRESH_WEATHER";
+    private static final String EXTRA_WIDGET_ID = AppWidgetManager.EXTRA_APPWIDGET_ID;
+    private static final int WEATHER_JOB_ID = 2077;
+    private static final long WEATHER_JOB_INTERVAL = 30L * 60L * 1000L;
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static final long GO_ASYNC_TIMEOUT_MS = 7500L;
 
     private static final int CASE_CLEAR = 1;
     private static final int CASE_CLOUD = 2;
@@ -51,40 +68,78 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
 
     @Override
     public void onUpdate(Context ctx, AppWidgetManager mgr, int[] ids) {
-        updateAll(ctx, mgr, ids, true);
+        ensureWeatherJob(ctx);
+        updateAll(ctx, mgr, ids, false, goAsync());
     }
 
     @Override
     public void onAppWidgetOptionsChanged(Context ctx, AppWidgetManager mgr,
                                           int appWidgetId, Bundle newOptions) {
         super.onAppWidgetOptionsChanged(ctx, mgr, appWidgetId, newOptions);
-        updateAll(ctx, mgr, new int[]{appWidgetId}, false);
+        updateAll(ctx, mgr, new int[]{appWidgetId}, false, null);
     }
 
     @Override
     public void onReceive(Context ctx, Intent intent) {
         super.onReceive(ctx, intent);
         String a = intent == null ? null : intent.getAction();
-        if (ACTION_REFRESH.equals(a) || "io.stambeto.cyberdeck2077.REFRESH_ALL".equals(a)) {
+        if (ACTION_REFRESH.equals(a)) {
+            int widgetId = intent.getIntExtra(EXTRA_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID);
+            if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return;
+            SharedPreferences sp = CyberStyle.prefs(ctx);
+            sp.edit().putString("wx_sync_state", "SYNCING").apply();
             AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
             int[] ids = mgr.getAppWidgetIds(new ComponentName(ctx, WeatherWidgetProvider.class));
-            updateAll(ctx, mgr, ids, true);
+            renderAndPush(ctx, mgr, ids);
+            fetchWeather(ctx.getApplicationContext(), goAsync());
+        } else if ("io.stambeto.cyberdeck2077.REFRESH_ALL".equals(a)) {
+            AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
+            int[] ids = mgr.getAppWidgetIds(new ComponentName(ctx, WeatherWidgetProvider.class));
+            updateAll(ctx, mgr, ids, false, goAsync());
         }
     }
 
     static void updateAll(final Context ctx, final AppWidgetManager mgr, final int[] ids, boolean fetch) {
-        if (ids == null || ids.length == 0) return;
-        renderAndPush(ctx, mgr, ids);
-        if (fetch) {
-            final Context appCtx = ctx.getApplicationContext();
-            new Thread(new Runnable() {
-                @Override public void run() {
-                    try {
-                        SharedPreferences sp = CyberStyle.prefs(appCtx);
-                        String lat = null;
-                        String lon = null;
+        updateAll(ctx, mgr, ids, fetch, null);
+    }
 
-                        if (CyberStyle.weatherAutoGps(appCtx)) {
+    static void updateAll(final Context ctx, final AppWidgetManager mgr, final int[] ids,
+                          boolean fetch, final PendingResult pending) {
+        if (ids == null || ids.length == 0) {
+            if (pending != null) {
+                try { pending.finish(); } catch (Exception ignored) { }
+            }
+            return;
+        }
+        ensureWeatherJob(ctx);
+        if (fetch) CyberStyle.prefs(ctx).edit().putString("wx_sync_state", "SYNCING").apply();
+        renderAndPush(ctx, mgr, ids);
+        if (fetch) fetchWeather(ctx.getApplicationContext(), pending);
+        else if (pending != null) pending.finish();
+    }
+
+    private static void fetchWeather(final Context appCtx, final PendingResult pending) {
+        final AtomicBoolean finished = new AtomicBoolean(false);
+        final Runnable finishOnce = new Runnable() {
+            @Override public void run() {
+                if (pending != null && finished.compareAndSet(false, true)) {
+                    try { pending.finish(); } catch (Exception ignored) { }
+                }
+            }
+        };
+        if (pending != null) {
+            MAIN.postDelayed(finishOnce, GO_ASYNC_TIMEOUT_MS);
+        }
+
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    SharedPreferences sp = CyberStyle.prefs(appCtx);
+                    String lat = null;
+                    String lon = null;
+
+                    if (CyberStyle.weatherAutoGps(appCtx)) {
+                        try {
                             Location loc = SectorGeoClient.getBestLastLocation(appCtx);
                             if (loc != null) {
                                 SectorStore.saveFixIfBetter(appCtx, loc.getLatitude(), loc.getLongitude(), loc.getAccuracy());
@@ -94,160 +149,207 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
                                 double uLon = SectorStore.userLon(appCtx);
                                 lat = String.format(Locale.US, "%.5f", uLat);
                                 lon = String.format(Locale.US, "%.5f", uLon);
-                                if (SectorStore.sectorCity(appCtx).isEmpty()) {
-                                    SectorGeoClient.ReverseResult rev = SectorGeoClient.reverseGeocode(uLat, uLon);
-                                    if (rev != null) SectorStore.savePlace(appCtx, rev.city, rev.area);
-                                }
                             }
-                        }
+                        } catch (SecurityException ignored) { /* Fall through to configured manual coordinates. */ }
+                    }
 
-                        if (lat == null || lon == null) {
-                            String savedLat = sp.getString(CyberStyle.KEY_LAT, "");
-                            String savedLon = sp.getString(CyberStyle.KEY_LON, "");
-                            if (!savedLat.isEmpty() && !savedLon.isEmpty()) {
-                                lat = savedLat;
-                                lon = savedLon;
+                    if (lat == null || lon == null) {
+                        String savedLat = sp.getString(CyberStyle.KEY_LAT, "");
+                        String savedLon = sp.getString(CyberStyle.KEY_LON, "");
+                        if (!savedLat.isEmpty() && !savedLon.isEmpty()) {
+                            lat = savedLat;
+                            lon = savedLon;
+                        }
+                    }
+
+                    if (lat == null || lon == null) {
+                        sp.edit().putString("wx_sync_state", "ERROR").apply();
+                        AppWidgetManager m = AppWidgetManager.getInstance(appCtx);
+                        renderAndPush(appCtx, m, m.getAppWidgetIds(new ComponentName(appCtx, WeatherWidgetProvider.class)));
+                        return;
+                    }
+
+                    String urlStr = "https://api.open-meteo.com/v1/forecast?latitude=" + lat
+                            + "&longitude=" + lon
+                            + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation,is_day"
+                            + "&hourly=temperature_2m,precipitation_probability,visibility,uv_index"
+                            + "&daily=temperature_2m_max,temperature_2m_min,sunset,uv_index_max"
+                            + "&timezone=auto&forecast_days=2&forecast_hours=15";
+                    HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+                    conn.setConnectTimeout(7000);
+                    conn.setReadTimeout(7000);
+                    int responseCode = conn.getResponseCode();
+                    if (responseCode != 200) throw new java.io.IOException("Open-Meteo HTTP " + responseCode);
+                    {
+                        BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream()));
+                        StringBuilder sb = new StringBuilder();
+                        String line;
+                        while ((line = br.readLine()) != null) sb.append(line);
+                        br.close();
+
+                        JSONObject j = new JSONObject(sb.toString());
+                        JSONObject cur = j.getJSONObject("current");
+                        JSONObject daily = j.getJSONObject("daily");
+                        if (!cur.has("temperature_2m") || !cur.has("weather_code")
+                                || !daily.has("temperature_2m_max") || !daily.has("temperature_2m_min")
+                                || daily.getJSONArray("temperature_2m_max").length() == 0
+                                || daily.getJSONArray("temperature_2m_min").length() == 0) {
+                            throw new java.io.IOException("Incomplete Open-Meteo payload");
+                        }
+                        int temp   = (int) Math.round(cur.getDouble("temperature_2m"));
+                        int feels  = (int) Math.round(cur.optDouble("apparent_temperature", temp));
+                        int hum    = cur.has("relative_humidity_2m") ? cur.getInt("relative_humidity_2m") : -1;
+                        int wind   = cur.has("wind_speed_10m") ? (int) Math.round(cur.getDouble("wind_speed_10m")) : -1;
+                        int wDir   = (int) Math.round(cur.optDouble("wind_direction_10m", 0));
+                        int gusts  = (int) Math.round(cur.optDouble("wind_gusts_10m", wind));
+                        float precipMm = (float) cur.optDouble("precipitation", 0.0);
+                        int code   = cur.getInt("weather_code");
+                        boolean isDay = cur.optInt("is_day", 1) == 1;
+                        int tmax   = (int) Math.round(daily.getJSONArray("temperature_2m_max").getDouble(0));
+                        int tmin   = (int) Math.round(daily.getJSONArray("temperature_2m_min").getDouble(0));
+                        float uvMax = daily.has("uv_index_max") && daily.getJSONArray("uv_index_max").length() > 0
+                                ? (float) daily.getJSONArray("uv_index_max").optDouble(0, 0.0) : 0f;
+
+                        float visKm = -1f;
+                        float curUv = uvMax;
+                        StringBuilder hLabels = new StringBuilder();
+                        StringBuilder hTemps  = new StringBuilder();
+                        StringBuilder hPrecip = new StringBuilder();
+                        JSONObject hourly = j.optJSONObject("hourly");
+                        if (hourly != null) {
+                            JSONArray times = hourly.optJSONArray("time");
+                            JSONArray temps = hourly.optJSONArray("temperature_2m");
+                            JSONArray probs = hourly.optJSONArray("precipitation_probability");
+                            JSONArray visArr = hourly.optJSONArray("visibility");
+                            JSONArray uvArr  = hourly.optJSONArray("uv_index");
+                            if (visArr != null && visArr.length() > 0) {
+                                visKm = Math.max(0.1f, (float) (visArr.optDouble(0, 10000.0) / 1000.0));
                             }
-                        }
-
-                        if (lat == null || lon == null) {
-                            AppWidgetManager m = AppWidgetManager.getInstance(appCtx);
-                            renderAndPush(appCtx, m, m.getAppWidgetIds(new ComponentName(appCtx, WeatherWidgetProvider.class)));
-                            return;
-                        }
-
-                        String urlStr = "https://api.open-meteo.com/v1/forecast?latitude=" + lat
-                                + "&longitude=" + lon
-                                + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation,is_day"
-                                + "&hourly=temperature_2m,precipitation_probability,visibility,uv_index"
-                                + "&daily=temperature_2m_max,temperature_2m_min,sunset,uv_index_max"
-                                + "&timezone=auto&forecast_days=2&forecast_hours=15";
-                        HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
-                        conn.setConnectTimeout(7000);
-                        conn.setReadTimeout(7000);
-                        if (conn.getResponseCode() == 200) {
-                            BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream()));
-                            StringBuilder sb = new StringBuilder();
-                            String line;
-                            while ((line = br.readLine()) != null) sb.append(line);
-                            br.close();
-
-                            JSONObject j = new JSONObject(sb.toString());
-                            JSONObject cur = j.getJSONObject("current");
-                            JSONObject daily = j.getJSONObject("daily");
-                            int temp   = (int) Math.round(cur.getDouble("temperature_2m"));
-                            int feels  = (int) Math.round(cur.optDouble("apparent_temperature", temp));
-                            int hum    = cur.getInt("relative_humidity_2m");
-                            int wind   = (int) Math.round(cur.getDouble("wind_speed_10m"));
-                            int wDir   = (int) Math.round(cur.optDouble("wind_direction_10m", 0));
-                            int gusts  = (int) Math.round(cur.optDouble("wind_gusts_10m", wind));
-                            float precipMm = (float) cur.optDouble("precipitation", 0.0);
-                            int code   = cur.getInt("weather_code");
-                            boolean isDay = cur.optInt("is_day", 1) == 1;
-                            int tmax   = (int) Math.round(daily.getJSONArray("temperature_2m_max").getDouble(0));
-                            int tmin   = (int) Math.round(daily.getJSONArray("temperature_2m_min").getDouble(0));
-                            float uvMax = daily.has("uv_index_max") && daily.getJSONArray("uv_index_max").length() > 0
-                                    ? (float) daily.getJSONArray("uv_index_max").optDouble(0, 0.0) : 0f;
-
-                            float visKm = 10.0f;
-                            float curUv = uvMax;
-                            StringBuilder hLabels = new StringBuilder();
-                            StringBuilder hTemps  = new StringBuilder();
-                            StringBuilder hPrecip = new StringBuilder();
-                            JSONObject hourly = j.optJSONObject("hourly");
-                            if (hourly != null) {
-                                JSONArray times = hourly.optJSONArray("time");
-                                JSONArray temps = hourly.optJSONArray("temperature_2m");
-                                JSONArray probs = hourly.optJSONArray("precipitation_probability");
-                                JSONArray visArr = hourly.optJSONArray("visibility");
-                                JSONArray uvArr  = hourly.optJSONArray("uv_index");
-                                if (visArr != null && visArr.length() > 0) {
-                                    visKm = Math.max(0.1f, (float) (visArr.optDouble(0, 10000.0) / 1000.0));
-                                }
-                                if (uvArr != null && uvArr.length() > 0) {
-                                    curUv = (float) uvArr.optDouble(0, uvMax);
-                                }
-                                int[] pick = {0, 3, 6, 9};
-                                for (int k = 0; k < pick.length; k++) {
-                                    int idx = pick[k];
-                                    if (times != null && temps != null && idx < times.length() && idx < temps.length()) {
-                                        if (k > 0) {
-                                            hLabels.append(',');
-                                            hTemps.append(',');
-                                            hPrecip.append(',');
-                                        }
-                                        String ts = times.optString(idx, "");
-                                        int ti = ts.indexOf('T');
-                                        String hhmm = (ti >= 0 && ts.length() >= ti + 6)
-                                                ? ts.substring(ti + 1, ti + 6) : ("+" + (k * 3) + "H");
-                                        hLabels.append(hhmm);
-                                        hTemps.append((int) Math.round(temps.optDouble(idx, temp)));
-                                        int pr = (probs != null && idx < probs.length()) ? probs.optInt(idx, 0) : 0;
-                                        hPrecip.append(Math.max(0, Math.min(100, pr)));
+                            if (uvArr != null && uvArr.length() > 0) {
+                                curUv = (float) uvArr.optDouble(0, uvMax);
+                            }
+                            int[] pick = {0, 3, 6, 9};
+                            for (int k = 0; k < pick.length; k++) {
+                                int idx = pick[k];
+                                if (times != null && temps != null && idx < times.length() && idx < temps.length()) {
+                                    if (k > 0) {
+                                        hLabels.append(',');
+                                        hTemps.append(',');
+                                        hPrecip.append(',');
                                     }
+                                    String ts = times.optString(idx, "");
+                                    int ti = ts.indexOf('T');
+                                    String hhmm = (ti >= 0 && ts.length() >= ti + 6)
+                                            ? ts.substring(ti + 1, ti + 6) : ("+" + (k * 3) + "H");
+                                    hLabels.append(hhmm);
+                                    hTemps.append((int) Math.round(temps.optDouble(idx, temp)));
+                                    int pr = (probs != null && idx < probs.length()) ? probs.optInt(idx, 0) : 0;
+                                    hPrecip.append(Math.max(0, Math.min(100, pr)));
                                 }
                             }
-
-                            String syncStamp = new SimpleDateFormat("HH:mm", Locale.US).format(new Date())
-                                    + " " + formatUtcOffset();
-
-                            SharedPreferences.Editor ed = sp.edit()
-                                    .putInt("wx_temp", temp)
-                                    .putInt("wx_feels", feels)
-                                    .putInt("wx_hum", hum)
-                                    .putInt("wx_wind", wind)
-                                    .putString("wx_wind_dir", compassDir(wDir))
-                                    .putInt("wx_gusts", gusts)
-                                    .putFloat("wx_precip_mm", precipMm)
-                                    .putFloat("wx_vis_km", visKm)
-                                    .putFloat("wx_uv", curUv)
-                                    .putInt("wx_code", code)
-                                    .putBoolean("wx_is_day", isDay)
-                                    .putInt("wx_max", tmax)
-                                    .putInt("wx_min", tmin)
-                                    .putString("wx_sync", syncStamp)
-                                    .putBoolean("wx_has", true);
-                            if (hLabels.length() > 0) {
-                                ed.putString("wx_h_labels", hLabels.toString())
-                                  .putString("wx_h_temps", hTemps.toString())
-                                  .putString("wx_h_precip", hPrecip.toString());
-                            }
-                            ed.apply();
-
-                            AppWidgetManager m = AppWidgetManager.getInstance(appCtx);
-                            renderAndPush(appCtx, m, m.getAppWidgetIds(new ComponentName(appCtx, WeatherWidgetProvider.class)));
-                            ClockCalendarWidgetProvider.updateAll(appCtx, m,
-                                    m.getAppWidgetIds(new ComponentName(appCtx, ClockCalendarWidgetProvider.class)));
                         }
-                        conn.disconnect();
-                    } catch (Exception ignored) { }
+
+                        long syncEpoch = System.currentTimeMillis();
+                        String syncStamp = new SimpleDateFormat("HH:mm", Locale.US).format(new Date(syncEpoch))
+                                + " " + formatUtcOffset();
+
+                        SharedPreferences.Editor ed = sp.edit()
+                                .putInt("wx_temp", temp)
+                                .putInt("wx_feels", feels)
+                                .putInt("wx_hum", hum)
+                                .putInt("wx_wind", wind)
+                                .putString("wx_wind_dir", compassDir(wDir))
+                                .putInt("wx_gusts", gusts)
+                                .putFloat("wx_precip_mm", precipMm)
+                                .putFloat("wx_vis_km", visKm)
+                                .putFloat("wx_uv", curUv)
+                                .putInt("wx_code", code)
+                                .putBoolean("wx_is_day", isDay)
+                                .putInt("wx_max", tmax)
+                                .putInt("wx_min", tmin)
+                                .putString("wx_sunset", daily.optJSONArray("sunset") != null
+                                        && daily.optJSONArray("sunset").length() > 0
+                                        ? daily.optJSONArray("sunset").optString(0, "") : "")
+                                .putString("wx_sync", syncStamp)
+                                .putLong("wx_sync_epoch_ms", syncEpoch)
+                                .putString("wx_sync_state", "OK")
+                                .putBoolean("wx_has", true);
+                        if (hLabels.length() > 0) {
+                            ed.putString("wx_h_labels", hLabels.toString())
+                              .putString("wx_h_temps", hTemps.toString())
+                              .putString("wx_h_precip", hPrecip.toString());
+                        }
+                        ed.apply();
+
+                        AppWidgetManager m = AppWidgetManager.getInstance(appCtx);
+                        renderAndPush(appCtx, m, m.getAppWidgetIds(new ComponentName(appCtx, WeatherWidgetProvider.class)));
+                        ClockCalendarWidgetProvider.updateAll(appCtx, m,
+                                m.getAppWidgetIds(new ComponentName(appCtx, ClockCalendarWidgetProvider.class)));
+                    }
+                    conn.disconnect();
+                } catch (Exception ignored) {
+                    SharedPreferences sp = CyberStyle.prefs(appCtx);
+                    sp.edit().putString("wx_sync_state", "ERROR").apply();
+                    AppWidgetManager mgr = AppWidgetManager.getInstance(appCtx);
+                    renderAndPush(appCtx, mgr, mgr.getAppWidgetIds(new ComponentName(appCtx, WeatherWidgetProvider.class)));
+                } finally {
+                    MAIN.removeCallbacks(finishOnce);
+                    finishOnce.run();
                 }
-            }).start();
-        }
+            }
+        }).start();
     }
 
     private static void renderAndPush(Context ctx, AppWidgetManager mgr, int[] ids) {
         if (ids == null || ids.length == 0) return;
-        boolean hasLoc = hasConfiguredLocation(ctx);
-        PendingIntent pi;
-        if (!hasLoc) {
-            pi = PendingIntent.getActivity(ctx, 103,
-                    new Intent(ctx, MainActivity.class),
-                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        } else {
-            Intent refresh = new Intent(ctx, WeatherWidgetProvider.class).setAction(ACTION_REFRESH);
-            pi = PendingIntent.getBroadcast(ctx, 103, refresh,
-                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        }
         for (int id : ids) {
             float[] dp = CyberStyle.resolveWidgetDp(ctx, mgr.getAppWidgetOptions(id), 350f, 185f);
-            int W = 1000;
-            int H = Math.max(460, Math.min(700, Math.round(W * (dp[1] / Math.max(120f, dp[0])))));
-            Bitmap bmp = render(ctx, W, H);
-            RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.widget_weather);
-            rv.setImageViewBitmap(R.id.img_weather, bmp);
-            rv.setOnClickPendingIntent(R.id.root_weather, pi);
-            mgr.updateAppWidget(id, rv);
+            float scale = Math.min(2f, ctx.getResources().getDisplayMetrics().density);
+            int W = Math.max(500, Math.min(1200, Math.round(dp[0] * scale)));
+            int H = Math.max(240, Math.min(760, Math.round(dp[1] * scale)));
+            long screenCap = 2419200L;
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                WindowManager wm = (WindowManager) ctx.getSystemService(Context.WINDOW_SERVICE);
+                Rect b = wm.getCurrentWindowMetrics().getBounds();
+                screenCap = Math.min(screenCap, (long)(6L * b.width() * b.height() * 35 / 100));
+            }
+            long maxPixels = Math.max(1L, screenCap / 2L);
+            if ((long) W * H > maxPixels) {
+                double f = Math.sqrt((double) maxPixels / ((long) W * H));
+                W = Math.max(1, (int) Math.floor(W * f));
+                H = Math.max(1, (int) Math.floor(H * f));
+            }
+            Bitmap bmp = null;
+            try {
+                bmp = render(ctx, W, H);
+                RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.widget_weather);
+                rv.setImageViewBitmap(R.id.img_weather, bmp);
+                rv.setViewVisibility(R.id.txt_weather_fallback, android.view.View.GONE);
+                bindRootAction(ctx, id, rv);
+                mgr.updateAppWidget(id, rv);
+            } catch (Throwable failure) {
+                RemoteViews fallback = new RemoteViews(ctx.getPackageName(), R.layout.widget_weather);
+                fallback.setViewVisibility(R.id.img_weather, android.view.View.GONE);
+                fallback.setViewVisibility(R.id.txt_weather_fallback, android.view.View.VISIBLE);
+                fallback.setContentDescription(R.id.root_weather, "ERR // SYNC LOST — TAP TO RETRY");
+                bindRootAction(ctx, id, fallback);
+                mgr.updateAppWidget(id, fallback);
+            } finally { if (bmp != null && !bmp.isRecycled()) bmp.recycle(); }
+        }
+    }
+
+    private static void bindRootAction(Context ctx, int appWidgetId, RemoteViews rv) {
+        if (!hasConfiguredLocation(ctx)) {
+            PendingIntent configure = PendingIntent.getActivity(ctx, 103,
+                    new Intent(ctx, MainActivity.class),
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            rv.setOnClickPendingIntent(R.id.root_weather, configure);
+        } else {
+            Intent refresh = new Intent(ctx, WeatherWidgetProvider.class)
+                    .setAction(ACTION_REFRESH).putExtra(EXTRA_WIDGET_ID, appWidgetId);
+            PendingIntent retry = PendingIntent.getBroadcast(ctx, 1000 + appWidgetId, refresh,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            rv.setOnClickPendingIntent(R.id.root_weather, retry);
         }
     }
 
@@ -274,10 +376,7 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
     }
 
     private static String formatUtcOffset() {
-        int offMin = TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60000;
-        String sign = offMin >= 0 ? "+" : "-";
-        int h = Math.abs(offMin) / 60;
-        return String.format(Locale.US, "UTC%s%02d", sign, h);
+        return CyberStyle.formatUtcOffset(System.currentTimeMillis());
     }
 
     static Bitmap render(Context ctx) {
@@ -288,176 +387,138 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
     // 4x2 ADAPTIVE 6-CASE WEATHER MATRIX RENDERER
     // =========================================================================
     static Bitmap render(Context ctx, int W, int H) {
-        Bitmap bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
+        Bitmap bmp = Bitmap.createBitmap(W, H, Bitmap.Config.RGB_565);
         Canvas c = new Canvas(bmp);
-
+        c.drawColor(CyberStyle.BG_MAIN);
         SharedPreferences sp = CyberStyle.prefs(ctx);
-        int temp       = sp.getInt("wx_temp", 13);
-        int feels      = sp.getInt("wx_feels", temp);
-        int hum        = sp.getInt("wx_hum", 84);
-        int wind       = sp.getInt("wx_wind", 8);
-        String wDir    = sp.getString("wx_wind_dir", "NE");
-        int gusts      = sp.getInt("wx_gusts", wind);
-        float precipMm = sp.getFloat("wx_precip_mm", 0f);
-        float visKm    = sp.getFloat("wx_vis_km", 8.0f);
-        float uv       = sp.getFloat("wx_uv", 2.0f);
-        int code       = sp.getInt("wx_code", 2);
-        int tmax       = sp.getInt("wx_max", Math.max(temp, 14));
-        int tmin       = sp.getInt("wx_min", Math.min(temp - 4, 9));
-        String syncStr = sp.getString("wx_sync", "--:-- " + formatUtcOffset());
         boolean hasLoc = hasConfiguredLocation(ctx);
-        boolean has    = sp.getBoolean("wx_has", false) && hasLoc;
-
-        String[] hLabels = parseStrings(sp.getString("wx_h_labels", ""), defaultHourLabels());
-        int[] hTemps     = parseInts(sp.getString("wx_h_temps", ""), new int[]{temp, temp + 2, temp + 3, temp});
-        int[] hPrecip    = parseInts(sp.getString("wx_h_precip", ""), new int[]{5, 15, 25, 20});
-
-        int wxCase = classifyCase(code, temp);
-        boolean alertCase = (wxCase == CASE_STORM || wxCase == CASE_SNOW);
-
-        // 1. Unified MK.II Full-Bleed Obsidian Chassis
-        CyberStyle.drawHudPanelMk2(c, W, H, 5.5f, 22f);
-
-        // Subtle atmospheric mood gradient inside panel (calm, high contrast)
-        Paint mood = new Paint(Paint.ANTI_ALIAS_FLAG);
-        int topMood = alertCase ? 0x26EC6458 : (wxCase == CASE_CLEAR ? 0x225EF6FF : 0x1D3B86A0);
-        mood.setShader(new RadialGradient(W * 0.78f, H * 0.32f, W * 0.52f,
-                new int[]{topMood, 0x00000000}, new float[]{0f, 1f}, Shader.TileMode.CLAMP));
-        c.drawRect(14f, 14f, W - 14f, H - 14f, mood);
-
-        // 2. Adaptive Unified Glowing Cyan Header
-        String hdrStatus;
-        int hdrCol;
-        if (!has) {
-            hdrStatus = hasLoc ? "SYNCING FEED" : "SETUP REQUIRED";
-            hdrCol = CyberStyle.RED;
-        } else {
-            switch (wxCase) {
-                case CASE_CLEAR: hdrStatus = "LIVE FEED // SUN";        hdrCol = CyberStyle.CYAN; break;
-                case CASE_FOG:   hdrStatus = "LIVE FEED // FOG";        hdrCol = CyberStyle.CYAN; break;
-                case CASE_RAIN:  hdrStatus = (precipMm >= 4f ? "LIVE FEED // HEAVY RAIN" : "LIVE FEED // RAIN"); hdrCol = CyberStyle.CYAN; break;
-                case CASE_STORM: hdrStatus = "STORM WARNING";           hdrCol = CyberStyle.RED;  break;
-                case CASE_SNOW:  hdrStatus = "FREEZING ALERT";          hdrCol = CyberStyle.RED;  break;
-                default:         hdrStatus = "LIVE FEED // OVERCAST";   hdrCol = CyberStyle.CYAN; break;
+        boolean has = sp.getBoolean("wx_has", false);
+        int temp = sp.getInt("wx_temp", 0), feels = sp.getInt("wx_feels", 0);
+        int hum = sp.getInt("wx_hum", -1), wind = sp.getInt("wx_wind", -1), gust = sp.getInt("wx_gusts", -1);
+        int code = sp.getInt("wx_code", 0), tmin = sp.getInt("wx_min", 0), tmax = sp.getInt("wx_max", 0);
+        boolean day = sp.getBoolean("wx_is_day", true);
+        String state = sp.getString("wx_sync_state", "ERROR");
+        long epoch = sp.getLong("wx_sync_epoch_ms", 0L);
+        long age = epoch > 0 ? Math.max(0L, System.currentTimeMillis() - epoch) : Long.MAX_VALUE;
+        int statusColor = CyberStyle.CYAN;
+        String status = "LIVE // " + (epoch > 0 ? sp.getString("wx_sync", "--:--") : "--:--");
+        if (!has) { status = hasLoc ? "OFFLINE // NO CACHE" : "NO FIX // CONFIGURE"; statusColor = CyberStyle.RED; }
+        else if ("SYNCING".equals(state)) { status = "SYNC"; statusColor = CyberStyle.AMBER; }
+        else if ("ERROR".equals(state)) { status = "OFFLINE"; statusColor = CyberStyle.RED; }
+        else if (age > 3600000L) { status = "STALE"; statusColor = CyberStyle.AMBER; }
+        String tempText = has ? temp + "°" : "--°";
+        int wxCase = classifyCase(code, has ? temp : 99);
+        boolean compact = W < 600 || H < 300;
+        float s = Math.min(W / 1000f, H / 540f);
+        c.save(); c.scale(s, s);
+        CyberStyle.drawHudPanelMk2(c, 1000, 540, 4, 18);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setTypeface(CyberStyle.fontBold(ctx)); p.setTextSize(34); p.setColor(CyberStyle.activeHighlightColor());
+        c.drawText("WX // " + CyberStyle.city(ctx), 34, 48, p);
+        p.setTypeface(CyberStyle.fontMono(ctx)); p.setTextSize(19); p.setColor(statusColor);
+        c.drawText(status, 760, 46, p);
+        p.setColor(CyberStyle.RED); for(int i=0;i<6;i++) c.drawLine(680+i*10, 35, 686+i*10, 42, p);
+        p.setColor(statusColor); c.drawCircle(747, 39, 6, p);
+        p.setColor(CyberStyle.frameBorderColor()); c.drawRect(30, 65, 970, 67, p);
+        float split = 470;
+        p.setColor(CyberStyle.frameBorderColor()); c.drawRect(split, 86, split+2, 510, p);
+        p.setTypeface(CyberStyle.fontBold(ctx)); p.setTextSize(112); p.setColor(CyberStyle.TEXT);
+        c.drawText(tempText, 40, 220, p);
+        p.setTextSize(28); p.setColor(CyberStyle.MUTED);
+        String[] cond = {"CLEAR", "CLOUDY", "FOG / MIST", "RAIN / SHOWERS", "THUNDERSTORM", "SNOW / FREEZING"};
+        c.drawText(has ? cond[wxCase-1] : "--", 44, 265, p);
+        p.setTextSize(21); c.drawText(has && feels != 0 ? "FEELS LIKE " + feels + "°" : "FEELS LIKE --", 44, 298, p);
+        drawHolographicWeatherEmblem(ctx, c, 365, 220, 65, wxCase, day);
+        // Left daily range and sunset panel is hidden at compact bounds.
+        if (!compact) {
+            p.setColor(0xFF0E1420); c.drawRect(35, 340, 450, 495, p);
+            p.setColor(CyberStyle.MUTED); p.setTextSize(20); c.drawText("DAILY RANGE", 50, 372, p);
+            p.setColor(CyberStyle.TEXT); p.setTextSize(28);
+            c.drawText(has ? tmin + "° LO" : "--° LO", 52, 420, p);
+            c.drawText(has ? tmax + "° HI" : "--° HI", 325, 420, p);
+            String sunset = has ? sunsetText(sp.getString("wx_sunset", "")) : "--";
+            p.setColor(CyberStyle.AMBER); p.setTextSize(19); c.drawText("SUNSET " + sunset, 50, 470, p);
+        }
+        // Right hourly plot with four cached slots.
+        p.setColor(0xFF0E1420); c.drawRect(495, 86, 965, 325, p);
+        p.setColor(CyberStyle.CYAN); p.setTextSize(22); c.drawText("HOURLY // TEMP & RAIN", 515, 118, p);
+        String[] labels = parseStrings(sp.getString("wx_h_labels", ""), new String[]{"--","--","--","--"});
+        int[] temps = parseInts(sp.getString("wx_h_temps", ""), new int[]{0,0,0,0});
+        int[] pops = parseInts(sp.getString("wx_h_precip", ""), new int[]{0,0,0,0});
+        int n = Math.min(4, Math.min(labels.length, Math.min(temps.length, pops.length)));
+        Path curve = new Path();
+        for(int i=0;i<4;i++) {
+            int x = 550 + i*105;
+            int y = 245 - (has && i<n ? Math.max(0, Math.min(40, temps[i])) : 0);
+            if (i == 0) curve.moveTo(x, y); else curve.lineTo(x, y);
+            p.setColor(CyberStyle.MUTED); p.setTextSize(16); c.drawText(has && i<n ? labels[i] : "--", x-15, 153, p);
+            p.setColor(CyberStyle.TEXT); p.setTextSize(23); c.drawText(has && i<n ? temps[i]+"°" : "--°", x-14, 220, p);
+            p.setColor(CyberStyle.CYAN); c.drawCircle(x, y, 5, p);
+            p.setColor(CyberStyle.MUTED); c.drawText(has && i<n ? pops[i]+"%" : "--", x-12, 290, p);
+            for (int tick=0; tick<5; tick++) {
+                p.setColor(has && i<n && pops[i] >= (tick+1)*20 ? CyberStyle.CYAN : CyberStyle.OFF_UI);
+                c.drawRect(x-18+tick*8, 300, x-12+tick*8, 310, p);
             }
         }
-        drawMatrixHeader(ctx, c, W, "WX // " + CyberStyle.city(ctx), hdrStatus, hdrCol);
-
-        // Proportional vertical bands across H (460..700)
-        float hdrDivY  = 74f;
-        float footY    = H - 22f;
-        float footDivY = H - 46f;
-        float bodyH    = footDivY - hdrDivY;
-
-        float heroTop  = hdrDivY + bodyH * 0.02f;
-        float heroBot  = hdrDivY + bodyH * 0.43f;
-        float rangeY   = hdrDivY + bodyH * 0.50f;
-        float curveTop = hdrDivY + bodyH * 0.58f;
-        float curveBot = hdrDivY + bodyH * 0.85f;
-        float popY     = hdrDivY + bodyH * 0.94f;
-
-        // 3. UPPER HERO BAND: Giant Glowing Cyan Temp + Condition + Wind Compass (Left) | Bespoke Holo Emblem (Right)
-        float leftX = 36f;
-        Paint tempP = new Paint(Paint.ANTI_ALIAS_FLAG);
-        tempP.setTypeface(CyberStyle.fontBold(ctx));
-        float tempSz = Math.min(118f, Math.max(82f, (heroBot - heroTop) * 0.62f));
-        tempP.setTextSize(tempSz);
-        tempP.setLetterSpacing(-0.02f);
-        String tempStr = has ? (temp + "°") : "--°";
-        float tempBaseY = heroTop + tempSz * 0.86f;
-        CyberStyle.drawNeonText(c, tempStr, leftX, tempBaseY, tempP,
-                CyberStyle.CYAN, CyberStyle.CYAN, 18f, 6f, 130, 165);
-
-        String condWord;
-        switch (wxCase) {
-            case CASE_CLEAR: condWord = "CLEAR"; break;
-            case CASE_FOG:   condWord = "FOG"; break;
-            case CASE_RAIN:  condWord = precipMm >= 4f ? "HEAVY RAIN" : "RAIN"; break;
-            case CASE_STORM: condWord = "THUNDERSTORM"; break;
-            case CASE_SNOW:  condWord = (code >= 71 && code <= 86) ? "SNOW" : "FREEZING"; break;
-            default:         condWord = "OVERCAST"; break;
+        if (has && n > 1) { p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(3); p.setColor(CyberStyle.CYAN); c.drawPath(curve, p); p.setStyle(Paint.Style.FILL); }
+        // Compact metric panels; visibility moves into footer when width is constrained.
+        int[] values = {hum, wind, (int)sp.getFloat("wx_vis_km", -1f)};
+        String[] names = {"HUMIDITY", "WIND", "VISIBILITY"};
+        for(int i=0;!compact && i<3;i++) {
+            int x=495+i*158; p.setColor(0xFF0E1420); c.drawRect(x, 345, x+145, 495, p);
+            p.setColor(CyberStyle.MUTED); p.setTextSize(17); c.drawText(names[i], x+8, 375, p);
+            p.setColor(CyberStyle.TEXT); p.setTextSize(25);
+            String val = !has || values[i] < 0 ? "--" : (i==0 ? values[i]+"%" : (i==1 ? values[i]+" km/h" : String.format(Locale.US,"%.1f km",sp.getFloat("wx_vis_km",-1f))));
+            c.drawText(val, x+8, 425, p);
+            if (i==1 && has) { p.setTextSize(15); p.setColor(CyberStyle.MUTED); c.drawText(sp.getString("wx_wind_dir","--"),x+8,460,p); }
         }
-        Paint condP = new Paint(Paint.ANTI_ALIAS_FLAG);
-        condP.setTypeface(CyberStyle.fontBold(ctx));
-        condP.setTextSize(26f);
-        condP.setLetterSpacing(0.05f);
-        condP.setColor(CyberStyle.TEXT);
-        float condY = tempBaseY + 34f;
-        c.drawText(has ? (condWord + " // FEELS " + feels + "°") : "TAP TO SYNC WEATHER", leftX + 2f, condY, condP);
-
-        Paint metaP = new Paint(Paint.ANTI_ALIAS_FLAG);
-        metaP.setTypeface(CyberStyle.fontMono(ctx));
-        metaP.setTextSize(17f);
-        metaP.setLetterSpacing(0.03f);
-        metaP.setColor(0xFFA2BACD);
-        String metaStr = has
-                ? ("HUM " + hum + "%  ·  WIND " + wind + " KM/H " + wDir)
-                : "OPEN-METEO // STANDBY";
-        c.drawText(metaStr, leftX + 2f, condY + 25f, metaP);
-
-        // Right Bespoke Glowing Holographic Weather Emblem (all 6 cases!)
-        float iconCx = W - 168f;
-        float iconCy = (heroTop + heroBot) * 0.50f + 4f;
-        float iconR  = Math.min(82f, (heroBot - heroTop) * 0.44f);
-        drawHolographicWeatherEmblem(ctx, c, iconCx, iconCy, iconR, wxCase);
-
-        // 4. HORIZONTAL THERMAL RANGE SLIDER BAND: RANGE // 07° LO  [====o----]  13° HI
-        drawHorizontalRangeBar(ctx, c, 36f, W - 36f, rangeY, temp, tmin, tmax, has);
-
-        // 5. 4-SLOT LIVE HOURLY TEMPERATURE CURVE
-        drawHourlyCurveBand(ctx, c, 36f, W - 36f, curveTop, curveBot, hLabels, hTemps, has);
-
-        // 6. POP / PRECIPITATION SEGMENTED BAR ROW (3 real upcoming % bars)
-        drawPopSegmentedRow(ctx, c, 36f, W - 36f, popY, hPrecip, has);
-
-        // 7. ADAPTIVE FOOTER TELEMETRY BAR (matches every case in the matrix!)
-        Paint div = new Paint();
-        div.setColor(0x4450949D);
-        c.drawRect(32f, footDivY, W - 32f, footDivY + 1.4f, div);
-
-        String footLeft;
-        int footCol = 0xFF8AA8BC;
-        if (!has) {
-            footLeft = "SECTOR TELEMETRY // WAITING FOR LOCATION";
-        } else {
-            switch (wxCase) {
-                case CASE_CLEAR: {
-                    String uvTag = uv >= 6f ? "HIGH" : (uv >= 3f ? "MOD" : "LOW");
-                    footLeft = String.format(Locale.US, "UV INDEX // %.1f %s  ·  SYNC // %s", uv, uvTag, syncStr);
-                    break;
-                }
-                case CASE_FOG:
-                case CASE_CLOUD:
-                    footLeft = String.format(Locale.US, "VISIBILITY // %.1f KM  ·  SYNC // %s", visKm, syncStr);
-                    break;
-                case CASE_RAIN:
-                    footLeft = String.format(Locale.US, "PRECIP // %.1f MM  ·  RAIN MONITOR ACTIVE", precipMm);
-                    break;
-                case CASE_STORM:
-                    footLeft = String.format(Locale.US, "ALERT // LIGHTNING ACTIVE  ·  GUSTS %d KM/H", gusts);
-                    footCol = CyberStyle.RED;
-                    break;
-                case CASE_SNOW:
-                    footLeft = "FREEZING LEVEL // SURFACE  ·  ICE ALERT";
-                    footCol = CyberStyle.RED;
-                    break;
-                default:
-                    footLeft = "SYNC // " + syncStr;
-                    break;
-            }
-        }
-        Paint fp = new Paint(Paint.ANTI_ALIAS_FLAG);
-        fp.setTypeface(CyberStyle.fontMono(ctx));
-        fp.setTextSize(15f);
-        fp.setLetterSpacing(0.03f);
-        fp.setColor(footCol);
-        c.drawText(footLeft, 36f, footY, fp);
-
-        // Bottom-right quiet hazard stripes
-        CyberStyle.drawHazardStripes(c, W - 118f, footY - 10f, W - 46f, footY - 1f,
-                CyberStyle.quietStripeColor(), 6.5f);
-
+        p.setTypeface(CyberStyle.fontMono(ctx)); p.setTextSize(16); p.setColor(CyberStyle.MUTED);
+        String ageLabel = age == Long.MAX_VALUE ? "TAP // SYNC" : (age < 60000L ? "<1M" : (age / 60000L) + "M AGO");
+        c.drawText("WX // OPEN-METEO · " + ageLabel, 38, 525, p);
+        c.restore();
         return bmp;
+    }
+
+    private static String sunsetText(String raw) {
+        if (raw == null || raw.length() < 16 || raw.charAt(10) != 'T') return "--";
+        String time = raw.substring(11, 16);
+        return time.matches("[0-2][0-9]:[0-5][0-9]") ? time : "--";
+    }
+
+    private static void ensureWeatherJob(Context ctx) {
+        JobScheduler scheduler = (JobScheduler) ctx.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+        if (scheduler == null || scheduler.getPendingJob(WEATHER_JOB_ID) != null) return;
+        JobInfo job = new JobInfo.Builder(WEATHER_JOB_ID,
+                new ComponentName(ctx, WeatherJobService.class))
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setRequiresBatteryNotLow(false)
+                .setPeriodic(WEATHER_JOB_INTERVAL)
+                .build();
+        scheduler.schedule(job);
+    }
+
+    public static class WeatherJobService extends JobService {
+        @Override public boolean onStartJob(final JobParameters params) {
+            int[] ids = AppWidgetManager.getInstance(this).getAppWidgetIds(
+                    new ComponentName(this, WeatherWidgetProvider.class));
+            if (ids.length > 0) {
+                Intent refresh = new Intent(this, WeatherWidgetProvider.class).setAction(ACTION_REFRESH)
+                        .putExtra(EXTRA_WIDGET_ID, ids[0]);
+                sendBroadcast(refresh);
+            }
+            jobFinished(params, false);
+            return false;
+        }
+        @Override public boolean onStopJob(JobParameters params) { return false; }
+    }
+
+    @Override public void onDeleted(Context ctx, int[] appWidgetIds) {
+        super.onDeleted(ctx, appWidgetIds);
+        AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
+        if (mgr.getAppWidgetIds(new ComponentName(ctx, WeatherWidgetProvider.class)).length == 0) {
+            JobScheduler scheduler = (JobScheduler) ctx.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+            if (scheduler != null) scheduler.cancel(WEATHER_JOB_ID);
+        }
     }
 
     // =========================================================================
@@ -668,7 +729,7 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
     // BESPOKE HOLOGRAPHIC WEATHER EMBLEMS — ALL 6 ADAPTIVE CASES
     // =========================================================================
     private static void drawHolographicWeatherEmblem(Context ctx, Canvas c,
-                                                     float cx, float cy, float R, int wxCase) {
+                                                     float cx, float cy, float R, int wxCase, boolean isDay) {
         // Soft ambient holographic radial backing glow
         Paint amb = new Paint(Paint.ANTI_ALIAS_FLAG);
         amb.setShader(new RadialGradient(cx, cy, R * 1.45f,
@@ -677,13 +738,54 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         c.drawCircle(cx, cy, R * 1.45f, amb);
 
         switch (wxCase) {
-            case CASE_CLEAR: drawHoloSun(c, cx, cy, R); break;
+            case CASE_CLEAR:
+                if (isDay) drawHoloSun(c, cx, cy, R);
+                else drawHoloNightMoon(c, cx, cy, R);
+                break;
             case CASE_FOG:   drawHoloFog(c, cx, cy, R); break;
             case CASE_RAIN:  drawHoloRain(c, cx, cy, R); break;
             case CASE_STORM: drawHoloStorm(ctx, c, cx, cy, R); break;
             case CASE_SNOW:  drawHoloSnowflake(c, cx, cy, R); break;
             default:         drawHoloCloud(c, cx, cy, R, true); break;
         }
+    }
+
+    /** CASE 01 (NIGHT) — Holographic crescent moon + twinkling telemetry stars for Clear Night. */
+    private static void drawHoloNightMoon(Canvas c, float cx, float cy, float R) {
+        float mr = R * 0.62f;
+        Path outer = new Path();
+        outer.addCircle(cx - R * 0.08f, cy, mr, Path.Direction.CW);
+        Path cut = new Path();
+        cut.addCircle(cx + mr * 0.44f, cy - mr * 0.20f, mr * 0.84f, Path.Direction.CW);
+        outer.op(cut, Path.Op.DIFFERENCE);
+
+        Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        fill.setShader(new RadialGradient(cx - mr * 0.25f, cy, mr * 1.2f,
+                new int[]{0x555EF6FF, 0x1E102A3A}, new float[]{0f, 1f}, Shader.TileMode.CLAMP));
+        c.drawPath(outer, fill);
+        CyberStyle.drawGlowPath(c, outer, CyberStyle.CYAN, 2.8f, 9f, 185);
+
+        // 3 crisp holographic 4-point stars
+        drawHoloStar(c, cx + R * 0.48f, cy - R * 0.46f, R * 0.16f);
+        drawHoloStar(c, cx + R * 0.64f, cy - R * 0.05f, R * 0.10f);
+        drawHoloStar(c, cx + R * 0.34f, cy + R * 0.42f, R * 0.11f);
+    }
+
+    private static void drawHoloStar(Canvas c, float sx, float sy, float r) {
+        Path st = new Path();
+        st.moveTo(sx, sy - r);
+        st.lineTo(sx + r * 0.28f, sy - r * 0.28f);
+        st.lineTo(sx + r, sy);
+        st.lineTo(sx + r * 0.28f, sy + r * 0.28f);
+        st.lineTo(sx, sy + r);
+        st.lineTo(sx - r * 0.28f, sy + r * 0.28f);
+        st.lineTo(sx - r, sy);
+        st.lineTo(sx - r * 0.28f, sy - r * 0.28f);
+        st.close();
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(0xFFE4FCFF);
+        c.drawPath(st, p);
+        CyberStyle.drawGlowPath(c, st, CyberStyle.CYAN, 1.4f, 4f, 140);
     }
 
     /** CASE 01 — Radiant glowing cyan holographic sun with concentric corona + 16 faceted triangular rays. */

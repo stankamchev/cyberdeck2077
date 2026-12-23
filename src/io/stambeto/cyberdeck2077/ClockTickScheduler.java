@@ -26,9 +26,16 @@ public final class ClockTickScheduler {
             int[] digital = mgr.getAppWidgetIds(new ComponentName(ctx, ClockCalendarWidgetProvider.class));
             int[] analog  = mgr.getAppWidgetIds(new ComponentName(ctx, AnalogWatchWidgetProvider.class));
             int[] orbital = mgr.getAppWidgetIds(new ComponentName(ctx, OrbitalWorldWidgetProvider.class));
-            if ((digital == null || digital.length == 0)
-                    && (analog == null || analog.length == 0)
-                    && (orbital == null || orbital.length == 0)) return;
+            int[] buds    = mgr.getAppWidgetIds(new ComponentName(ctx, AirPodsWidgetProvider.class));
+            int[] nload   = mgr.getAppWidgetIds(new ComponentName(ctx, NeuralLoadWidgetProvider.class));
+            int[] vitals  = mgr.getAppWidgetIds(new ComponentName(ctx, TelemetryWidgetProvider.class));
+            boolean hasAny = (digital != null && digital.length > 0)
+                    || (analog != null && analog.length > 0)
+                    || (orbital != null && orbital.length > 0)
+                    || (buds != null && buds.length > 0)
+                    || (nload != null && nload.length > 0)
+                    || (vitals != null && vitals.length > 0);
+            if (!hasAny) return;
 
             AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
             if (am == null) return;

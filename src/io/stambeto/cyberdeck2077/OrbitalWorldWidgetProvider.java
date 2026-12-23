@@ -51,6 +51,14 @@ public final class OrbitalWorldWidgetProvider extends AppWidgetProvider {
     private static int[] cachedLightPx;
     private static int cachedLightW, cachedLightH;
 
+    // Cached 3D raytraced Earth sphere bitmap so ACTION_TIME_TICK doesn't re-raytrace 200k px every minute
+    private static Bitmap cachedSphereBmp;
+    private static int cachedSphereSize = -1;
+    private static double cachedSphereCamLat = Double.NaN;
+    private static double cachedSphereCamLon = Double.NaN;
+    private static long cachedSphereTimeMs = 0L;
+    private static final long SPHERE_CACHE_TTL_MS = 600_000L; // 10 min (~2.5 deg sun shift)
+
     private static synchronized void ensureTexturesLoaded(Context ctx) {
         if (cachedMapPx != null && cachedLightPx != null) return;
         try {
@@ -435,11 +443,10 @@ public final class OrbitalWorldWidgetProvider extends AppWidgetProvider {
 
         if (cachedMapPx != null) {
             int texSz = Math.max(300, Math.min(440, Math.round(R * 1.9f)));
-            Bitmap globeBmp = renderTexturedSphere(texSz, camLat, camLon,
-                    solar.subSolarLatDeg, solar.subSolarLonDeg);
+            Bitmap globeBmp = getOrRenderTexturedSphere(texSz, camLat, camLon,
+                    solar.subSolarLatDeg, solar.subSolarLonDeg, System.currentTimeMillis());
             Paint gp = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
             c.drawBitmap(globeBmp, null, new RectF(cx - R, cy - R, cx + R, cy + R), gp);
-            globeBmp.recycle();
             // Subtle crisp holographic latitude/longitude graticule over cartography
             drawGraticule(c, proj);
         } else {
@@ -703,6 +710,27 @@ public final class OrbitalWorldWidgetProvider extends AppWidgetProvider {
                 c.drawPath(strokePath, stroke);
             }
         }
+    }
+
+    private static synchronized Bitmap getOrRenderTexturedSphere(int size, double camLatDeg, double camLonDeg,
+                                                                 double sunLatDeg, double sunLonDeg, long nowMs) {
+        if (cachedSphereBmp != null && !cachedSphereBmp.isRecycled()
+                && cachedSphereSize == size
+                && Math.abs(cachedSphereCamLat - camLatDeg) < 0.25
+                && Math.abs(cachedSphereCamLon - camLonDeg) < 0.25
+                && Math.abs(nowMs - cachedSphereTimeMs) < SPHERE_CACHE_TTL_MS) {
+            return cachedSphereBmp;
+        }
+        Bitmap fresh = renderTexturedSphere(size, camLatDeg, camLonDeg, sunLatDeg, sunLonDeg);
+        if (cachedSphereBmp != null && !cachedSphereBmp.isRecycled()) {
+            cachedSphereBmp.recycle();
+        }
+        cachedSphereBmp = fresh;
+        cachedSphereSize = size;
+        cachedSphereCamLat = camLatDeg;
+        cachedSphereCamLon = camLonDeg;
+        cachedSphereTimeMs = nowMs;
+        return fresh;
     }
 
     /** Per-pixel 3D orthographic projection of Natural Earth cartography + astronomical Day/Night + golden night lights + Fresnel cyan rim. */
@@ -1073,45 +1101,60 @@ public final class OrbitalWorldWidgetProvider extends AppWidgetProvider {
             drawMoonPhaseIcon(c, groupLeft + moonR, moonCy, moonR, moon.phase01);
             c.drawText(moon.phaseLabel, groupLeft + moonR * 2f + 9f, moonCy + (tightCard ? 4.5f : 5.5f), mp);
         } else {
-            // Detailed Solar / Moon Breakdown Mode
+            // Detailed Solar / Moon Breakdown Mode (proportional layout — zero overlap in 4x2 tightCard)
+            boolean tightCard = h < 210f;
             Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-            float col1 = x0 + 20f;
-            float col2 = x0 + w * 0.54f;
+            float col1 = x0 + (tightCard ? 16f : 20f);
+            float col2 = x0 + w * 0.53f;
 
-            drawMiniStat(ctx, c, col1, y0 + 68f, "SUNRISE", solar.sunriseStr, COL_SOLAR_GOLD);
-            drawMiniStat(ctx, c, col2, y0 + 68f, "SUNSET", solar.sunsetStr, CyberStyle.CYAN);
-            drawMiniStat(ctx, c, col1, y0 + 132f, "SOLAR NOON", solar.noonStr, CyberStyle.TEXT);
-            drawMiniStat(ctx, c, col2, y0 + 132f, "DAYLIGHT", solar.daylightStr, COL_SOLAR_GOLD);
+            float divY = y1 - (tightCard ? 46f : 72f);
+            float statsTop = y0 + (tightCard ? 40f : 56f);
+            float statsAvail = Math.max(60f, (divY - 6f) - statsTop);
+            float row1Y = statsTop + (tightCard ? 6f : 12f);
+            float row2Y = statsTop + statsAvail * 0.54f + (tightCard ? 6f : 12f);
+            float lblSz = tightCard ? 10.5f : 12.5f;
+            float valSz = tightCard ? 19f : 26f;
+            float valDy = tightCard ? 19f : 27f;
 
-            float mY = y1 - 44f;
+            drawMiniStat(ctx, c, col1, row1Y, "SUNRISE", solar.sunriseStr, COL_SOLAR_GOLD, lblSz, valSz, valDy);
+            drawMiniStat(ctx, c, col2, row1Y, "SUNSET", solar.sunsetStr, CyberStyle.CYAN, lblSz, valSz, valDy);
+            drawMiniStat(ctx, c, col1, row2Y, "SOLAR NOON", solar.noonStr, CyberStyle.TEXT, lblSz, valSz, valDy);
+            drawMiniStat(ctx, c, col2, row2Y, "DAYLIGHT", solar.daylightStr, COL_SOLAR_GOLD, lblSz, valSz, valDy);
+
             Paint div = new Paint();
             div.setColor(0x3350949D);
-            c.drawRect(x0 + 16f, mY - 30f, x1 - 16f, mY - 28.6f, div);
+            c.drawRect(x0 + 16f, divY, x1 - 16f, divY + 1.4f, div);
 
-            drawMoonPhaseIcon(c, x0 + 40f, mY + 2f, 18f, moon.phase01);
+            float moonCy = (divY + y1) * 0.5f;
+            float moonR = tightCard ? 12f : 18f;
+            float moonCx = x0 + (tightCard ? 32f : 40f);
+            float moonTxtX = moonCx + moonR + (tightCard ? 12f : 14f);
+            drawMoonPhaseIcon(c, moonCx, moonCy, moonR, moon.phase01);
+
             p.setTypeface(CyberStyle.fontBold(ctx));
-            p.setTextSize(20f);
+            p.setTextSize(tightCard ? 15f : 20f);
             p.setColor(CyberStyle.TEXT);
-            c.drawText(moon.fullName, x0 + 72f, mY - 2f, p);
+            c.drawText(moon.fullName, moonTxtX, moonCy - (tightCard ? 2f : 4f), p);
 
             p.setTypeface(CyberStyle.fontMono(ctx));
-            p.setTextSize(14f);
+            p.setTextSize(tightCard ? 11.5f : 14f);
             p.setColor(CyberStyle.CYAN);
             c.drawText(String.format(Locale.US, "ILLUM %d%%  ·  DAY %.1f", moon.illuminationPct, moon.ageDays),
-                    x0 + 72f, mY + 18f, p);
+                    moonTxtX, moonCy + (tightCard ? 13f : 16f), p);
         }
     }
 
-    private static void drawMiniStat(Context ctx, Canvas c, float x, float y, String k, String v, int valCol) {
+    private static void drawMiniStat(Context ctx, Canvas c, float x, float y, String k, String v,
+                                     int valCol, float lblSz, float valSz, float valDy) {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setTypeface(CyberStyle.fontMono(ctx));
-        p.setTextSize(12.5f);
+        p.setTextSize(lblSz);
         p.setColor(0xFF7D97A8);
         c.drawText(k, x, y, p);
         p.setTypeface(CyberStyle.fontBold(ctx));
-        p.setTextSize(26f);
+        p.setTextSize(valSz);
         p.setColor(valCol);
-        c.drawText(v, x, y + 27f, p);
+        c.drawText(v, x, y + valDy, p);
     }
 
     private static void drawWorldClockCard(Context ctx, Canvas c,

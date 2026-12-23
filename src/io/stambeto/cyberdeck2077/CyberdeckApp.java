@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetManager;
 import android.bluetooth.BluetoothA2dp;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothProfile;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.ContentResolver;
@@ -15,6 +16,9 @@ import android.content.IntentFilter;
 import android.database.ContentObserver;
 import android.hardware.camera2.CameraManager;
 import android.location.LocationManager;
+import android.media.AudioDeviceCallback;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -30,6 +34,7 @@ public final class CyberdeckApp extends Application {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private String rearFlashId = null;
     private long lastStepsSyncMs = 0L;
+    private long lastAirPodsTickMs = 0L;
 
     @Override public void onCreate() {
         super.onCreate();
@@ -38,8 +43,55 @@ public final class CyberdeckApp extends Application {
         registerSettingsObservers();
         registerSystemBroadcastSync();
         registerNetworkSync();
+        registerAudioDeviceSync();
         SignalDiagnosticsManager.ensureDisplayInfoListener(this);
     }
+
+    private void registerAudioDeviceSync() {
+        try {
+            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return;
+            am.registerAudioDeviceCallback(new AudioDeviceCallback() {
+                @Override public void onAudioDevicesAdded(AudioDeviceInfo[] addedDevices) {
+                    if (containsBluetoothAudio(addedDevices)) {
+                        refreshAirPodsWidget(true);
+                    }
+                }
+
+                @Override public void onAudioDevicesRemoved(AudioDeviceInfo[] removedDevices) {
+                    if (containsBluetoothAudio(removedDevices)) {
+                        AirPodsManager.State st = AirPodsManager.readState(CyberdeckApp.this);
+                        if (!st.connected) AirPodsManager.clearPersistedBattery(CyberdeckApp.this);
+                        refreshAirPodsWidget(false);
+                        mainHandler.removeCallbacks(delayedAirPodsRecheck);
+                        mainHandler.postDelayed(delayedAirPodsRecheck, 1500L);
+                    }
+                }
+            }, mainHandler);
+        } catch (Exception ignored) { }
+    }
+
+    private static boolean containsBluetoothAudio(AudioDeviceInfo[] devices) {
+        if (devices == null) return false;
+        for (AudioDeviceInfo d : devices) {
+            if (d == null) continue;
+            int t = d.getType();
+            if (t == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
+                    || t == AudioDeviceInfo.TYPE_BLE_HEADSET
+                    || t == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private final Runnable delayedAirPodsRecheck = new Runnable() {
+        @Override public void run() {
+            AirPodsManager.State st = AirPodsManager.readState(CyberdeckApp.this);
+            if (!st.connected) AirPodsManager.clearPersistedBattery(CyberdeckApp.this);
+            refreshAirPodsWidget(false);
+        }
+    };
 
     private void registerTorchSync() {
         try {
@@ -131,6 +183,7 @@ public final class CyberdeckApp extends Application {
                         refreshSignalWidget(false);
                         refreshHoloChassisWidget();
                         refreshOrbitalWorldWidget();
+                        refreshAirPodsWidgetThrottled();
                         return;
                     }
                     if (AirPodsManager.ACTION_BT_BATTERY_CHANGED.equals(act)) {
@@ -142,8 +195,15 @@ public final class CyberdeckApp extends Application {
                             || BluetoothDevice.ACTION_ACL_DISCONNECTED.equals(act)
                             || BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED.equals(act)
                             || BluetoothAdapter.ACTION_STATE_CHANGED.equals(act)) {
-                        refreshAirPodsWidget(BluetoothDevice.ACTION_ACL_CONNECTED.equals(act)
-                                || BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED.equals(act));
+                        boolean disconnected = AirPodsManager.handleConnectionBroadcast(context, intent);
+                        boolean connectedEv = BluetoothDevice.ACTION_ACL_CONNECTED.equals(act)
+                                || (BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED.equals(act)
+                                    && intent.getIntExtra(BluetoothProfile.EXTRA_STATE, -1) == BluetoothProfile.STATE_CONNECTED);
+                        refreshAirPodsWidget(connectedEv && !disconnected);
+                        if (disconnected) {
+                            mainHandler.removeCallbacks(delayedAirPodsRecheck);
+                            mainHandler.postDelayed(delayedAirPodsRecheck, 1500L);
+                        }
                         return;
                     }
                     postRefresh(true);
@@ -161,6 +221,8 @@ public final class CyberdeckApp extends Application {
                             refreshSignalWidget(true);
                             refreshHoloChassisWidget();
                             refreshOrbitalWorldWidget();
+                            refreshTelemetryWidget();
+                            ClockTickScheduler.scheduleNextMinuteIfInteractive(CyberdeckApp.this);
                         }
                     }
                     if (LocationManager.MODE_CHANGED_ACTION.equals(act)) {
@@ -290,9 +352,28 @@ public final class CyberdeckApp extends Application {
         } catch (Exception ignored) { }
     }
 
+    private void refreshAirPodsWidgetThrottled() {
+        long now = System.currentTimeMillis();
+        if (now - lastAirPodsTickMs < 180_000L) return;
+        lastAirPodsTickMs = now;
+        refreshAirPodsWidget(false);
+    }
+
+    private void refreshTelemetryWidget() {
+        try {
+            AppWidgetManager mgr = AppWidgetManager.getInstance(this);
+            int[] ids = mgr.getAppWidgetIds(new ComponentName(this, TelemetryWidgetProvider.class));
+            TelemetryWidgetProvider.updateAll(this, mgr, ids);
+        } catch (Exception ignored) { }
+    }
+
     private void refreshQrShardIfCounting() {
         try {
-            if (QrShardStore.revealedUntilMs(this) > 0L) {
+            long until = QrShardStore.revealedUntilMs(this);
+            if (until > 0L) {
+                if (System.currentTimeMillis() >= until) {
+                    QrShardStore.hideNow(this);
+                }
                 AppWidgetManager mgr = AppWidgetManager.getInstance(this);
                 int[] ids = mgr.getAppWidgetIds(new ComponentName(this, QrShardWidgetProvider.class));
                 QrShardWidgetProvider.updateAll(this, mgr, ids);

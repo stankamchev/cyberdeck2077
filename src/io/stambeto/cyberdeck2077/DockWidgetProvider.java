@@ -47,19 +47,9 @@ public final class DockWidgetProvider extends AppWidgetProvider {
     @Override public void onReceive(Context ctx, Intent intent) {
         super.onReceive(ctx, intent);
         String action = intent == null ? null : intent.getAction();
-        AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
-        int[] ids = mgr.getAppWidgetIds(new ComponentName(ctx, DockWidgetProvider.class));
-
-        if (ACTION_LAUNCH.equals(action)) {
-            int slot = intent.getIntExtra(EXTRA_SLOT, -1);
-            if (slot >= 0 && slot < DockStore.SLOT_COUNT) {
-                DockStore.setActiveSlot(ctx, slot);
-                updateAll(ctx, mgr, ids);
-                try {
-                    ctx.startActivity(DockStore.resolveLaunchIntent(ctx, slot));
-                } catch (Exception ignored) { }
-            }
-        } else if ("io.stambeto.cyberdeck2077.REFRESH_ALL".equals(action)) {
+        if ("io.stambeto.cyberdeck2077.REFRESH_ALL".equals(action)) {
+            AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
+            int[] ids = mgr.getAppWidgetIds(new ComponentName(ctx, DockWidgetProvider.class));
             updateAll(ctx, mgr, ids);
         }
     }
@@ -74,10 +64,11 @@ public final class DockWidgetProvider extends AppWidgetProvider {
             RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.widget_dock);
             rv.setImageViewBitmap(R.id.img_dock_bg, bmp);
             for (int i = 0; i < DockStore.SLOT_COUNT; i++) {
-                Intent tap = new Intent(ctx, DockWidgetProvider.class)
-                        .setAction(ACTION_LAUNCH)
-                        .putExtra(EXTRA_SLOT, i);
-                PendingIntent pi = PendingIntent.getBroadcast(ctx, 1400 + i, tap,
+                Intent tap = new Intent(ctx, DockLaunchActivity.class)
+                        .setAction(ACTION_LAUNCH + "_" + i)
+                        .putExtra(EXTRA_SLOT, i)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+                PendingIntent pi = PendingIntent.getActivity(ctx, 1400 + i, tap,
                         PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
                 rv.setOnClickPendingIntent(SLOT_IDS[i], pi);
             }
@@ -304,12 +295,17 @@ public final class DockWidgetProvider extends AppWidgetProvider {
             int s = Math.max(48, Math.round(size));
             Bitmap raw = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
             Canvas ic = new Canvas(raw);
+            boolean tintable = false;
             if (Build.VERSION.SDK_INT >= 26 && d instanceof AdaptiveIconDrawable) {
-                Drawable fg = ((AdaptiveIconDrawable) d).getForeground();
-                if (fg != null) {
+                AdaptiveIconDrawable aid = (AdaptiveIconDrawable) d;
+                Drawable glyph = (Build.VERSION.SDK_INT >= 33 && aid.getMonochrome() != null)
+                        ? aid.getMonochrome()
+                        : aid.getForeground();
+                if (glyph != null) {
                     int pad = Math.round(s * 0.14f);
-                    fg.setBounds(-pad, -pad, s + pad, s + pad);
-                    fg.draw(ic);
+                    glyph.setBounds(-pad, -pad, s + pad, s + pad);
+                    glyph.draw(ic);
+                    tintable = true;
                 } else {
                     d.setBounds(0, 0, s, s);
                     d.draw(ic);
@@ -318,19 +314,52 @@ public final class DockWidgetProvider extends AppWidgetProvider {
                 d.setBounds(0, 0, s, s);
                 d.draw(ic);
             }
-            // Extract alpha silhouette and render in glowing Cyber Cyan so any custom app matches HUD
-            Bitmap alpha = raw.extractAlpha();
-            if (active) {
-                Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);
-                g.setColor(0x995EF6FF);
-                g.setMaskFilter(new BlurMaskFilter(7f, BlurMaskFilter.Blur.NORMAL));
-                c.drawBitmap(alpha, cx - s * 0.5f, cy - s * 0.5f, g);
+
+            // Opaque-coverage guard: prevent full-bleed opaque icons from turning into solid cyan squares
+            int[] pixels = new int[s * s];
+            raw.getPixels(pixels, 0, s, 0, 0, s, s);
+            int opaque = 0;
+            for (int px : pixels) {
+                if (((px >>> 24) & 0xFF) > 25) opaque++;
             }
-            Paint tint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            tint.setColorFilter(new PorterDuffColorFilter(active ? CyberStyle.CYAN : 0xCC8CE4F6, PorterDuff.Mode.SRC_IN));
-            c.drawBitmap(alpha, cx - s * 0.5f, cy - s * 0.5f, tint);
+            float coverage = (float) opaque / (float) pixels.length;
+
+            if (tintable && coverage > 0.02f && coverage < 0.72f) {
+                Bitmap alpha = raw.extractAlpha();
+                if (active) {
+                    Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);
+                    g.setColor(0x995EF6FF);
+                    g.setMaskFilter(new BlurMaskFilter(7f, BlurMaskFilter.Blur.NORMAL));
+                    c.drawBitmap(alpha, cx - s * 0.5f, cy - s * 0.5f, g);
+                }
+                Paint tint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                tint.setColorFilter(new PorterDuffColorFilter(active ? CyberStyle.CYAN : 0xCC8CE4F6, PorterDuff.Mode.SRC_IN));
+                c.drawBitmap(alpha, cx - s * 0.5f, cy - s * 0.5f, tint);
+                alpha.recycle();
+            } else {
+                // Full-bleed artwork -> draw crisp rounded icon with subtle HUD rim
+                Bitmap full = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+                Canvas fc = new Canvas(full);
+                d.setBounds(0, 0, s, s);
+                d.draw(fc);
+                float half = s * 0.5f;
+                RectF dst = new RectF(cx - half, cy - half, cx + half, cy + half);
+                c.save();
+                Path clip = new Path();
+                clip.addRoundRect(dst, s * 0.22f, s * 0.22f, Path.Direction.CW);
+                c.clipPath(clip);
+                Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+                if (!active) p.setAlpha(215);
+                c.drawBitmap(full, null, dst, p);
+                c.restore();
+                Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
+                rim.setStyle(Paint.Style.STROKE);
+                rim.setStrokeWidth(active ? 2.2f : 1.4f);
+                rim.setColor(active ? CyberStyle.CYAN : 0x885EF6FF);
+                c.drawRoundRect(dst, s * 0.22f, s * 0.22f, rim);
+                full.recycle();
+            }
             raw.recycle();
-            alpha.recycle();
             return true;
         } catch (Exception e) {
             return false;

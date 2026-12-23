@@ -274,10 +274,19 @@ final class SectorGeoClient {
             return new RouteResult(directM, 0, "[]");
         }
         try {
+            boolean isWalk = SectorStore.MODE_WALK.equals(mode);
+            String profile = isWalk ? "foot" : "driving";
             String url = String.format(Locale.US,
-                    "https://router.project-osrm.org/route/v1/driving/%.6f,%.6f;%.6f,%.6f?overview=simplified&geometries=geojson",
-                    fromLon, fromLat, toLon, toLat);
+                    "https://router.project-osrm.org/route/v1/%s/%.6f,%.6f;%.6f,%.6f?overview=simplified&geometries=geojson",
+                    profile, fromLon, fromLat, toLon, toLat);
             String body = httpGetText(url, 8000);
+            if (body == null && isWalk) {
+                // Fallback to driving profile geometry if foot profile endpoint is temporarily unreachable
+                String driveUrl = String.format(Locale.US,
+                        "https://router.project-osrm.org/route/v1/driving/%.6f,%.6f;%.6f,%.6f?overview=simplified&geometries=geojson",
+                        fromLon, fromLat, toLon, toLat);
+                body = httpGetText(driveUrl, 8000);
+            }
             if (body == null) return fallbackRoute(fromLat, fromLon, toLat, toLon, mode);
             JSONObject root = new JSONObject(body);
             JSONArray routes = root.optJSONArray("routes");
@@ -286,10 +295,10 @@ final class SectorGeoClient {
             }
             JSONObject r0 = routes.getJSONObject(0);
             double distM = r0.optDouble("distance", -1);
-            double driveSec = r0.optDouble("duration", -1);
+            double routeSec = r0.optDouble("duration", -1);
 
-            // In walk mode, ignore car one-way detours that are wildly longer than direct walk distance
-            if (SectorStore.MODE_WALK.equals(mode) && directM < 1200.0 && distM > directM * 2.2) {
+            // In walk mode, ignore wildly detoured routes compared to direct walk distance
+            if (isWalk && directM < 1200.0 && distM > directM * 2.2) {
                 return fallbackRoute(fromLat, fromLon, toLat, toLon, mode);
             }
 
@@ -317,11 +326,11 @@ final class SectorGeoClient {
             }
 
             int etaMin;
-            if (SectorStore.MODE_WALK.equals(mode)) {
+            if (isWalk) {
                 // Realistic walking pace (~4.8 km/h = 80 m/min)
                 etaMin = Math.max(1, (int) Math.round(distM / 80.0));
             } else {
-                etaMin = Math.max(1, (int) Math.round(driveSec / 60.0));
+                etaMin = Math.max(1, (int) Math.round(routeSec / 60.0));
             }
             return new RouteResult(distM, etaMin, polyOut.toString());
         } catch (Exception e) {

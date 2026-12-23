@@ -31,13 +31,15 @@ public final class SonicShardLaunchActivity extends Activity {
         if (mode == SonicShardWidgetProvider.MODE_HISTORY) {
             SonicShardWidgetProvider.launchHistory(this);
         } else {
-            SonicShardWidgetProvider.recordScanNow(app);
-            SonicShardWidgetProvider.updateAll(app, mgr, ids, true);
-            SonicShardWidgetProvider.launchAudioScan(this);
+            boolean launched = SonicShardWidgetProvider.launchAudioScan(this);
+            if (launched) {
+                SonicShardWidgetProvider.recordScanNow(app);
+                SonicShardWidgetProvider.updateAll(app, mgr, ids, true);
 
-            MAIN.postDelayed(new Runnable() {
-                @Override public void run() { clearScanning(app); }
-            }, 900L);
+                MAIN.postDelayed(new Runnable() {
+                    @Override public void run() { clearScanning(app); }
+                }, 900L);
+            }
         }
 
         finish();

@@ -36,11 +36,66 @@
         </intent>
         <package android:name="com.shazam.android" />
         <package android:name="com.shazam.encore.android" />
+        <package android:name="com.google.ar.lens" />
+        <package android:name="com.google.android.googlequicksearchbox" />
         <intent>
             <action android:name="com.shazam.android.intent.actions.START_TAGGING" />
         </intent>
         <intent>
             <action android:name="com.google.android.googlequicksearchbox.MUSIC_SEARCH" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="googleapp" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.action.WEB_SEARCH" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.action.VOICE_SEARCH_HANDS_FREE" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VOICE_COMMAND" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VOICE_ASSIST" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+        <intent>
+            <action android:name="android.media.action.STILL_IMAGE_CAMERA" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SHOW_ALARMS" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.APP_BROWSER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.APP_CALENDAR" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.APP_EMAIL" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.APP_MAPS" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.APP_MUSIC" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.APP_MESSAGING" />
         </intent>
     </queries>
 
@@ -50,6 +105,8 @@
         android:icon="@drawable/ic_cp_cyberdeck"
         android:roundIcon="@drawable/ic_cp_cyberdeck"
         android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:supportsRtl="false"
         android:usesCleartextTraffic="true"
         android:theme="@style/CyberTheme">
@@ -147,6 +204,34 @@
             android:noHistory="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
+        <activity
+            android:name=".SearchBarLaunchActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <activity
+            android:name=".DockLaunchActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <activity
+            android:name=".SectorNavLaunchActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <activity
+            android:name=".BlackwallBridgeActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <service
             android:name=".BlackwallVpnService"
             android:label="BLACKWALL // Firewall"
@@ -190,6 +275,7 @@
         </receiver>
 
         <!-- Widget 2: Night City Chrono + Calendar (4x2) -->
+        <!-- Note: Android 8+ blocked implicit broadcasts (DATE_CHANGED, etc.) are registered dynamically in CyberdeckApp + ClockTickScheduler -->
         <receiver
             android:name=".ClockCalendarWidgetProvider"
             android:exported="true"
@@ -201,7 +287,6 @@
                 <action android:name="io.stambeto.cyberdeck2077.CAL_NEXT_MONTH" />
                 <action android:name="io.stambeto.cyberdeck2077.CAL_TODAY_MONTH" />
                 <action android:name="io.stambeto.cyberdeck2077.MINUTE_TICK" />
-                <action android:name="android.intent.action.DATE_CHANGED" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
@@ -264,7 +349,6 @@
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="io.stambeto.cyberdeck2077.REFRESH_STEPS" />
                 <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
-                <action android:name="android.intent.action.DATE_CHANGED" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
             <meta-data
@@ -281,9 +365,7 @@
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="io.stambeto.cyberdeck2077.SECTOR_REFRESH" />
                 <action android:name="io.stambeto.cyberdeck2077.SECTOR_CYCLE" />
-                <action android:name="io.stambeto.cyberdeck2077.SECTOR_NAVIGATE" />
                 <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
-                <action android:name="android.location.MODE_CHANGED" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -302,9 +384,6 @@
                 <action android:name="io.stambeto.cyberdeck2077.QT_WIFI" />
                 <action android:name="io.stambeto.cyberdeck2077.QT_LOCATION" />
                 <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
-                <action android:name="android.app.action.INTERRUPTION_FILTER_CHANGED" />
-                <action android:name="android.net.wifi.WIFI_STATE_CHANGED" />
-                <action android:name="android.location.MODE_CHANGED" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -318,7 +397,6 @@
             android:label="CYBER // Neural Link">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="io.stambeto.cyberdeck2077.NL_LAUNCH" />
                 <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
             </intent-filter>
             <meta-data
@@ -353,8 +431,6 @@
                 <action android:name="io.stambeto.cyberdeck2077.NL_LOAD_FOCUS" />
                 <action android:name="io.stambeto.cyberdeck2077.NL_LOAD_REFRESH" />
                 <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
-                <action android:name="android.app.action.INTERRUPTION_FILTER_CHANGED" />
-                <action android:name="android.intent.action.DATE_CHANGED" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -369,7 +445,6 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
-                <action android:name="android.intent.action.DATE_CHANGED" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
@@ -385,7 +460,6 @@
             android:label="CYBER // Dock Bar">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="io.stambeto.cyberdeck2077.DOCK_LAUNCH" />
                 <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
             </intent-filter>
             <meta-data
@@ -394,6 +468,7 @@
         </receiver>
 
         <!-- Widget 15: Audio // Universal Buds HUD (2x2) -->
+        <!-- Note: Bluetooth ACL/battery/adapter broadcasts are registered dynamically in CyberdeckApp + AudioDeviceCallback -->
         <receiver
             android:name=".AirPodsWidgetProvider"
             android:exported="true"
@@ -408,11 +483,7 @@
                 <action android:name="io.stambeto.cyberdeck2077.AIRPODS_VOL_DOWN" />
                 <action android:name="io.stambeto.cyberdeck2077.AIRPODS_VOL_UP" />
                 <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
-                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
-                <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
-                <action android:name="android.bluetooth.device.action.BATTERY_LEVEL_CHANGED" />
                 <action android:name="android.bluetooth.a2dp.profile.action.CONNECTION_STATE_CHANGED" />
-                <action android:name="android.bluetooth.adapter.action.STATE_CHANGED" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -435,7 +506,6 @@
                 <action android:name="io.stambeto.cyberdeck2077.BW_VAULT" />
                 <action android:name="io.stambeto.cyberdeck2077.BW_FIREWALL" />
                 <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
-                <action android:name="android.location.MODE_CHANGED" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -464,9 +534,6 @@
             android:label="CYBER // Search Bar">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="io.stambeto.cyberdeck2077.SEARCH_QUERY" />
-                <action android:name="io.stambeto.cyberdeck2077.SEARCH_VOICE" />
-                <action android:name="io.stambeto.cyberdeck2077.SEARCH_LENS" />
                 <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
             </intent-filter>
             <meta-data
@@ -517,7 +584,6 @@
                 <action android:name="io.stambeto.cyberdeck2077.ORBITAL_SOLAR_MODE" />
                 <action android:name="io.stambeto.cyberdeck2077.ORBITAL_REFRESH" />
                 <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
-                <action android:name="android.intent.action.DATE_CHANGED" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
@@ -542,5 +608,10 @@
                 <action android:name="io.stambeto.cyberdeck2077.INSTALL_UPDATE_STATUS" />
             </intent-filter>
         </receiver>
+
+        <service
+            android:name=".WeatherWidgetProvider$WeatherJobService"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 </manifest>

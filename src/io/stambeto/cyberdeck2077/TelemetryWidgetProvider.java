@@ -43,9 +43,14 @@ public class TelemetryWidgetProvider extends AppWidgetProvider {
     @Override
     public void onReceive(Context ctx, Intent intent) {
         super.onReceive(ctx, intent);
-        AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
-        int[] ids = mgr.getAppWidgetIds(new ComponentName(ctx, TelemetryWidgetProvider.class));
-        if (ids != null && ids.length > 0) updateAll(ctx, mgr, ids);
+        String act = intent == null ? null : intent.getAction();
+        if ("io.stambeto.cyberdeck2077.REFRESH_ALL".equals(act)
+                || Intent.ACTION_POWER_CONNECTED.equals(act)
+                || Intent.ACTION_POWER_DISCONNECTED.equals(act)) {
+            AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
+            int[] ids = mgr.getAppWidgetIds(new ComponentName(ctx, TelemetryWidgetProvider.class));
+            if (ids != null && ids.length > 0) updateAll(ctx, mgr, ids);
+        }
     }
 
     static void updateAll(Context ctx, AppWidgetManager mgr, int[] ids) {

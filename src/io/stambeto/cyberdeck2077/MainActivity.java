@@ -19,7 +19,7 @@ import java.util.List;
 
 /**
  * Cyberdeck 2077 Widget Admin Dashboard:
- * Plain-English control center showing all 18 widgets, live status, quick setup checklist,
+ * Plain-English control center showing all 20 widgets, live status, quick setup checklist,
  * phone color theme switcher, and 1-tap access to each widget's settings & simple guide.
  */
 public final class MainActivity extends Activity {

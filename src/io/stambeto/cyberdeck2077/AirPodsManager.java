@@ -1,7 +1,9 @@
 package io.stambeto.cyberdeck2077;
 
 import android.Manifest;
+import android.bluetooth.BluetoothA2dp;
 import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothClass;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothGatt;
 import android.bluetooth.BluetoothGattCallback;
@@ -138,6 +140,14 @@ public final class AirPodsManager {
         BluetoothDevice dev = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
         if (level < 0 || level > 100) return;
 
+        // Ignore battery broadcasts from non-audio wearables (e.g. smartwatches) or unrelated BT devices
+        if (dev != null && isWearableOnlyDevice(dev)) return;
+        String activeAddr = findActiveAudioAddress(ctx);
+        if (dev != null && activeAddr != null && !activeAddr.isEmpty()) {
+            String devAddr = dev.getAddress();
+            if (devAddr != null && !devAddr.equalsIgnoreCase(activeAddr)) return;
+        }
+
         SharedPreferences.Editor ed = prefs(ctx).edit();
         ed.putInt("main_pct", level);
         ed.putLong("updated_ms", System.currentTimeMillis());
@@ -152,6 +162,110 @@ public final class AirPodsManager {
             } catch (SecurityException ignored) { }
         }
         ed.apply();
+    }
+
+    /**
+     * Handles ACL/A2DP/Adapter state broadcasts. Clears persisted battery immediately on disconnect/BT-off
+     * so stale readings never linger. Returns true if a disconnect/teardown occurred and a delayed re-check is needed.
+     */
+    public static boolean handleConnectionBroadcast(Context ctx, Intent intent) {
+        if (intent == null) return false;
+        String action = intent.getAction();
+        if (BluetoothAdapter.ACTION_STATE_CHANGED.equals(action)) {
+            int state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1);
+            if (state == BluetoothAdapter.STATE_OFF || state == BluetoothAdapter.STATE_TURNING_OFF) {
+                clearPersistedBattery(ctx);
+                return true;
+            }
+            return false;
+        }
+        if (BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED.equals(action)) {
+            int state = intent.getIntExtra(BluetoothProfile.EXTRA_STATE, -1);
+            if (state == BluetoothProfile.STATE_DISCONNECTED || state == BluetoothProfile.STATE_DISCONNECTING) {
+                BluetoothDevice dev = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
+                clearBatteryIfMatchesOrNoAudio(ctx, dev);
+                return true;
+            }
+            return false;
+        }
+        if (BluetoothDevice.ACTION_ACL_DISCONNECTED.equals(action)) {
+            BluetoothDevice dev = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
+            clearBatteryIfMatchesOrNoAudio(ctx, dev);
+            return true;
+        }
+        return false;
+    }
+
+    public static void clearPersistedBattery(Context ctx) {
+        prefs(ctx).edit()
+                .putInt("main_pct", -1)
+                .putInt("left_pct", -1)
+                .putInt("right_pct", -1)
+                .putInt("case_pct", -1)
+                .putBoolean("left_chg", false)
+                .putBoolean("right_chg", false)
+                .putBoolean("case_chg", false)
+                .putString("note", "STANDBY")
+                .apply();
+    }
+
+    private static void clearBatteryIfMatchesOrNoAudio(Context ctx, BluetoothDevice dev) {
+        SharedPreferences p = prefs(ctx);
+        String savedAddr = p.getString("addr", "");
+        String lastBatAddr = p.getString("last_bat_addr", "");
+        String devAddr = dev != null ? dev.getAddress() : null;
+        boolean matches = (devAddr == null)
+                || (!savedAddr.isEmpty() && devAddr.equalsIgnoreCase(savedAddr))
+                || (!lastBatAddr.isEmpty() && devAddr.equalsIgnoreCase(lastBatAddr));
+        if (matches || findActiveAudioAddress(ctx) == null) {
+            clearPersistedBattery(ctx);
+        }
+    }
+
+    private static boolean isWearableOnlyDevice(BluetoothDevice dev) {
+        if (dev == null) return false;
+        try {
+            BluetoothClass bc = dev.getBluetoothClass();
+            if (bc == null) return false;
+            int major = bc.getMajorDeviceClass();
+            return major == BluetoothClass.Device.Major.WEARABLE
+                    || major == BluetoothClass.Device.Major.PERIPHERAL
+                    || major == BluetoothClass.Device.Major.COMPUTER
+                    || major == BluetoothClass.Device.Major.PHONE;
+        } catch (SecurityException ignored) {
+            return false;
+        }
+    }
+
+    private static String findActiveAudioAddress(Context ctx) {
+        AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+        if (am == null) return null;
+        AudioDeviceInfo[] outs = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS);
+        for (AudioDeviceInfo dev : outs) {
+            int type = dev.getType();
+            if (type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || type == AudioDeviceInfo.TYPE_BLE_HEADSET) {
+                String addr = dev.getAddress();
+                if (addr != null && !addr.isEmpty()) return addr;
+                CharSequence pn = dev.getProductName();
+                return pn != null ? pn.toString() : "";
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Pure-Java connection attribution guard so unrelated BT devices (e.g. smartwatch HFP)
+     * never falsely mark disconnected earbuds as connected.
+     */
+    static boolean resolveAudioConnected(boolean btEnabled,
+                                         boolean hasA2dpOrBleOutput,
+                                         boolean hasVerifiedScoAudio,
+                                         boolean a2dpProfileConnected,
+                                         boolean matchedNonWearableAudio) {
+        if (!btEnabled) return false;
+        if (hasA2dpOrBleOutput) return true;
+        if (hasVerifiedScoAudio) return true;
+        return a2dpProfileConnected && matchedNonWearableAudio;
     }
 
     private static boolean looksLikeNothingOrCmf(String name, BluetoothDevice dev) {
@@ -229,21 +343,29 @@ public final class AirPodsManager {
         BluetoothAdapter adapter = bm != null ? bm.getAdapter() : BluetoothAdapter.getDefaultAdapter();
         st.btEnabled = adapter != null && adapter.isEnabled();
 
-        // Detect ANY active Bluetooth audio output (Sony, CMF, Rail, AirPods, Bose, JBL, etc.)
+        // Detect active Bluetooth stereo audio output (A2DP / BLE Headset first; SCO only if verified audio)
         String activeAudioName = null;
+        String activeAudioAddr = null;
+        boolean hasA2dpOrBleOutput = false;
+        String scoAudioName = null;
+        String scoAudioAddr = null;
         if (am != null) {
             AudioDeviceInfo[] outs = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS);
             for (AudioDeviceInfo dev : outs) {
                 int type = dev.getType();
                 if (type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
-                        || type == AudioDeviceInfo.TYPE_BLE_HEADSET
-                        || type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) {
-                    st.connected = true;
+                        || type == AudioDeviceInfo.TYPE_BLE_HEADSET) {
+                    hasA2dpOrBleOutput = true;
                     CharSequence pn = dev.getProductName();
-                    if (pn != null && pn.length() > 0) {
-                        activeAudioName = pn.toString().trim();
-                    }
+                    if (pn != null && pn.length() > 0) activeAudioName = pn.toString().trim();
+                    String addr = dev.getAddress();
+                    if (addr != null && !addr.isEmpty()) activeAudioAddr = addr;
                     break;
+                } else if (type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO && scoAudioName == null) {
+                    CharSequence pn = dev.getProductName();
+                    if (pn != null && pn.length() > 0) scoAudioName = pn.toString().trim();
+                    String addr = dev.getAddress();
+                    if (addr != null && !addr.isEmpty()) scoAudioAddr = addr;
                 }
             }
         }
@@ -251,31 +373,56 @@ public final class AirPodsManager {
         String matchedName = null;
         String matchedAddr = null;
         int matchedProto = PROTO_GENERIC_BT;
+        boolean hasVerifiedScoAudio = false;
+        boolean a2dpConn = false;
+        boolean matchedNonWearableAudio = false;
 
         if (st.btPermissionGranted && st.btEnabled && adapter != null) {
             try {
-                boolean a2dpConn = adapter.getProfileConnectionState(BluetoothProfile.A2DP)
+                a2dpConn = adapter.getProfileConnectionState(BluetoothProfile.A2DP)
                         == BluetoothProfile.STATE_CONNECTED;
-                boolean hfpConn = adapter.getProfileConnectionState(BluetoothProfile.HEADSET)
-                        == BluetoothProfile.STATE_CONNECTED;
-                if (a2dpConn || hfpConn) st.connected = true;
 
                 Set<BluetoothDevice> bonded = adapter.getBondedDevices();
                 if (bonded != null) {
-                    if (activeAudioName != null) {
+                    // 1) Match active A2DP/BLE audio device by exact address or product name
+                    if (hasA2dpOrBleOutput) {
                         for (BluetoothDevice d : bonded) {
                             String n = d.getName();
-                            if (n != null && n.equalsIgnoreCase(activeAudioName)) {
-                                matchedName = n;
-                                matchedAddr = d.getAddress();
-                                if (looksLikeNothingOrCmf(n, d)) matchedProto = PROTO_NOTHING_CMF;
-                                else if (looksLikeAirPods(n)) matchedProto = PROTO_APPLE_AIRPODS;
+                            String a = d.getAddress();
+                            boolean addrMatch = activeAudioAddr != null && a != null && a.equalsIgnoreCase(activeAudioAddr);
+                            boolean nameMatch = activeAudioName != null && n != null && n.equalsIgnoreCase(activeAudioName);
+                            if (addrMatch || nameMatch) {
+                                matchedName = n != null ? n : activeAudioName;
+                                matchedAddr = a;
+                                matchedNonWearableAudio = !isWearableOnlyDevice(d);
+                                if (looksLikeNothingOrCmf(matchedName, d)) matchedProto = PROTO_NOTHING_CMF;
+                                else if (looksLikeAirPods(matchedName)) matchedProto = PROTO_APPLE_AIRPODS;
                                 else matchedProto = PROTO_GENERIC_BT;
                                 break;
                             }
                         }
                     }
-                    // If disconnected, show the last used or paired earbuds cleanly
+                    // 2) If no A2DP/BLE output, check SCO only if it belongs to a real non-wearable audio device
+                    if (matchedAddr == null && (scoAudioAddr != null || scoAudioName != null)) {
+                        for (BluetoothDevice d : bonded) {
+                            if (isWearableOnlyDevice(d)) continue;
+                            String n = d.getName();
+                            String a = d.getAddress();
+                            boolean addrMatch = scoAudioAddr != null && a != null && a.equalsIgnoreCase(scoAudioAddr);
+                            boolean nameMatch = scoAudioName != null && n != null && n.equalsIgnoreCase(scoAudioName);
+                            if (addrMatch || nameMatch) {
+                                matchedName = n != null ? n : scoAudioName;
+                                matchedAddr = a;
+                                hasVerifiedScoAudio = true;
+                                matchedNonWearableAudio = true;
+                                if (looksLikeNothingOrCmf(matchedName, d)) matchedProto = PROTO_NOTHING_CMF;
+                                else if (looksLikeAirPods(matchedName)) matchedProto = PROTO_APPLE_AIRPODS;
+                                else matchedProto = PROTO_GENERIC_BT;
+                                break;
+                            }
+                        }
+                    }
+                    // 3) If disconnected, display the last used paired earbuds cleanly (without marking connected!)
                     if (matchedAddr == null) {
                         String lastAddr = p.getString("addr", "");
                         for (BluetoothDevice d : bonded) {
@@ -292,6 +439,9 @@ public final class AirPodsManager {
                 }
             } catch (SecurityException ignored) { }
         }
+
+        st.connected = resolveAudioConnected(
+                st.btEnabled, hasA2dpOrBleOutput, hasVerifiedScoAudio, a2dpConn, matchedNonWearableAudio);
 
         String prevAddr = p.getString("addr", "");
         if (matchedAddr != null && !matchedAddr.isEmpty() && !matchedAddr.equals(prevAddr)) {
@@ -315,7 +465,7 @@ public final class AirPodsManager {
             st.protocol = matchedProto;
         } else if (activeAudioName != null && !activeAudioName.isEmpty()) {
             st.deviceName = activeAudioName;
-            st.deviceAddress = prevAddr;
+            st.deviceAddress = activeAudioAddr != null ? activeAudioAddr : "";
             if (looksLikeNothingOrCmf(activeAudioName, null)) st.protocol = PROTO_NOTHING_CMF;
             else if (looksLikeAirPods(activeAudioName)) st.protocol = PROTO_APPLE_AIRPODS;
             else st.protocol = PROTO_GENERIC_BT;
@@ -332,16 +482,28 @@ public final class AirPodsManager {
             st.statusNote = "GRANT BT";
         } else if (!st.btEnabled) {
             st.connected = false;
+            st.mainPct = -1;
+            st.leftPct = -1;
+            st.rightPct = -1;
+            st.casePct = -1;
+            st.leftCharging = false;
+            st.rightCharging = false;
+            st.caseCharging = false;
             st.statusNote = "BT OFF";
         } else if (scanning) {
             st.statusNote = "SYNCING...";
         } else if (!st.connected) {
-            if (ageMs > 900_000L) {
-                st.mainPct = -1;
-                st.leftPct = -1;
-                st.rightPct = -1;
-                st.casePct = -1;
+            // Never retain stale battery readings once earbuds are disconnected
+            if (st.mainPct >= 0 || st.leftPct >= 0 || st.rightPct >= 0 || st.casePct >= 0) {
+                clearPersistedBattery(ctx);
             }
+            st.mainPct = -1;
+            st.leftPct = -1;
+            st.rightPct = -1;
+            st.casePct = -1;
+            st.leftCharging = false;
+            st.rightCharging = false;
+            st.caseCharging = false;
             st.statusNote = "STANDBY";
         } else {
             if (st.protocol == PROTO_NOTHING_CMF) {

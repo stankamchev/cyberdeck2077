@@ -141,15 +141,29 @@ public final class OrbitalAstronomy {
             double haDeg = Math.toDegrees(Math.acos(cosHa));
             int sr = clampDayMin((int) Math.round(snoonMin - 4.0 * haDeg));
             int ss = clampDayMin((int) Math.round(snoonMin + 4.0 * haDeg));
-            int span = Math.max(1, ss - sr);
+            // Compute daylight duration directly from hour angle so midnight wrap-around (ss < sr) never collapses
+            int span = Math.max(1, Math.min(1440, (int) Math.round(8.0 * haDeg)));
             info.sunriseMinLocal = sr;
             info.sunsetMinLocal = ss;
             info.daylightMinutes = span;
             info.sunriseStr = fmtMin(sr);
             info.sunsetStr = fmtMin(ss);
             info.daylightStr = String.format(Locale.US, "%dH %02dM", span / 60, span % 60);
-            info.isDaytime = nowMin >= sr && nowMin <= ss;
-            info.daylightProgress = (nowMin - sr) / (float) span;
+            if (ss >= sr) {
+                info.isDaytime = nowMin >= sr && nowMin <= ss;
+                info.daylightProgress = (nowMin - sr) / (float) span;
+            } else {
+                // Midnight wrap-around: daytime spans [sr..1440) U [0..ss]
+                info.isDaytime = (nowMin >= sr) || (nowMin <= ss);
+                if (info.isDaytime) {
+                    int elapsed = (nowMin >= sr) ? (nowMin - sr) : (1440 - sr + nowMin);
+                    info.daylightProgress = Math.max(0f, Math.min(1f, elapsed / (float) span));
+                } else {
+                    int sinceSet = nowMin - ss;
+                    int untilRise = sr - nowMin;
+                    info.daylightProgress = (sinceSet <= untilRise) ? 1.05f : -0.05f;
+                }
+            }
         }
         return info;
     }
