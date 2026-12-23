@@ -25,7 +25,10 @@ public final class ClockTickScheduler {
             AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
             int[] digital = mgr.getAppWidgetIds(new ComponentName(ctx, ClockCalendarWidgetProvider.class));
             int[] analog  = mgr.getAppWidgetIds(new ComponentName(ctx, AnalogWatchWidgetProvider.class));
-            if ((digital == null || digital.length == 0) && (analog == null || analog.length == 0)) return;
+            int[] orbital = mgr.getAppWidgetIds(new ComponentName(ctx, OrbitalWorldWidgetProvider.class));
+            if ((digital == null || digital.length == 0)
+                    && (analog == null || analog.length == 0)
+                    && (orbital == null || orbital.length == 0)) return;
 
             AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
             if (am == null) return;

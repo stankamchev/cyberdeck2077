@@ -22,4 +22,5 @@
     <string name="desc_search_bar">NETRUNNER // SEARCH (4x1): Cyberpunk search bar with 1-tap web search, voice search, and visual Lens scanner.</string>
     <string name="desc_holo_chassis">HOLO // CHASSIS (4x2 to 2x2): Ripperdoc 3D holographic wireframe phone over a glowing emitter ring with live Battery, RAM, 5G Uplink, and Storage callouts. Tap center to rotate.</string>
     <string name="desc_sonic_shard">SONIC // SHARD (2x2): Pure Cyberdeck audio scanner with glowing 56-bar radial equalizer core, subtle last-scan log, and 1-tap instant song identification.</string>
+    <string name="desc_orbital_world">ORBITAL // WORLD SYNC (4x3): 3D holographic Earth globe with live Day/Night solar terminator, golden night city lights, curved orbital arcs, solar daylight arc, moon phase, and 3 customizable world clocks.</string>
 </resources>

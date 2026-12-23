@@ -53,5 +53,7 @@ public class BootAndRefreshReceiver extends BroadcastReceiver {
                 mgr.getAppWidgetIds(new ComponentName(ctx, HoloChassisWidgetProvider.class)));
         SonicShardWidgetProvider.updateAll(ctx, mgr,
                 mgr.getAppWidgetIds(new ComponentName(ctx, SonicShardWidgetProvider.class)), false);
+        OrbitalWorldWidgetProvider.updateAll(ctx, mgr,
+                mgr.getAppWidgetIds(new ComponentName(ctx, OrbitalWorldWidgetProvider.class)));
     }
 }

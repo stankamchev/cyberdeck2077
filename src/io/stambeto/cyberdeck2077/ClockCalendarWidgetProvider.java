@@ -60,6 +60,8 @@ public class ClockCalendarWidgetProvider extends AppWidgetProvider {
             updateAll(ctx, mgr, mgr.getAppWidgetIds(new ComponentName(ctx, ClockCalendarWidgetProvider.class)));
             AnalogWatchWidgetProvider.updateAll(ctx, mgr,
                     mgr.getAppWidgetIds(new ComponentName(ctx, AnalogWatchWidgetProvider.class)));
+            OrbitalWorldWidgetProvider.updateAll(ctx, mgr,
+                    mgr.getAppWidgetIds(new ComponentName(ctx, OrbitalWorldWidgetProvider.class)));
             return;
         } else if (!"io.stambeto.cyberdeck2077.REFRESH_ALL".equals(act)
                 && !Intent.ACTION_TIME_CHANGED.equals(act)

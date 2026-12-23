@@ -193,6 +193,8 @@ public final class WidgetDetailActivity extends Activity {
             case "neuralload": buildNeuralLoadControls(); break;
             case "dock":       buildLaunchConfigControl("Choose Your 5 Dock Apps",
                     "Pick any 5 installed apps for your glowing dock bar.", DockConfigActivity.class); break;
+            case "orbital":    buildLaunchConfigControl("Choose Your 3 Pinned World Cities",
+                    "Pick which 3 cities appear on the 3D globe arcs and live world clock cards.", OrbitalCitiesActivity.class); break;
             case "sector":     buildSectorControls(); break;
             case "qr":         buildLaunchConfigControl("Edit Hotspot & Wi-Fi QR Codes",
                     "Set up your hotspot or Wi-Fi name and password so friends can scan to join.", QrShardConfigActivity.class); break;

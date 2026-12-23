@@ -130,6 +130,7 @@ public final class CyberdeckApp extends Application {
                         refreshBlackwallWidget();
                         refreshSignalWidget(false);
                         refreshHoloChassisWidget();
+                        refreshOrbitalWorldWidget();
                         return;
                     }
                     if (AirPodsManager.ACTION_BT_BATTERY_CHANGED.equals(act)) {
@@ -159,6 +160,7 @@ public final class CyberdeckApp extends Application {
                             refreshAirPodsWidget(false);
                             refreshSignalWidget(true);
                             refreshHoloChassisWidget();
+                            refreshOrbitalWorldWidget();
                         }
                     }
                     if (LocationManager.MODE_CHANGED_ACTION.equals(act)) {
@@ -277,6 +279,14 @@ public final class CyberdeckApp extends Application {
             AppWidgetManager mgr = AppWidgetManager.getInstance(this);
             int[] ids = mgr.getAppWidgetIds(new ComponentName(this, HoloChassisWidgetProvider.class));
             HoloChassisWidgetProvider.updateAll(this, mgr, ids);
+        } catch (Exception ignored) { }
+    }
+
+    private void refreshOrbitalWorldWidget() {
+        try {
+            AppWidgetManager mgr = AppWidgetManager.getInstance(this);
+            int[] ids = mgr.getAppWidgetIds(new ComponentName(this, OrbitalWorldWidgetProvider.class));
+            OrbitalWorldWidgetProvider.updateAll(this, mgr, ids);
         } catch (Exception ignored) { }
     }
 

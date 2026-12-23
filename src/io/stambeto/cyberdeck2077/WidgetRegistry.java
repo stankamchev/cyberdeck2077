@@ -9,7 +9,7 @@ import android.content.pm.PackageManager;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Central plain-English catalog of all 19 Cyberdeck widgets for the Admin Dashboard & Detail pages. */
+/** Central plain-English catalog of all 20 Cyberdeck widgets for the Admin Dashboard & Detail pages. */
 public final class WidgetRegistry {
     public static final String CAT_ESSENTIALS = "ESSENTIALS";
     public static final String CAT_PRIVACY    = "PRIVACY & NETWORK";
@@ -84,6 +84,13 @@ public final class WidgetRegistry {
                     "Projects a glowing 3D isometric wireframe smartphone above a holographic emitter ring with X-ray internals and live angular telemetry callouts. Turns crimson if your battery gets low or hot.",
                     "• Tap the center 3D hologram to rotate through 4 Ripperdoc angles (including Rear X-Ray view).\n• Tap the left or right stats to refresh live telemetry immediately.\n• Resize to 4×2 for the full Ripperdoc blueprint or 2×2 for a compact mini holo emitter.",
                     HoloChassisWidgetProvider.class),
+
+            new Entry("orbital", CAT_ESSENTIALS,
+                    "Orbital World Sync", "CYBER // Orbital World", "4×3 (resizable 4×2–4×4)",
+                    "3D holographic Earth with live Day/Night terminator, golden night city lights, solar arc, moon phase, and 3 world clocks.",
+                    "Renders a live 3D holographic Earth showing the real sunlit and night hemispheres with glowing city lights on the dark side, curved orbital flight arcs from your location to 3 customizable world cities, plus real sunrise/sunset, daylight progress, and moon phase.",
+                    "• Tap ROTATE VIEW (or the 3D globe) to spin across 5 orbital angles: Home Sector, Americas, Asia-Pacific, Solar Dayside, and Night Lights.\n• Tap PINNED CITIES (or the world clocks) to choose any 3 of 24 world cities.\n• Tap SOLAR / MOON to switch between the golden daylight arc and detailed sunrise/sunset/moon telemetry.",
+                    OrbitalWorldWidgetProvider.class),
 
             new Entry("steps", CAT_ESSENTIALS,
                     "Step Counter", "CYBER // Step Counter", "2×2 to 4×2",
@@ -259,6 +266,7 @@ public final class WidgetRegistry {
                 case "weather":    WeatherWidgetProvider.updateAll(ctx, mgr, ids, true); break;
                 case "vitals":     TelemetryWidgetProvider.updateAll(ctx, mgr, ids); break;
                 case "holochassis": HoloChassisWidgetProvider.updateAll(ctx, mgr, ids); break;
+                case "orbital":     OrbitalWorldWidgetProvider.updateAll(ctx, mgr, ids); break;
                 case "steps":      StepsWidgetProvider.refresh(ctx, mgr, ids); break;
                 case "blackwall":  BlackwallWidgetProvider.updateAll(ctx, mgr, ids); break;
                 case "signal":     SignalWidgetProvider.updateAll(ctx, mgr, ids, true); break;

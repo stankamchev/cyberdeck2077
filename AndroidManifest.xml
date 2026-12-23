@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="io.stambeto.cyberdeck2077"
-    android:versionCode="17"
-    android:versionName="1.16.0">
+    android:versionCode="18"
+    android:versionName="1.17.0">
 
     <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="35" />
 
@@ -106,6 +106,11 @@
             android:name=".DockConfigActivity"
             android:exported="true"
             android:label="DOCK // CYBERDECK BAR" />
+
+        <activity
+            android:name=".OrbitalCitiesActivity"
+            android:exported="true"
+            android:label="ORBITAL // PINNED CITIES" />
 
         <activity
             android:name=".WidgetDetailActivity"
@@ -498,6 +503,26 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_sonic_shard_info" />
+        </receiver>
+
+        <!-- Widget 22: ORBITAL // WORLD SYNC 3D Holographic Earth + World Clocks (4x3) -->
+        <receiver
+            android:name=".OrbitalWorldWidgetProvider"
+            android:exported="true"
+            android:label="CYBER // Orbital World">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="io.stambeto.cyberdeck2077.ORBITAL_ROTATE" />
+                <action android:name="io.stambeto.cyberdeck2077.ORBITAL_SOLAR_MODE" />
+                <action android:name="io.stambeto.cyberdeck2077.ORBITAL_REFRESH" />
+                <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_orbital_world_info" />
         </receiver>
 
         <receiver
