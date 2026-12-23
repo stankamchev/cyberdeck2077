@@ -69,19 +69,16 @@ public class NameplateWidgetProvider extends AppWidgetProvider {
         Bitmap bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(bmp);
 
-        // 1. MK.II Armored Obsidian Chassis
-        CyberStyle.drawHudPanelMk2(c, W, H, 5.5f, 20f);
+        // 1. Clean Asymmetric 45° Chamfered Chassis (no extra outer cyan rails)
+        CyberStyle.drawHudPanelMk2(c, W, H, 16f, 24f);
 
-        // Subtle top & bottom glowing Cyber Cyan accent rails (Picture 14 signature)
-        drawTopBottomCyanRails(c, W, H);
-
-        // 2. Compact MK.II Header
-        float hdrBase = Math.max(36f, Math.min(44f, H * 0.19f));
+        // 2. Compact Kiroshi Header (clean breathing room inside asymmetric 45° chamfer)
+        float hdrBase = Math.max(46f, Math.min(54f, H * 0.22f));
         float hdrDiv = hdrBase + 10f;
         drawMk2IdHeader(ctx, c, W, hdrBase, hdrDiv);
 
-        float footDivY = H - Math.max(39f, Math.min(44f, H * 0.18f));
-        float footY = H - 18f;
+        float footDivY = H - Math.max(44f, Math.min(50f, H * 0.20f));
+        float footY = H - 24f;
         float stageTop = hdrDiv + 6f;
         float stageBot = footDivY - 6f;
         float stageH = Math.max(78f, stageBot - stageTop);
@@ -112,7 +109,7 @@ public class NameplateWidgetProvider extends AppWidgetProvider {
         float splitY = barY0 + (barY1 - barY0) * 0.72f;
 
         Paint redGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
-        redGlow.setColor(0xAAFF2D55);
+        redGlow.setColor(0xAAEC6458);
         redGlow.setMaskFilter(new BlurMaskFilter(7f, BlurMaskFilter.Blur.NORMAL));
         c.drawRect(barX0 - 1f, barY0, barX1 + 1f, splitY - 4f, redGlow);
         Paint barCore = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -120,7 +117,7 @@ public class NameplateWidgetProvider extends AppWidgetProvider {
         c.drawRect(barX0, barY0, barX1, splitY - 4f, barCore);
 
         Paint cyanGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
-        cyanGlow.setColor(0xAA00E5FF);
+        cyanGlow.setColor(0xAA5EF6FF);
         cyanGlow.setMaskFilter(new BlurMaskFilter(6f, BlurMaskFilter.Blur.NORMAL));
         c.drawRect(barX0 - 1f, splitY + 2f, barX1 + 1f, barY1, cyanGlow);
         barCore.setColor(CyberStyle.CYAN);
@@ -129,7 +126,7 @@ public class NameplateWidgetProvider extends AppWidgetProvider {
         // Subtle right interior diagonal micro-stripes inside callsign plate
         if (plateH >= 74f) {
             CyberStyle.drawHazardStripes(c, plateX1 - 66f, plateY0 + 9f, plateX1 - 16f, plateY0 + 16f,
-                    0x8800E5FF, 5.5f);
+                    0x885EF6FF, 5.5f);
         }
 
         // Giant Glowing Cyberpunk Callsign (chromatic edge + dual-pass holographic neon glow)
@@ -150,37 +147,37 @@ public class NameplateWidgetProvider extends AppWidgetProvider {
 
         // Subtle Picture-14 crimson chromatic right shadow + cyan left edge behind dual-pass neon white text
         Paint chrom = new Paint(title);
-        chrom.setColor(0xAAFF2D55);
+        chrom.setColor(0xAAEC6458);
         c.drawText(name, tx + 2.8f, ty + 1.2f, chrom);
-        chrom.setColor(0x8800E5FF);
+        chrom.setColor(0x885EF6FF);
         c.drawText(name, tx - 2.2f, ty - 0.6f, chrom);
         CyberStyle.drawNeonText(c, name, tx, ty, title,
                 0xFFFFFFFF, CyberStyle.CYAN, 18f, 7f, 120, 155);
 
-        // 6. Bottom Identity Metadata Footer Strip
+        // 6. Clean Mono Identity Metadata Footer Strip (well inside asymmetric chamfer)
         Paint div = new Paint();
-        div.setColor(0x6600E5FF);
-        c.drawRect(28f, footDivY, W - 28f, footDivY + 1.6f, div);
+        div.setColor(0x5550949D);
+        c.drawRect(32f, footDivY, W - 32f, footDivY + 1.5f, div);
 
         Paint foot = new Paint(Paint.ANTI_ALIAS_FLAG);
-        foot.setTypeface(CyberStyle.fontSemiBold(ctx));
-        foot.setTextSize(17.5f);
-        foot.setLetterSpacing(0.07f);
+        foot.setTypeface(CyberStyle.fontMono(ctx));
+        foot.setTextSize(15f);
+        foot.setLetterSpacing(0.04f);
 
         String devTag = "[ " + CyberStyle.deviceTag() + " ]";
-        CyberStyle.drawNeonText(c, devTag, 32f, footY, foot,
-                CyberStyle.CYAN, CyberStyle.CYAN, 8f, 3f, 95, 125);
-        float leftEnd = 32f + foot.measureText(devTag);
+        foot.setColor(0xCC6FB8C8);
+        c.drawText(devTag, 36f, footY, foot);
+        float leftEnd = 36f + foot.measureText(devTag);
 
-        float rightEnd = W - 32f;
-        float hStripeW = 54f;
-        CyberStyle.drawHazardStripes(c, rightEnd - hStripeW, footY - 10.5f, rightEnd, footY - 1.5f,
-                CyberStyle.RED, 5.5f);
+        float rightEnd = W - 52f;
+        float hStripeW = 48f;
+        CyberStyle.drawHazardStripes(c, rightEnd - hStripeW, footY - 9.5f, rightEnd, footY - 1.5f,
+                CyberStyle.quietStripeColor(), 5.5f);
 
         String osStr = CyberStyle.osTag();
         foot.setTextAlign(Paint.Align.RIGHT);
-        CyberStyle.drawNeonText(c, osStr, rightEnd - hStripeW - 12f, footY, foot,
-                0xFFB5D6EC, CyberStyle.CYAN, 7f, 0f, 80, 0);
+        foot.setColor(0xFF8EA8BD);
+        c.drawText(osStr, rightEnd - hStripeW - 12f, footY, foot);
         float rightStart = (rightEnd - hStripeW - 12f) - foot.measureText(osStr);
 
         // Center micro-status badge when horizontal clearance is ample (zero collision)
@@ -194,7 +191,7 @@ public class NameplateWidgetProvider extends AppWidgetProvider {
         if (rightStart - leftEnd > accessW + 44f) {
             float midCx = (leftEnd + rightStart) * 0.5f;
             CyberStyle.drawNeonText(c, accessTag, midCx, footY, accP,
-                    0xFF39FFB6, 0xFF00E5FF, 7f, 3f, 90, 115);
+                    0xFF39FFB6, 0xFF5EF6FF, 7f, 3f, 90, 115);
         }
 
         return bmp;
@@ -205,7 +202,7 @@ public class NameplateWidgetProvider extends AppWidgetProvider {
         float rw = W * 0.22f;
         float rx0 = (W - rw) * 0.5f;
         Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
-        glow.setColor(0x9900E5FF);
+        glow.setColor(0x995EF6FF);
         glow.setMaskFilter(new BlurMaskFilter(6f, BlurMaskFilter.Blur.NORMAL));
         Paint core = new Paint(Paint.ANTI_ALIAS_FLAG);
         core.setColor(CyberStyle.CYAN);
@@ -260,7 +257,7 @@ public class NameplateWidgetProvider extends AppWidgetProvider {
         }
 
         Paint div = new Paint();
-        div.setColor(0x6600E5FF);
+        div.setColor(0x665EF6FF);
         c.drawRect(28f, dividerY, w - 28f, dividerY + 1.6f, div);
     }
 
@@ -270,7 +267,7 @@ public class NameplateWidgetProvider extends AppWidgetProvider {
         Paint brk = new Paint(Paint.ANTI_ALIAS_FLAG);
         brk.setStyle(Paint.Style.STROKE);
         brk.setStrokeWidth(2.0f);
-        brk.setColor(0xBB00E5FF);
+        brk.setColor(0xBB5EF6FF);
         c.drawLine(x0, y0 + bl, x0, y0, brk); c.drawLine(x0, y0, x0 + bl, y0, brk);
         c.drawLine(x1 - bl, y0, x1, y0, brk); c.drawLine(x1, y0, x1, y0 + bl, brk);
         c.drawLine(x0, y1 - bl, x0, y1, brk); c.drawLine(x0, y1, x0 + bl, y1, brk);
@@ -283,10 +280,10 @@ public class NameplateWidgetProvider extends AppWidgetProvider {
         Paint arc = new Paint(Paint.ANTI_ALIAS_FLAG);
         arc.setStyle(Paint.Style.STROKE);
         arc.setStrokeWidth(2.2f);
-        arc.setColor(0x3800E5FF);
+        arc.setColor(0x385EF6FF);
         c.drawArc(new RectF(rCx - r1, rCy - r1, rCx + r1, rCy + r1), -75f, 150f, false, arc);
         arc.setStrokeWidth(1.3f);
-        arc.setColor(0x2800E5FF);
+        arc.setColor(0x285EF6FF);
         c.drawArc(new RectF(rCx - r1 - 9f, rCy - r1 - 9f, rCx + r1 + 9f, rCy + r1 + 9f), -50f, 110f, false, arc);
     }
 
@@ -302,7 +299,7 @@ public class NameplateWidgetProvider extends AppWidgetProvider {
         tri.close();
 
         Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
-        glow.setColor(0x99FF2D55);
+        glow.setColor(0x99EC6458);
         glow.setMaskFilter(new BlurMaskFilter(9f, BlurMaskFilter.Blur.NORMAL));
         c.drawPath(tri, glow);
 

@@ -220,17 +220,16 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         boolean hasLoc = hasConfiguredLocation(ctx);
         boolean has = sp.getBoolean("wx_has", false) && hasLoc;
 
-        // 2. MK.II Header: WX // <CITY> + [ENV_SCAN // SECTOR_01] + hazard + LIVE FEED
+        // 2. Clean Kiroshi Header (clean breathing room past asymmetric 45° chamfer)
         String statusLbl = has ? "LIVE FEED" : (hasLoc ? "SYNCING" : "SETUP");
-        int statusCol = has ? CyberStyle.CYAN : CyberStyle.RED;
+        int statusCol = has ? CyberStyle.GREEN : CyberStyle.RED;
         drawMk2DuoHeader(ctx, c, W,
                 "WX // " + CyberStyle.city(ctx),
-                "[ENV_SCAN // SECTOR_01]",
                 statusLbl, statusCol);
 
-        float hdrDiv = 86f;
-        float footY = H - 20f;
-        float footTop = H - 38f;
+        float hdrDiv = 78f;
+        float footY = H - 28f;
+        float footTop = H - 46f;
         float bodyH = footTop - hdrDiv;
 
         // Vertical bands dynamically distributed across H (440..620)
@@ -292,95 +291,93 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         // =====================================================================
         float gap = 12f;
         float midX = W * 0.5f;
-        drawHumidityCard(ctx, c, 30f, cardY0, midX - gap * 0.5f, cardY1,
+        drawHumidityCard(ctx, c, 32f, cardY0, midX - gap * 0.5f, cardY1,
                 has ? (hum + "%") : "--%", has ? (hum / 100f) : 0f);
-        drawWindCard(ctx, c, midX + gap * 0.5f, cardY0, W - 30f, cardY1,
+        drawWindCard(ctx, c, midX + gap * 0.5f, cardY0, W - 32f, cardY1,
                 has ? (wind + " KM/H") : "-- KM/H", has ? Math.min(1f, wind / 60f) : 0f);
 
         // =====================================================================
-        // 5. THERMAL RANGE RECESSED GLASS STRIP WITH GLOWING LED BAR
+        // 5. THERMAL RANGE RECESSED GLASS STRIP (CALM SECONDARY TEAL)
         // =====================================================================
-        CyberStyle.drawGlassCard(c, 30f, thermY0, W - 30f, thermY1, 9f,
-                0xCC0D1829, 0xDD070E1A, 0x6600E5FF, 1.5f, false, CyberStyle.CYAN);
+        CyberStyle.drawGlassCard(c, 32f, thermY0, W - 32f, thermY1, 9f,
+                0xCC0A111D, 0xDD060A12, 0x5550949D, 1.3f, false, CyberStyle.TEAL_FRAME);
 
         float thermMidY = (thermY0 + thermY1) * 0.5f;
         Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
-        tp.setTypeface(CyberStyle.fontMedium(ctx));
-        tp.setTextSize(16.5f);
-        tp.setLetterSpacing(0.06f);
-        tp.setColor(0xFF8EA4BC);
-        String tPrefix = "THERMAL RANGE // ";
-        c.drawText(tPrefix, 44f, thermMidY + 6f, tp);
-        float valX = 44f + tp.measureText(tPrefix);
+        tp.setTypeface(CyberStyle.fontMono(ctx));
+        tp.setTextSize(14f);
+        tp.setLetterSpacing(0.03f);
+        tp.setColor(0xFF7D97A8);
+        String tPrefix = "RANGE // ";
+        c.drawText(tPrefix, 46f, thermMidY + 5f, tp);
+        float valX = 46f + tp.measureText(tPrefix);
 
         Paint tv = new Paint(Paint.ANTI_ALIAS_FLAG);
-        tv.setTypeface(CyberStyle.fontBold(ctx));
-        tv.setTextSize(18f);
-        tv.setLetterSpacing(0.04f);
-        String rangeTxt = has ? (tmin + "° — " + tmax + "°") : "--° — --°";
-        CyberStyle.drawNeonText(c, rangeTxt, valX, thermMidY + 6f, tv,
-                CyberStyle.TEXT, CyberStyle.CYAN, 8f, 3f, 95, 120);
+        tv.setTypeface(CyberStyle.fontMono(ctx));
+        tv.setTextSize(15.5f);
+        tv.setColor(CyberStyle.TEXT);
+        String rangeTxt = has ? (tmin + "°–" + tmax + "°") : "--°–--°";
+        c.drawText(rangeTxt, valX, thermMidY + 5f, tv);
 
         float thermalFrac = 0f;
         if (has) {
             int span = Math.max(1, tmax - tmin);
             thermalFrac = Math.max(0.12f, Math.min(1f, (float) (temp - tmin) / (float) span));
         }
-        float ledW = 112f;
-        float ledX0 = W - 44f - ledW;
-        CyberStyle.drawGlowingSegmentedBar(c, ledX0, thermMidY - 8f, ledW, 16f, 10,
-                thermalFrac, has ? CyberStyle.CYAN : 0xFF314763, 0xFF1A2A40);
+        float ledW = 108f;
+        float ledX0 = W - 46f - ledW;
+        CyberStyle.drawGlowingSegmentedBar(c, ledX0, thermMidY - 7f, ledW, 14f, 10,
+                thermalFrac, has ? 0xCC50949D : 0xFF28384A, 0xFF142030);
 
         // =====================================================================
-        // 6. FOOTER STRIP
+        // 6. CLEAN MONO FOOTER STRIP (WELL INSIDE ASYMMETRIC CHAMFER)
         // =====================================================================
         Paint fp = new Paint(Paint.ANTI_ALIAS_FLAG);
-        fp.setTypeface(CyberStyle.fontMedium(ctx));
-        fp.setTextSize(13f);
-        fp.setLetterSpacing(0.06f);
-        fp.setColor(0xFF7D90A8);
+        fp.setTypeface(CyberStyle.fontMono(ctx));
+        fp.setTextSize(12.5f);
+        fp.setLetterSpacing(0.03f);
+        fp.setColor(0xFF6E8899);
         String leftFoot = (has && !sunset.isEmpty())
-                ? ("SUNSET // " + sunset + "  •  ENV v2.41")
-                : "ENV DIAGNOSTICS // v2.41";
-        c.drawText(leftFoot, 30f, footY, fp);
+                ? ("SUNSET " + sunset)
+                : "ENV // STANDBY";
+        c.drawText(leftFoot, 34f, footY, fp);
 
-        float rightEnd = W - 30f;
-        float hStripeW = 46f;
-        CyberStyle.drawHazardStripes(c, rightEnd - hStripeW, footY - 9.5f, rightEnd, footY - 1f, CyberStyle.RED, 5f);
-        fp.setTextAlign(Paint.Align.RIGHT);
-        c.drawText(has ? "TAP TO SYNC" : (hasLoc ? "TAP SYNC" : "TAP SETUP"),
-                rightEnd - hStripeW - 8f, footY, fp);
+        float rightEnd = W - 52f;
+        CyberStyle.drawHazardStripes(c, rightEnd - 44f, footY - 9f, rightEnd, footY - 1.5f,
+                CyberStyle.quietStripeColor(), 5f);
 
         return bmp;
     }
 
     private static void drawMk2DuoHeader(Context ctx, Canvas c, int w,
-                                         String title, String subTag,
+                                         String title,
                                          String statusText, int statusCol) {
-        float rightEdge = w - 28f;
+        float leftEdge = 44f;
+        float rightEdge = w - 32f;
 
-        // Top-right crimson hazard stripes
-        float stripeW = 84f;
-        CyberStyle.drawHazardStripes(c, rightEdge - stripeW, 30f, rightEdge, 44f, CyberStyle.RED, 7.5f);
+        // Top-right quiet structural hazard stripes
+        float stripeW = 72f;
+        CyberStyle.drawHazardStripes(c, rightEdge - stripeW, 30f, rightEdge, 41f,
+                CyberStyle.quietStripeColor(), 6.5f);
 
-        // Sub-right glowing status dot + status badge
+        // Sub-right crisp status dot + mono status badge
         Paint sp = new Paint(Paint.ANTI_ALIAS_FLAG);
-        sp.setTypeface(CyberStyle.fontSemiBold(ctx));
-        sp.setTextSize(15.5f);
-        sp.setLetterSpacing(0.07f);
+        sp.setTypeface(CyberStyle.fontMono(ctx));
+        sp.setTextSize(13.5f);
+        sp.setLetterSpacing(0.04f);
         sp.setTextAlign(Paint.Align.RIGHT);
-        CyberStyle.drawNeonText(c, statusText, rightEdge, 70f, sp,
-                statusCol, statusCol, 8f, 3.5f, 100, 130);
+        sp.setColor(statusCol);
+        c.drawText(statusText, rightEdge, 66f, sp);
         float stW = sp.measureText(statusText);
-        CyberStyle.drawGlowDot(c, rightEdge - stW - 11f, 64.5f, 4.2f, statusCol, 9f);
+        CyberStyle.drawGlowDot(c, rightEdge - stW - 10f, 61f, 3.8f, statusCol, 8f);
 
         // Left glowing title clamped safely before hazard stripes
         Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
         tp.setTypeface(CyberStyle.fontBold(ctx));
-        float tSz = 28f;
+        float tSz = 27f;
         tp.setTextSize(tSz);
         tp.setLetterSpacing(0.06f);
-        float maxTitleW = (rightEdge - stripeW - 14f) - 28f;
+        float maxTitleW = (rightEdge - stripeW - 14f) - leftEdge;
         String out = title == null ? "" : title;
         while (tp.measureText(out) > maxTitleW && tSz > 19f) {
             tSz -= 1.5f;
@@ -392,57 +389,45 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
             }
             out = out + "…";
         }
-        CyberStyle.drawNeonText(c, out, 28f, 48f, tp,
+        CyberStyle.drawNeonText(c, out, leftEdge, 54f, tp,
                 CyberStyle.CYAN, CyberStyle.CYAN, 11f, 5f, 130, 165);
 
-        // Left subtitle micro-tag
-        Paint sub = new Paint(Paint.ANTI_ALIAS_FLAG);
-        sub.setTypeface(CyberStyle.fontMedium(ctx));
-        sub.setTextSize(14f);
-        sub.setLetterSpacing(0.06f);
-        sub.setColor(0xFF7D90A8);
-        c.drawText(subTag, 28f, 70f, sub);
-
-        // Crisp cyan header divider
+        // Muted teal-slate header divider
         Paint div = new Paint();
-        div.setColor(0x6600E5FF);
-        c.drawRect(26f, 84f, w - 26f, 85.8f, div);
+        div.setColor(0x5550949D);
+        c.drawRect(32f, 76f, w - 32f, 77.5f, div);
     }
 
     private static void drawHumidityCard(Context ctx, Canvas c,
                                          float x0, float y0, float x1, float y1,
                                          String value, float frac) {
         CyberStyle.drawGlassCard(c, x0, y0, x1, y1, 10f,
-                0xCC0D1829, 0xDD070E1A, 0x6600E5FF, 1.5f, false, CyberStyle.CYAN);
+                0xCC0A111D, 0xDD060A12, 0x5550949D, 1.3f, false, CyberStyle.TEAL_FRAME);
 
         Paint lbl = new Paint(Paint.ANTI_ALIAS_FLAG);
-        lbl.setTypeface(CyberStyle.fontMedium(ctx));
-        lbl.setTextSize(15.5f);
-        lbl.setLetterSpacing(0.07f);
-        lbl.setColor(0xFF8EA4BC);
-        c.drawText("HUMIDITY //", x0 + 16f, y0 + 26f, lbl);
+        lbl.setTypeface(CyberStyle.fontMono(ctx));
+        lbl.setTextSize(13.5f);
+        lbl.setLetterSpacing(0.04f);
+        lbl.setColor(0xFF7D97A8);
+        c.drawText("HUMIDITY", x0 + 16f, y0 + 25f, lbl);
 
         Paint val = new Paint(Paint.ANTI_ALIAS_FLAG);
         val.setTypeface(CyberStyle.fontBold(ctx));
-        val.setTextSize(32f);
-        val.setLetterSpacing(0.04f);
-        CyberStyle.drawNeonText(c, value, x0 + 16f, y1 - 28f, val,
-                CyberStyle.TEXT, CyberStyle.CYAN, 10f, 4f, 105, 135);
+        val.setTextSize(31f);
+        val.setLetterSpacing(0.03f);
+        val.setColor(CyberStyle.TEXT);
+        c.drawText(value, x0 + 16f, y1 - 27f, val);
 
-        // Glowing cyan progress rail at bottom of card
-        float gx0 = x0 + 16f, gx1 = x1 - 16f, gy = y1 - 15f;
+        // Calm secondary muted-teal rail (keeps bright cyan focused on primary 15° hero!)
+        float gx0 = x0 + 16f, gx1 = x1 - 16f, gy = y1 - 14f;
         Paint track = new Paint(Paint.ANTI_ALIAS_FLAG);
-        track.setColor(0xFF1A2A40);
-        c.drawRoundRect(new RectF(gx0, gy, gx1, gy + 5.5f), 2.8f, 2.8f, track);
+        track.setColor(0xFF162333);
+        c.drawRoundRect(new RectF(gx0, gy, gx1, gy + 5f), 2.5f, 2.5f, track);
         if (frac > 0.01f) {
             float fillEnd = gx0 + (gx1 - gx0) * Math.max(0.06f, Math.min(1f, frac));
-            Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
-            glow.setColor(0x8800E5FF);
-            glow.setMaskFilter(new BlurMaskFilter(6f, BlurMaskFilter.Blur.NORMAL));
-            c.drawRoundRect(new RectF(gx0, gy - 1f, fillEnd, gy + 6.5f), 3f, 3f, glow);
             Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG);
-            bar.setColor(CyberStyle.CYAN);
-            c.drawRoundRect(new RectF(gx0, gy, fillEnd, gy + 5.5f), 2.8f, 2.8f, bar);
+            bar.setColor(0xCC50949D);
+            c.drawRoundRect(new RectF(gx0, gy, fillEnd, gy + 5f), 2.5f, 2.5f, bar);
         }
     }
 
@@ -450,41 +435,39 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
                                      float x0, float y0, float x1, float y1,
                                      String value, float frac) {
         CyberStyle.drawGlassCard(c, x0, y0, x1, y1, 10f,
-                0xCC0D1829, 0xDD070E1A, 0x6600E5FF, 1.5f, false, CyberStyle.CYAN);
+                0xCC0A111D, 0xDD060A12, 0x5550949D, 1.3f, false, CyberStyle.TEAL_FRAME);
 
         Paint lbl = new Paint(Paint.ANTI_ALIAS_FLAG);
-        lbl.setTypeface(CyberStyle.fontMedium(ctx));
-        lbl.setTextSize(15.5f);
-        lbl.setLetterSpacing(0.07f);
-        lbl.setColor(0xFF8EA4BC);
-        c.drawText("WIND //", x0 + 16f, y0 + 26f, lbl);
+        lbl.setTypeface(CyberStyle.fontMono(ctx));
+        lbl.setTextSize(13.5f);
+        lbl.setLetterSpacing(0.04f);
+        lbl.setColor(0xFF7D97A8);
+        c.drawText("WIND", x0 + 16f, y0 + 25f, lbl);
 
-        // Right tactical compass rose inside Wind card (circular, zero-stretch)
-        float compR = Math.min(22f, (y1 - y0) * 0.23f);
+        // Right tactical compass rose in calm muted teal
+        float compR = Math.min(21f, (y1 - y0) * 0.22f);
         float compCx = x1 - compR - 14f;
         float compCy = (y0 + y1) * 0.5f + 4f;
         drawWindCompass(c, compCx, compCy, compR);
 
-        // Wind speed value fitted cleanly left of compass
         Paint val = new Paint(Paint.ANTI_ALIAS_FLAG);
         val.setTypeface(CyberStyle.fontBold(ctx));
-        float sz = 29f;
+        float sz = 28f;
         val.setTextSize(sz);
         float maxW = (compCx - compR - 10f) - (x0 + 16f);
         while (val.measureText(value) > maxW && sz > 17f) {
             sz -= 1f;
             val.setTextSize(sz);
         }
-        CyberStyle.drawNeonText(c, value, x0 + 16f, y1 - 28f, val,
-                CyberStyle.TEXT, CyberStyle.CYAN, 10f, 4f, 100, 130);
+        val.setColor(CyberStyle.TEXT);
+        c.drawText(value, x0 + 16f, y1 - 27f, val);
 
-        // Subtle wind vector arrow line underneath value
         float ax0 = x0 + 16f;
         float ax1 = Math.max(ax0 + 40f, compCx - compR - 12f);
-        float ay = y1 - 12.5f;
+        float ay = y1 - 12f;
         Paint ap = new Paint(Paint.ANTI_ALIAS_FLAG);
-        ap.setColor(frac > 0.55f ? CyberStyle.RED : 0x885CA6CC);
-        ap.setStrokeWidth(1.8f);
+        ap.setColor(frac > 0.55f ? CyberStyle.RED : 0x8850949D);
+        ap.setStrokeWidth(1.6f);
         c.drawLine(ax0, ay, ax1, ay, ap);
         c.drawLine(ax1 - 6f, ay - 3.5f, ax1, ay, ap);
         c.drawLine(ax1 - 6f, ay + 3.5f, ax1, ay, ap);
@@ -493,14 +476,13 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
     private static void drawWindCompass(Canvas c, float cx, float cy, float r) {
         Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
         ring.setStyle(Paint.Style.STROKE);
-        ring.setStrokeWidth(1.8f);
-        ring.setColor(0x995CE1FF);
+        ring.setStrokeWidth(1.6f);
+        ring.setColor(0x8850949D);
         c.drawCircle(cx, cy, r, ring);
 
-        // 4 cardinal ticks
         Paint tick = new Paint(Paint.ANTI_ALIAS_FLAG);
-        tick.setStrokeWidth(1.6f);
-        tick.setColor(0xAA00E5FF);
+        tick.setStrokeWidth(1.4f);
+        tick.setColor(0x8850949D);
         c.drawLine(cx, cy - r - 4f, cx, cy - r + 2f, tick);
         c.drawLine(cx, cy + r - 2f, cx, cy + r + 4f, tick);
         c.drawLine(cx - r - 4f, cy, cx - r + 2f, cy, tick);
@@ -514,7 +496,7 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         arrow.lineTo(cx + r * 0.08f, cy + r * 0.46f);
         arrow.close();
         Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-        fill.setColor(0xCC00E5FF);
+        fill.setColor(0xCC5EF6FF);
         c.drawPath(arrow, fill);
         CyberStyle.drawGlowPath(c, arrow, CyberStyle.CYAN, 1.4f, 5f, 150);
     }
@@ -524,7 +506,7 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         // Soft ambient cyan halo floating behind icon on the tactical grid
         Paint halo = new Paint(Paint.ANTI_ALIAS_FLAG);
         halo.setShader(new RadialGradient(ix, iy, 68f * s,
-                new int[]{0x3200E5FF, 0x0E00E5FF, 0x00000000},
+                new int[]{0x325EF6FF, 0x0E5EF6FF, 0x00000000},
                 new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
         c.drawCircle(ix, iy, 68f * s, halo);
 

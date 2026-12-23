@@ -13,6 +13,7 @@ public class BootAndRefreshReceiver extends BroadcastReceiver {
     }
 
     public static void refreshAllWidgets(Context ctx) {
+        CyberStyle.syncPalette(ctx);
         AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
         NameplateWidgetProvider.updateAll(ctx, mgr,
                 mgr.getAppWidgetIds(new ComponentName(ctx, NameplateWidgetProvider.class)));
@@ -48,5 +49,9 @@ public class BootAndRefreshReceiver extends BroadcastReceiver {
                 mgr.getAppWidgetIds(new ComponentName(ctx, SignalWidgetProvider.class)), true);
         SearchBarWidgetProvider.updateAll(ctx, mgr,
                 mgr.getAppWidgetIds(new ComponentName(ctx, SearchBarWidgetProvider.class)));
+        HoloChassisWidgetProvider.updateAll(ctx, mgr,
+                mgr.getAppWidgetIds(new ComponentName(ctx, HoloChassisWidgetProvider.class)));
+        SonicShardWidgetProvider.updateAll(ctx, mgr,
+                mgr.getAppWidgetIds(new ComponentName(ctx, SonicShardWidgetProvider.class)), false);
     }
 }

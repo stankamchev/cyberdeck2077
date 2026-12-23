@@ -195,55 +195,42 @@ public final class NeuralLinkWidgetProvider extends AppWidgetProvider {
     }
 
     private static void drawMk2Header(Context ctx, Canvas c, float w, boolean compact, float dividerY) {
-        Paint micro = new Paint(Paint.ANTI_ALIAS_FLAG);
-        micro.setTypeface(CyberStyle.fontMedium(ctx));
-        micro.setTextSize(compact ? 12.5f : 15f);
-        micro.setLetterSpacing(0.11f);
-        micro.setColor(0xBB89A4BD);
-        c.drawText("[NEURAL // AI_MATRIX]", 34f, compact ? 25f : 31f, micro);
-
-        float baseY = compact ? 52f : 63f;
-        float midY = baseY - (compact ? 7.5f : 9f);
+        float baseY = compact ? 50f : 56f;
+        float midY = baseY - 8f;
         float rightCursor = w - 34f;
 
-        // 1. Right-aligned glowing [ 01 ] slot badge
+        // 1. Right-aligned mono [ 01 ] slot badge
         Paint badgeP = new Paint(Paint.ANTI_ALIAS_FLAG);
-        badgeP.setTypeface(CyberStyle.fontSemiBold(ctx));
-        badgeP.setTextSize(compact ? 21f : 24f);
-        badgeP.setLetterSpacing(0.08f);
+        badgeP.setTypeface(CyberStyle.fontMono(ctx));
+        badgeP.setTextSize(18f);
+        badgeP.setLetterSpacing(0.05f);
         badgeP.setTextAlign(Paint.Align.RIGHT);
-        CyberStyle.drawNeonText(c, "[ 01 ]", rightCursor, baseY, badgeP,
-                0xFFD9FCFF, CyberStyle.CYAN, 6f, 2f, 110, 170);
-        rightCursor -= badgeP.measureText("[ 01 ]") + 15f;
+        badgeP.setColor(CyberStyle.CYAN);
+        c.drawText("[ 01 ]", rightCursor, baseY, badgeP);
+        rightCursor -= badgeP.measureText("[ 01 ]") + 12f;
 
         // 2. Glowing cyan status dot
-        CyberStyle.drawGlowDot(c, rightCursor - 5.5f, midY, 5.5f, CyberStyle.CYAN, 12f);
-        rightCursor -= 26f;
+        CyberStyle.drawGlowDot(c, rightCursor - 4.8f, midY, 4.8f, CyberStyle.CYAN, 10f);
+        rightCursor -= 22f;
 
-        // 3. Glowing crimson hazard stripes
-        float stripeW = 114f;
+        // 3. Quiet structural hazard stripes (matching Chrono / Cyberpsychosis / Blackwall)
+        float stripeW = 84f;
         float sx0 = rightCursor - stripeW;
-        Paint sGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
-        sGlow.setColor(0x44FF2D55);
-        sGlow.setMaskFilter(new BlurMaskFilter(7f, BlurMaskFilter.Blur.NORMAL));
-        c.drawRect(sx0, midY - 6f, rightCursor, midY + 6f, sGlow);
-        CyberStyle.drawHazardStripes(c, sx0, midY - 6.5f, rightCursor, midY + 6.5f, CyberStyle.RED, 8.5f);
+        CyberStyle.drawHazardStripes(c, sx0, midY - 5f, rightCursor, midY + 5f, CyberStyle.quietStripeColor(), 7.5f);
 
-        // 4. Glowing NEURAL LINK // SELECT AI title
+        // 4. Left-aligned glowing Cyan NEURAL LINK // SELECT AI title (unified MK.II style)
         Paint titleP = new Paint(Paint.ANTI_ALIAS_FLAG);
         titleP.setTypeface(CyberStyle.fontBold(ctx));
-        titleP.setTextSize(compact ? 25f : 29f);
-        titleP.setLetterSpacing(0.07f);
+        titleP.setTextSize(compact ? 24f : 25.5f);
+        titleP.setLetterSpacing(0.06f);
         titleP.setTextAlign(Paint.Align.LEFT);
         CyberStyle.drawNeonText(c, "NEURAL LINK // SELECT AI", 34f, baseY, titleP,
-                0xFFDDFCFF, CyberStyle.CYAN, 8.5f, 2.8f, 125, 185);
+                CyberStyle.CYAN, CyberStyle.CYAN, 11f, 5f, 130, 165);
 
-        // 5. Sleek glowing cyan gradient divider
-        Paint div = new Paint(Paint.ANTI_ALIAS_FLAG);
-        div.setShader(new LinearGradient(30f, dividerY, w - 30f, dividerY,
-                new int[]{0x2200E5FF, 0x9900E5FF, 0x6600E5FF, 0x2200E5FF},
-                new float[]{0f, 0.25f, 0.75f, 1f}, Shader.TileMode.CLAMP));
-        c.drawRect(30f, dividerY - 1f, w - 30f, dividerY + 1.2f, div);
+        // 5. Clean hairline divider
+        Paint div = new Paint();
+        div.setColor(0x5550949D);
+        c.drawRect(32f, dividerY, w - 32f, dividerY + 1.6f, div);
     }
 
     private static void drawMk2Footer(Context ctx, Canvas c, float w, float h) {
@@ -313,7 +300,7 @@ public final class NeuralLinkWidgetProvider extends AppWidgetProvider {
         Paint baySt = new Paint(Paint.ANTI_ALIAS_FLAG);
         baySt.setStyle(Paint.Style.STROKE);
         baySt.setStrokeWidth(1.2f);
-        baySt.setColor(activeYellow ? 0x44FFF044 : 0x3300E5FF);
+        baySt.setColor(activeYellow ? 0x44FFF044 : 0x335EF6FF);
         c.drawPath(bay, baySt);
 
         c.restore();
@@ -476,7 +463,7 @@ public final class NeuralLinkWidgetProvider extends AppWidgetProvider {
         Paint pb = new Paint(Paint.ANTI_ALIAS_FLAG);
         pb.setStyle(Paint.Style.STROKE);
         pb.setStrokeWidth(1.6f);
-        pb.setColor(activeYellow ? CyberStyle.YELLOW : 0xCC00E5FF);
+        pb.setColor(activeYellow ? CyberStyle.YELLOW : 0xCC5EF6FF);
         c.drawRoundRect(plusBox, 3.5f, 3.5f, pb);
 
         pb.setStrokeWidth(2.0f);

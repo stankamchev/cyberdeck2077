@@ -16,7 +16,10 @@
     <string name="desc_analog_watch">CHRONO // T-77 ANALOG WATCH: Faceted metallic bezel, glowing cyan/crimson hands, date window, and live digital telemetry.</string>
     <string name="desc_dock">DOCK // CYBERDECK BAR: 5 customizable neon-bloom chamfered app slots with crimson/cyan active glow.</string>
     <string name="desc_airpods">AUDIO LINK // UNIVERSAL (2x2 Mini, 4x1 Strip, 4x2 Ring Gauges): Works with Sony, CMF/Nothing, Skullcandy Rail, AirPods, Bose, JBL &amp; more.</string>
-    <string name="desc_blackwall">BLACKWALL // PRIVACY (4x2 to 4x4): 1-tap Privacy Lockdown with GPS cut-off, Private DNS tracker shield, Background Sync off, live Exposure Level, and local VpnService Net Kill switch.</string>
+    <string name="desc_blackwall">BLACKWALL // SECURITY SUITE (4x2 to 4x4): Stealth radio kill (GPS + hidden Wi-Fi/BLE scan), Malware DNS ICE, Vault Lock (clipboard wipe + 2FA lock-screen privacy + instant lock), Per-App Whitelist Firewall, and 6-point Audit.</string>
+    <string name="desc_blackwall_admin">Allows Blackwall Vault Lock to hard-lock your screen immediately in 1 tap (lock only, never wipes data).</string>
     <string name="desc_signal">SIGNAL // NETWORK DIAGNOSTICS (4x2 Main, 4x1 Strip, 2x2 Tile): Live 5G/Wi-Fi dBm, traffic throughput graph, ping to 8.8.8.8 with jitter, and daily/monthly data usage.</string>
     <string name="desc_search_bar">NETRUNNER // SEARCH (4x1): Cyberpunk search bar with 1-tap web search, voice search, and visual Lens scanner.</string>
+    <string name="desc_holo_chassis">HOLO // CHASSIS (4x2 to 2x2): Ripperdoc 3D holographic wireframe phone over a glowing emitter ring with live Battery, RAM, 5G Uplink, and Storage callouts. Tap center to rotate.</string>
+    <string name="desc_sonic_shard">SONIC // SHARD (2x2): Pure Cyberdeck audio scanner with glowing 56-bar radial equalizer core, subtle last-scan log, and 1-tap instant song identification.</string>
 </resources>

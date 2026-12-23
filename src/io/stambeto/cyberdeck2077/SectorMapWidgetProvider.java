@@ -384,14 +384,14 @@ public final class SectorMapWidgetProvider extends AppWidgetProvider {
 
         // Subtle tactical grid + crosshair intersection ticks over map
         Paint gridP = new Paint(Paint.ANTI_ALIAS_FLAG);
-        gridP.setColor(gpsEnabled ? 0x1800E5FF : 0x1000E5FF);
+        gridP.setColor(gpsEnabled ? 0x185EF6FF : 0x105EF6FF);
         gridP.setStrokeWidth(1f);
         float step = wide ? 64f : 54f;
         for (float gx = mx0 + step; gx < mx1; gx += step) c.drawLine(gx, my0, gx, my1, gridP);
         for (float gy = my0 + step; gy < my1; gy += step) c.drawLine(mx0, gy, mx1, gy, gridP);
 
         Paint tickP = new Paint(Paint.ANTI_ALIAS_FLAG);
-        tickP.setColor(gpsEnabled ? 0x4400E5FF : 0x2600E5FF);
+        tickP.setColor(gpsEnabled ? 0x445EF6FF : 0x265EF6FF);
         tickP.setStrokeWidth(1.3f);
         int colIdx = 0;
         for (float gx = mx0 + step; gx < mx1 - 12f; gx += step) {
@@ -492,13 +492,13 @@ public final class SectorMapWidgetProvider extends AppWidgetProvider {
         Paint dockSt = new Paint(Paint.ANTI_ALIAS_FLAG);
         dockSt.setStyle(Paint.Style.STROKE);
         dockSt.setStrokeWidth(1.5f);
-        dockSt.setColor(gpsEnabled ? 0x6600E5FF : 0x444E6888);
+        dockSt.setColor(gpsEnabled ? 0x665EF6FF : 0x444E6888);
         c.drawPath(dockPath, dockSt);
 
         // Glowing top accent seam on dock
         Paint topSeam = new Paint(Paint.ANTI_ALIAS_FLAG);
         topSeam.setShader(new LinearGradient(dx0 + 20f, dy0, dx1 - 20f, dy0,
-                new int[]{0x0000E5FF, gpsEnabled ? 0xAA00E5FF : 0x77FF2D55, 0x0000E5FF},
+                new int[]{0x005EF6FF, gpsEnabled ? 0xAA5EF6FF : 0x77EC6458, 0x005EF6FF},
                 new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
         topSeam.setStrokeWidth(2f);
         c.drawLine(dx0 + 14f, dy0 + 1f, dx1 - 14f, dy0 + 1f, topSeam);
@@ -539,7 +539,7 @@ public final class SectorMapWidgetProvider extends AppWidgetProvider {
             float barW = wide ? 7f : 5.5f;
             float barTop = heroY - barH + 2f;
             Paint pauseGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
-            pauseGlow.setColor(0x88FF2D55);
+            pauseGlow.setColor(0x88EC6458);
             pauseGlow.setMaskFilter(new BlurMaskFilter(7f, BlurMaskFilter.Blur.NORMAL));
             c.drawRoundRect(leftX, barTop, leftX + barW, barTop + barH, 2f, 2f, pauseGlow);
             c.drawRoundRect(leftX + barW + 5f, barTop, leftX + barW * 2f + 5f, barTop + barH, 2f, 2f, pauseGlow);
@@ -667,7 +667,7 @@ public final class SectorMapWidgetProvider extends AppWidgetProvider {
         Paint frameP = new Paint(Paint.ANTI_ALIAS_FLAG);
         frameP.setStyle(Paint.Style.STROKE);
         frameP.setStrokeWidth(1.6f);
-        frameP.setColor(gpsEnabled ? 0x6600E5FF : 0x446B7488);
+        frameP.setColor(gpsEnabled ? 0x665EF6FF : 0x446B7488);
         c.drawPath(mapClip, frameP);
         drawViewportCornerBrackets(c, mx0, my0, mx1, my1, 12f, gpsEnabled ? CyberStyle.CYAN : 0xFF6B859E);
 
@@ -679,64 +679,53 @@ public final class SectorMapWidgetProvider extends AppWidgetProvider {
 
     private static void drawMk2SectorHeader(Context ctx, Canvas c, float w, boolean wide,
                                             String title, String modeBadge, boolean gpsEnabled) {
-        // Micro-tag above title
-        Paint micro = new Paint(Paint.ANTI_ALIAS_FLAG);
-        micro.setTypeface(CyberStyle.fontMedium(ctx));
-        micro.setTextSize(wide ? 14f : 12.5f);
-        micro.setLetterSpacing(0.11f);
-        micro.setColor(0xBB89A4BD);
-        c.drawText("[NAV // TACTICAL_RADAR]", 30f, 30f, micro);
+        // Scale proportionally to w/1000 so physical size matches Neural Link / Cyberpsychosis / Chrono 1:1
+        float sc = wide ? Math.max(0.75f, Math.min(1.05f, w / 1000f)) : 0.85f;
+        float padX = 34f * sc;
+        float baseY = 52f * sc + 8f;
+        float divY  = 72f;
+        float midY  = baseY - 7.5f * sc;
+        float rightCursor = w - padX;
 
-        float baseY = 63f;
-        float midY = 54f;
-        float rightCursor = w - 30f;
-
-        // 1. Right-aligned glowing mode badge ([WLK] / [DRV] / [OFF])
+        // 1. Right-aligned mono mode badge ([WLK] / [DRV] / [OFF])
+        int dotCol = gpsEnabled ? CyberStyle.CYAN : CyberStyle.RED;
         Paint badgeP = new Paint(Paint.ANTI_ALIAS_FLAG);
-        badgeP.setTypeface(CyberStyle.fontSemiBold(ctx));
-        badgeP.setTextSize(wide ? 23f : 20f);
-        badgeP.setLetterSpacing(0.08f);
+        badgeP.setTypeface(CyberStyle.fontMono(ctx));
+        badgeP.setTextSize(18f * sc);
+        badgeP.setLetterSpacing(0.05f);
         badgeP.setTextAlign(Paint.Align.RIGHT);
-        int badgeCore = gpsEnabled ? 0xFFD9FCFF : 0xFFFFB5C4;
-        int badgeGlow = gpsEnabled ? CyberStyle.CYAN : CyberStyle.RED;
-        CyberStyle.drawNeonText(c, modeBadge, rightCursor, baseY, badgeP,
-                badgeCore, badgeGlow, 6f, 2.2f, 115, 175);
-        rightCursor -= badgeP.measureText(modeBadge) + 14f;
+        badgeP.setColor(dotCol);
+        c.drawText(modeBadge, rightCursor, baseY, badgeP);
+        rightCursor -= badgeP.measureText(modeBadge) + 12f * sc;
 
         // 2. Glowing status dot
-        int dotCol = gpsEnabled ? CyberStyle.CYAN : CyberStyle.RED;
-        CyberStyle.drawGlowDot(c, rightCursor - 5.5f, midY, 5.5f, dotCol, 12f);
-        rightCursor -= 24f;
+        CyberStyle.drawGlowDot(c, rightCursor - 4.8f * sc, midY, 4.8f * sc, dotCol, 10f * sc);
+        rightCursor -= 22f * sc;
 
-        // 3. Glowing crimson hazard stripes
-        float stripeW = wide ? 112f : 56f;
+        // 3. Quiet structural hazard stripes (matching Cyberpsychosis / Chrono / Blackwall)
+        float stripeW = (wide ? 84f : 56f) * sc;
         float sx0 = rightCursor - stripeW;
         if (sx0 > w * 0.44f) {
-            Paint sGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
-            sGlow.setColor(0x44FF2D55);
-            sGlow.setMaskFilter(new BlurMaskFilter(7f, BlurMaskFilter.Blur.NORMAL));
-            c.drawRect(sx0, midY - 6f, rightCursor, midY + 6f, sGlow);
-            CyberStyle.drawHazardStripes(c, sx0, midY - 6.5f, rightCursor, midY + 6.5f, CyberStyle.RED, 8.5f);
-            rightCursor = sx0 - 14f;
+            CyberStyle.drawHazardStripes(c, sx0, midY - 5f * sc, rightCursor, midY + 5f * sc,
+                    CyberStyle.quietStripeColor(), 7.5f * sc);
+            rightCursor = sx0 - 14f * sc;
         }
 
-        // 4. Left-aligned glowing SECTOR // CITY header
+        // 4. Left-aligned glowing Cyan SECTOR // CITY header (exact unified MK.II style)
         Paint titleP = new Paint(Paint.ANTI_ALIAS_FLAG);
         titleP.setTypeface(CyberStyle.fontBold(ctx));
-        titleP.setTextSize(wide ? 30f : 24f);
+        titleP.setTextSize(25.5f * sc);
         titleP.setLetterSpacing(0.06f);
         titleP.setTextAlign(Paint.Align.LEFT);
-        float maxTitleW = Math.max(90f, rightCursor - 30f);
+        float maxTitleW = Math.max(90f, rightCursor - padX);
         String outTitle = clip(title, titleP, maxTitleW);
-        CyberStyle.drawNeonText(c, outTitle, 30f, baseY, titleP,
-                0xFFDDFCFF, CyberStyle.CYAN, 8f, 2.8f, 125, 185);
+        CyberStyle.drawNeonText(c, outTitle, padX, baseY, titleP,
+                CyberStyle.CYAN, CyberStyle.CYAN, 11f * sc, 5f * sc, 130, 165);
 
-        // 5. Sleek glowing gradient hairline divider
-        Paint div = new Paint(Paint.ANTI_ALIAS_FLAG);
-        div.setShader(new LinearGradient(24f, 75f, w - 24f, 75f,
-                new int[]{0x2200E5FF, 0x9900E5FF, 0x6600E5FF, 0x2200E5FF},
-                new float[]{0f, 0.25f, 0.75f, 1f}, Shader.TileMode.CLAMP));
-        c.drawRect(24f, 74f, w - 24f, 76f, div);
+        // 5. Clean hairline divider
+        Paint div = new Paint();
+        div.setColor(0x5550949D);
+        c.drawRect(26f * sc, divY, w - 26f * sc, divY + 1.6f, div);
     }
 
     private static void drawTacticalMapReticle(Context ctx, Canvas c,
@@ -752,15 +741,15 @@ public final class SectorMapWidgetProvider extends AppWidgetProvider {
         Paint ret = new Paint(Paint.ANTI_ALIAS_FLAG);
         ret.setStyle(Paint.Style.STROKE);
         ret.setStrokeWidth(1.2f);
-        ret.setColor(gpsEnabled ? 0x2800E5FF : 0x1600E5FF);
+        ret.setColor(gpsEnabled ? 0x285EF6FF : 0x165EF6FF);
         ret.setPathEffect(new DashPathEffect(new float[]{6f, 8f}, 0f));
         c.drawCircle(cx, cy, r, ret);
         ret.setPathEffect(null);
-        ret.setColor(gpsEnabled ? 0x1A00E5FF : 0x1000E5FF);
+        ret.setColor(gpsEnabled ? 0x1A5EF6FF : 0x105EF6FF);
         c.drawCircle(cx, cy, r * 0.55f, ret);
 
         // Cardinal reticle tick marks
-        ret.setColor(gpsEnabled ? 0x4400E5FF : 0x2400E5FF);
+        ret.setColor(gpsEnabled ? 0x445EF6FF : 0x245EF6FF);
         ret.setStrokeWidth(1.4f);
         c.drawLine(cx - r - 10f, cy, cx - r + 4f, cy, ret);
         c.drawLine(cx + r - 4f, cy, cx + r + 10f, cy, ret);
@@ -770,7 +759,7 @@ public final class SectorMapWidgetProvider extends AppWidgetProvider {
         // Crisp left & right vertical HUD elevation/range scales (Picture 11)
         if (w >= 400f) {
             Paint scaleP = new Paint(Paint.ANTI_ALIAS_FLAG);
-            scaleP.setColor(gpsEnabled ? 0x4400E5FF : 0x285B7B94);
+            scaleP.setColor(gpsEnabled ? 0x445EF6FF : 0x285B7B94);
             scaleP.setStrokeWidth(1.3f);
             float sy0 = y0 + h * 0.20f;
             float sy1 = y0 + h * 0.84f;
@@ -801,7 +790,7 @@ public final class SectorMapWidgetProvider extends AppWidgetProvider {
             info.setColor(0x9990B6CC);
             c.drawText(actuallyLive ? "LIVE VECTOR MAP // SECTOR 01" : "CACHED VECTOR MAP // SECTOR 01",
                     x1 - 16f, y0 + 22f, info);
-            info.setColor(gpsEnabled ? 0xBB00E5FF : 0xBBFF5A78);
+            info.setColor(gpsEnabled ? 0xBB5EF6FF : 0xBBFF5A78);
             String lockTxt = !gpsEnabled ? "SAT_LOCK: STANDBY" : (hasFix ? "SAT_LOCK: ACTIVE" : "SAT_LOCK: SCANNING");
             c.drawText(lockTxt, x1 - 16f, y0 + 38f, info);
         }
@@ -941,7 +930,7 @@ public final class SectorMapWidgetProvider extends AppWidgetProvider {
 
     private static ColorMatrix kiroshiCyanMatrix() {
         // Maps Esri World Dark Gray Base (water ~30, land ~70, roads ~85..105)
-        // into deep OLED obsidian water, midnight cyber-navy land, and glowing #00E5FF roads
+        // into deep OLED obsidian water, midnight cyber-navy land, and glowing #5EF6FF roads
         return new ColorMatrix(new float[]{
             0.06f, 0.06f, 0.06f, 0f, -6f,
             0.88f, 0.88f, 0.88f, 0f, -142f,
@@ -956,12 +945,12 @@ public final class SectorMapWidgetProvider extends AppWidgetProvider {
         float maxR = Math.min(x1 - x0, y1 - y0) * 0.44f;
 
         Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
-        glow.setShader(new RadialGradient(cx, cy, maxR, 0x3300E5FF, 0x00060B17, Shader.TileMode.CLAMP));
+        glow.setShader(new RadialGradient(cx, cy, maxR, 0x335EF6FF, 0x00060B17, Shader.TileMode.CLAMP));
         c.drawCircle(cx, cy, maxR, glow);
 
         Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
         ring.setStyle(Paint.Style.STROKE);
-        ring.setColor(0x4400E5FF);
+        ring.setColor(0x445EF6FF);
         ring.setStrokeWidth(2f);
         c.drawCircle(cx, cy, maxR * 0.35f, ring);
         c.drawCircle(cx, cy, maxR * 0.68f, ring);
@@ -974,18 +963,18 @@ public final class SectorMapWidgetProvider extends AppWidgetProvider {
         int alphaGlow = active ? 0x88 : 0x3D;
         int alphaRing1 = active ? 0x66 : 0x2E;
         int alphaRing2 = active ? 0xAA : 0x50;
-        int pinCol = active ? CyberStyle.RED : 0xB8FF2D55;
+        int pinCol = active ? CyberStyle.RED : 0xB8EC6458;
 
         Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
-        glow.setShader(new RadialGradient(x, y, 58f, (alphaGlow << 24) | 0xFF2D55, 0x00FF2D55, Shader.TileMode.CLAMP));
+        glow.setShader(new RadialGradient(x, y, 58f, (alphaGlow << 24) | 0xEC6458, 0x00EC6458, Shader.TileMode.CLAMP));
         c.drawCircle(x, y, 58f, glow);
 
         Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
         ring.setStyle(Paint.Style.STROKE);
         ring.setStrokeWidth(2f);
-        ring.setColor((alphaRing1 << 24) | 0xFF2D55);
+        ring.setColor((alphaRing1 << 24) | 0xEC6458);
         c.drawCircle(x, y, 40f, ring);
-        ring.setColor((alphaRing2 << 24) | 0xFF2D55);
+        ring.setColor((alphaRing2 << 24) | 0xEC6458);
         c.drawCircle(x, y, 23f, ring);
 
         // Tactical diamond base under pin tip
@@ -1007,7 +996,7 @@ public final class SectorMapWidgetProvider extends AppWidgetProvider {
         drop.close();
 
         Paint pinGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
-        pinGlow.setColor(active ? 0x88FF2D55 : 0x44FF2D55);
+        pinGlow.setColor(active ? 0x88EC6458 : 0x44EC6458);
         pinGlow.setMaskFilter(new BlurMaskFilter(7f, BlurMaskFilter.Blur.NORMAL));
         c.drawPath(drop, pinGlow);
 

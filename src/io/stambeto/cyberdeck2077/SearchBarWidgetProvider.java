@@ -97,64 +97,61 @@ public final class SearchBarWidgetProvider extends AppWidgetProvider {
         Bitmap bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(bmp);
 
-        // 1. Sleek Single-Housing MK.II Crimson + Cyan Armored Bar (Picture 15!)
-        float topPad = 24f;
-        float botPad = 24f;
-        float sidePad = 8f;
-        float x0 = sidePad, y0 = topPad, x1 = W - sidePad, y1 = H - botPad;
+        // 1. Sleek Full-Fill Asymmetric 45° Chamfered Bar (high-opacity glass blocks wallpaper glare)
+        float pad = 2.0f;
+        float x0 = pad, y0 = pad, x1 = W - pad, y1 = H - pad;
         float barH = y1 - y0;
         float midY = (y0 + y1) * 0.5f;
+        float corner = 26f;
 
-        Path outer = CyberStyle.chamferPath(x0, y0, x1, y1, 20f);
+        Path outer = CyberStyle.chamferPathAsym(x0, y0, x1, y1, corner, corner);
+        boolean journal = CyberStyle.isJournalPalette();
         Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
-        bg.setShader(new LinearGradient(x0, y0, x1, y1, 0xF50B1626, 0xF8060B15, Shader.TileMode.CLAMP));
+        bg.setShader(new LinearGradient(x0, y0, x1, y1,
+                journal ? 0xFA0B090F : 0xFA070B12,
+                journal ? 0xFC060509 : 0xFC05080E, Shader.TileMode.CLAMP));
         c.drawPath(outer, bg);
 
-        // Tactical grid + scanlines inside bar
+        // Whisper-subtle horizontal scanlines inside bar
         c.save();
         c.clipPath(outer);
-        Paint grid = new Paint();
-        grid.setColor(0x1400E5FF);
-        grid.setStrokeWidth(1f);
-        for (float gx = x0 + 24f; gx < x1; gx += 26f) c.drawLine(gx, y0, gx, y1, grid);
-        for (float gy = y0 + 22f; gy < y1; gy += 26f) c.drawLine(x0, gy, x1, gy, grid);
         Paint scan = new Paint();
-        scan.setColor(0x09FFFFFF);
-        for (float sy = y0; sy < y1; sy += 5f) c.drawRect(x0, sy, x1, sy + 1.1f, scan);
+        scan.setColor(0x05FFFFFF);
+        for (float sy = y0; sy < y1; sy += 6f) c.drawRect(x0, sy, x1, sy + 1.1f, scan);
         c.restore();
 
-        // Outer Neon Crimson stepped armor chassis + top/bottom thick crimson rails
-        CyberStyle.drawGlowPath(c, outer, CyberStyle.RED, 3.6f, 9f, 180);
-        Paint rail = new Paint(Paint.ANTI_ALIAS_FLAG);
-        rail.setColor(CyberStyle.RED);
-        c.drawRect(W * 0.34f, y0 - 2f, W * 0.66f, y0 + 5f, rail);
-        c.drawRect(W * 0.34f, y1 - 5f, W * 0.66f, y1 + 2f, rail);
+        // Single calm hairline structural frame + asymmetric 45° chamfer accent lips
+        Paint border = new Paint(Paint.ANTI_ALIAS_FLAG);
+        border.setStyle(Paint.Style.STROKE);
+        border.setStrokeWidth(1.8f);
+        border.setColor(CyberStyle.frameBorderColor());
+        c.drawPath(outer, border);
 
-        // Inner crisp glowing Cyber Cyan chamber frame (1px inset like Picture 15)
-        Path inner = CyberStyle.chamferPath(x0 + 10f, y0 + 9f, x1 - 10f, y1 - 9f, 14f);
-        CyberStyle.drawGlowPath(c, inner, CyberStyle.CYAN, 2.0f, 6f, 155);
+        Paint lip = new Paint(Paint.ANTI_ALIAS_FLAG);
+        lip.setStyle(Paint.Style.STROKE);
+        lip.setStrokeWidth(2.6f);
+        lip.setStrokeCap(Paint.Cap.SQUARE);
+        lip.setColor(CyberStyle.frameCornerAccentColor());
+        float leg = 24f;
+        Path tl = new Path();
+        tl.moveTo(x0, y0 + corner + leg * 0.65f); tl.lineTo(x0, y0 + corner);
+        tl.lineTo(x0 + corner, y0); tl.lineTo(x0 + corner + leg, y0);
+        c.drawPath(tl, lip);
+        Path br = new Path();
+        br.moveTo(x1 - corner - leg, y1); br.lineTo(x1 - corner, y1);
+        br.lineTo(x1, y1 - corner); br.lineTo(x1, y1 - corner - leg * 0.65f);
+        c.drawPath(br, lip);
 
-        // Glowing Cyber Cyan vertical side rails on left & right shoulders
-        Paint cRail = new Paint(Paint.ANTI_ALIAS_FLAG);
-        cRail.setColor(CyberStyle.CYAN);
-        float srH = barH * 0.42f;
-        c.drawRect(x0 - 1.5f, midY - srH * 0.5f, x0 + 4f, midY + srH * 0.5f, cRail);
-        c.drawRect(x1 - 4f, midY - srH * 0.5f, x1 + 1.5f, midY + srH * 0.5f, cRail);
-
-        // 2. Top & Bottom Micro-Tags inset cleanly inside launcher rounded-corner safe area
-        Paint micro = new Paint(Paint.ANTI_ALIAS_FLAG);
-        micro.setTypeface(CyberStyle.fontMedium(ctx));
-        micro.setTextSize(13f);
-        micro.setLetterSpacing(0.08f);
-        micro.setColor(0xBB89ACC9);
-        c.drawText("[NC-NET // SEARCH_UPLINK]", 46f, y0 - 7f, micro);
-        CyberStyle.drawHazardStripes(c, W - 360f, y0 - 16f, W - 270f, y0 - 8f, 0x88FF2D55, 6f);
-
-        c.drawText("NETRUNNER TERMINAL // NC_WEB_INDEX v4.26", 46f, H - 6f, micro);
-        CyberStyle.drawHazardStripes(c, W - 104f, H - 15f, W - 44f, H - 7f, CyberStyle.RED, 6f);
-        micro.setTextAlign(Paint.Align.RIGHT);
-        micro.setColor(0xCC9AB8D4);
-        c.drawText("TAP TO INITIALIZE NET SEARCH", W - 114f, H - 6f, micro);
+        // Clean 90° corner ticks at TR & BL (dropped crowded floating micro-labels outside frame)
+        Paint tick = new Paint(Paint.ANTI_ALIAS_FLAG);
+        tick.setStyle(Paint.Style.STROKE);
+        tick.setStrokeWidth(1.5f);
+        tick.setColor(journal ? 0x77943A3C : 0x7750949D);
+        float tk = 10f;
+        c.drawLine(x1 - 7f - tk, y0 + 7f, x1 - 7f, y0 + 7f, tick);
+        c.drawLine(x1 - 7f, y0 + 7f, x1 - 7f, y0 + 7f + tk, tick);
+        c.drawLine(x0 + 7f, y1 - 7f - tk, x0 + 7f, y1 - 7f, tick);
+        c.drawLine(x0 + 7f, y1 - 7f, x0 + 7f + tk, y1 - 7f, tick);
 
         // 3. Left Glowing Magnifying Glass inside bold Cyan C-Brackets (Picture 15!)
         float retSz = Math.min(84f, barH - 34f);
@@ -213,10 +210,12 @@ public final class SearchBarWidgetProvider extends AppWidgetProvider {
         }
 
         // Subtle bottom-center encrypted sector tag right along bottom inner bevel
-        micro.setTextAlign(Paint.Align.CENTER);
-        micro.setTextSize(11.5f);
-        micro.setColor(0x997FA2C0);
-        c.drawText("NET_SYS // ENCRYPTED // SECTOR: " + CyberStyle.city(ctx), W * 0.47f, y1 - 14f, micro);
+        Paint sub = new Paint(Paint.ANTI_ALIAS_FLAG);
+        sub.setTypeface(CyberStyle.fontMono(ctx));
+        sub.setTextAlign(Paint.Align.CENTER);
+        sub.setTextSize(11.5f);
+        sub.setColor(0x997FA2C0);
+        c.drawText("NET_SYS // ENCRYPTED // SECTOR: " + CyberStyle.city(ctx), W * 0.47f, y1 - 14f, sub);
 
         return bmp;
     }
@@ -255,7 +254,7 @@ public final class SearchBarWidgetProvider extends AppWidgetProvider {
         rightBr.moveTo(x1 - bl * 0.85f, y1);
         rightBr.lineTo(x1, y1);
         rightBr.lineTo(x1, y1 - bl * 0.85f);
-        CyberStyle.drawGlowPath(c, rightBr, 0xAA00E5FF, 2.0f, 4f, 115);
+        CyberStyle.drawGlowPath(c, rightBr, 0xAA5EF6FF, 2.0f, 4f, 115);
 
         float r = size * 0.22f;
         float gx = cx - size * 0.06f;
@@ -265,7 +264,7 @@ public final class SearchBarWidgetProvider extends AppWidgetProvider {
         glow.setStyle(Paint.Style.STROKE);
         glow.setStrokeWidth(7.5f);
         glow.setStrokeCap(Paint.Cap.ROUND);
-        glow.setColor(0xAA00E5FF);
+        glow.setColor(0xAA5EF6FF);
         glow.setMaskFilter(new BlurMaskFilter(8f, BlurMaskFilter.Blur.NORMAL));
 
         Paint core = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -292,7 +291,7 @@ public final class SearchBarWidgetProvider extends AppWidgetProvider {
         glow.setStyle(Paint.Style.STROKE);
         glow.setStrokeWidth(5f);
         glow.setStrokeCap(Paint.Cap.ROUND);
-        glow.setColor(0x9900E5FF);
+        glow.setColor(0x995EF6FF);
         glow.setMaskFilter(new BlurMaskFilter(6f, BlurMaskFilter.Blur.NORMAL));
 
         Paint core = new Paint(Paint.ANTI_ALIAS_FLAG);

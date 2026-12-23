@@ -17,6 +17,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -147,57 +148,72 @@ final class NeuralLoadStats {
         return new Snapshot(true, todayTotal, yestTotal, limitMs, deltaPct, top);
     }
 
+    private static final String PKG_GOOGLE_APP = "com.google.android.googlequicksearchbox";
+    private static final String PKG_GEMINI     = "com.google.android.apps.bard";
+
+    private static String normalizePkgKey(String pkg, String cls) {
+        if (PKG_GOOGLE_APP.equals(pkg) && cls != null && cls.toLowerCase(Locale.US).contains("robin")) {
+            return PKG_GEMINI;
+        }
+        return pkg;
+    }
+
     private static Map<String, Long> sumForegroundEvents(UsageStatsManager usm, long startMs, long endMs,
                                                          Set<String> excluded, PackageManager pm,
                                                          Set<String> launchableCache, Set<String> nonLaunchableCache) {
         Map<String, Long> totals = new HashMap<String, Long>();
         if (endMs <= startMs) return totals;
 
-        UsageEvents events = usm.queryEvents(startMs, endMs);
+        // Look back up to 2h before startMs so sessions spanning midnight are seeded accurately,
+        // while every accumulated interval is strictly clipped to [startMs, endMs].
+        long queryStart = Math.max(0L, startMs - 2L * 3600L * 1000L);
+        UsageEvents events = usm.queryEvents(queryStart, endMs);
         if (events == null) return totals;
 
         UsageEvents.Event ev = new UsageEvents.Event();
-        String activePkg = null;
+        String activeKey = null;
         String activeClass = null;
         long activeSince = -1L;
 
         while (events.hasNextEvent()) {
             events.getNextEvent(ev);
-            String pkg = ev.getPackageName();
+            String rawPkg = ev.getPackageName();
             String cls = ev.getClassName();
             int type = ev.getEventType();
             long ts = ev.getTimeStamp();
 
             if (type == UsageEvents.Event.ACTIVITY_RESUMED) {
-                if (activePkg != null && activeSince >= 0L && ts > activeSince) {
-                    addDuration(totals, activePkg, Math.min(ts - activeSince, 4L * 3600L * 1000L));
+                if (activeKey != null && activeSince >= 0L && ts > activeSince) {
+                    addClippedDuration(totals, activeKey, activeSince, ts, startMs, endMs);
                 }
-                if (isTrackedUserApp(pkg, excluded, pm, launchableCache, nonLaunchableCache)) {
-                    activePkg = pkg;
+                if (isTrackedUserApp(rawPkg, excluded, pm, launchableCache, nonLaunchableCache)) {
+                    activeKey = normalizePkgKey(rawPkg, cls);
                     activeClass = cls;
                     activeSince = ts;
                 } else {
-                    activePkg = null;
+                    activeKey = null;
                     activeClass = null;
                     activeSince = -1L;
                 }
             } else if (type == UsageEvents.Event.SCREEN_NON_INTERACTIVE
-                    || type == UsageEvents.Event.KEYGUARD_SHOWN) {
-                if (activePkg != null && activeSince >= 0L && ts > activeSince) {
-                    addDuration(totals, activePkg, Math.min(ts - activeSince, 4L * 3600L * 1000L));
+                    || type == UsageEvents.Event.KEYGUARD_SHOWN
+                    || type == UsageEvents.Event.DEVICE_SHUTDOWN) {
+                if (activeKey != null && activeSince >= 0L && ts > activeSince) {
+                    addClippedDuration(totals, activeKey, activeSince, ts, startMs, endMs);
                 }
-                activePkg = null;
+                activeKey = null;
                 activeClass = null;
                 activeSince = -1L;
-            } else if (type == UsageEvents.Event.ACTIVITY_PAUSED
-                    || type == UsageEvents.Event.ACTIVITY_STOPPED) {
-                // Only close the session if the paused activity matches the CURRENTLY resumed activity!
-                // Otherwise an app switching internal screens (e.g. Feed -> Reels) would wrongly drop the session.
-                boolean sameActivity = activePkg != null && activePkg.equals(pkg)
+            } else if (type == UsageEvents.Event.ACTIVITY_PAUSED) {
+                // Close ONLY on ACTIVITY_PAUSED (never ACTIVITY_STOPPED!):
+                // Apps like Instagram push a second ModalActivity instance before stopping the previous
+                // instance ~1s later; closing on ACTIVITY_STOPPED wrongly kills the newly resumed session.
+                String evKey = normalizePkgKey(rawPkg, cls);
+                boolean sameActivity = activeKey != null && activeKey.equals(evKey)
                         && (activeClass == null || cls == null || activeClass.equals(cls));
                 if (sameActivity && activeSince >= 0L && ts > activeSince) {
-                    addDuration(totals, activePkg, Math.min(ts - activeSince, 4L * 3600L * 1000L));
-                    activePkg = null;
+                    addClippedDuration(totals, activeKey, activeSince, ts, startMs, endMs);
+                    activeKey = null;
                     activeClass = null;
                     activeSince = -1L;
                 }
@@ -205,13 +221,21 @@ final class NeuralLoadStats {
         }
 
         // Close any still-open foreground session up to endMs (capped to 2h to avoid stale screen-off gaps)
-        if (activePkg != null && activeSince >= 0L && endMs > activeSince) {
+        if (activeKey != null && activeSince >= 0L && endMs > activeSince) {
             long tail = endMs - activeSince;
             if (tail < 2L * 3600L * 1000L) {
-                addDuration(totals, activePkg, tail);
+                addClippedDuration(totals, activeKey, activeSince, endMs, startMs, endMs);
             }
         }
         return totals;
+    }
+
+    private static void addClippedDuration(Map<String, Long> totals, String pkg,
+                                           long segStart, long segEnd, long winStart, long winEnd) {
+        long s = Math.max(segStart, winStart);
+        long e = Math.min(segEnd, winEnd);
+        if (e <= s) return;
+        addDuration(totals, pkg, Math.min(e - s, 4L * 3600L * 1000L));
     }
 
     private static void addDuration(Map<String, Long> totals, String pkg, long ms) {
@@ -255,6 +279,7 @@ final class NeuralLoadStats {
     }
 
     private static String resolveAppLabel(PackageManager pm, String pkg) {
+        if (PKG_GEMINI.equals(pkg)) return "GEMINI";
         try {
             ApplicationInfo ai = pm.getApplicationInfo(pkg, 0);
             CharSequence cs = pm.getApplicationLabel(ai);

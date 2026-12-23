@@ -193,13 +193,8 @@ public final class NeuralLoadWidgetProvider extends AppWidgetProvider {
         Paint hp = new Paint(Paint.ANTI_ALIAS_FLAG);
         float microY = compact ? 29f : 33f;
         hp.setTypeface(CyberStyle.fontMedium(ctx));
-        hp.setTextSize(13f);
-        hp.setLetterSpacing(0.08f);
-        hp.setColor(0xFF7D90A8);
-        c.drawText("[SYS // NEURAL_MONITOR]", 30f, microY, hp);
-
-        float hdrBase = compact ? 55f : 61f;
-        float hdrDiv  = compact ? 67f : 74f;
+        float hdrBase = compact ? 50f : 56f;
+        float hdrDiv  = compact ? 64f : 70f;
         drawMk2Header(ctx, c, w, hdrBase, hdrDiv, "CYBERPSYCHOSIS // NEURAL LOAD", riskLabel, riskCol);
 
         float bodyTop = hdrDiv + 10f;
@@ -494,7 +489,7 @@ public final class NeuralLoadWidgetProvider extends AppWidgetProvider {
 
         // Crisp header divider with cyan highlight
         Paint div = new Paint();
-        div.setColor(0x6600E5FF);
+        div.setColor(0x665EF6FF);
         c.drawRect(28f, dividerY, w - 28f, dividerY + 1.8f, div);
     }
 
@@ -539,7 +534,7 @@ public final class NeuralLoadWidgetProvider extends AppWidgetProvider {
         dangerGlow.setStyle(Paint.Style.STROKE);
         dangerGlow.setStrokeWidth(13f);
         dangerGlow.setStrokeCap(Paint.Cap.BUTT);
-        dangerGlow.setColor(overLimit ? 0xBBFF2D55 : 0x66FF2D55);
+        dangerGlow.setColor(overLimit ? 0xBBEC6458 : 0x66EC6458);
         dangerGlow.setMaskFilter(new BlurMaskFilter(7f, BlurMaskFilter.Blur.NORMAL));
         c.drawArc(ringOval, -90f, 68f, false, dangerGlow);
 
@@ -547,7 +542,7 @@ public final class NeuralLoadWidgetProvider extends AppWidgetProvider {
         dangerArc.setStyle(Paint.Style.STROKE);
         dangerArc.setStrokeWidth(9.5f);
         dangerArc.setStrokeCap(Paint.Cap.BUTT);
-        dangerArc.setColor(overLimit ? CyberStyle.RED : 0xDDFF2D55);
+        dangerArc.setColor(overLimit ? CyberStyle.RED : 0xDDEC6458);
         c.drawArc(ringOval, -90f, 68f, false, dangerArc);
 
         // 6. Active glowing cyan (or crimson if over limit) progress arc sweeping smoothly from left-bottom / top
@@ -587,7 +582,7 @@ public final class NeuralLoadWidgetProvider extends AppWidgetProvider {
             float tIn  = rInner - (major ? 12f : 7f);
             boolean redZone = (i < 16); // right half crimson ticks like Picture 04
             tick.setStrokeWidth(major ? 2.2f : 1.3f);
-            tick.setColor(redZone ? (major ? 0xDDFF2D55 : 0x66FF2D55) : (major ? 0xDD00E5FF : 0x6600E5FF));
+            tick.setColor(redZone ? (major ? 0xDDEC6458 : 0x66EC6458) : (major ? 0xDD5EF6FF : 0x665EF6FF));
             c.drawLine(cx + (float) Math.cos(rad) * tIn, cy + (float) Math.sin(rad) * tIn,
                     cx + (float) Math.cos(rad) * tOut, cy + (float) Math.sin(rad) * tOut, tick);
         }
@@ -596,7 +591,7 @@ public final class NeuralLoadWidgetProvider extends AppWidgetProvider {
         Paint innerRing = new Paint(Paint.ANTI_ALIAS_FLAG);
         innerRing.setStyle(Paint.Style.STROKE);
         innerRing.setStrokeWidth(1.5f);
-        innerRing.setColor(0x5500E5FF);
+        innerRing.setColor(0x555EF6FF);
         c.drawCircle(cx, cy, rInner, innerRing);
     }
 
@@ -610,7 +605,7 @@ public final class NeuralLoadWidgetProvider extends AppWidgetProvider {
         c.drawRoundRect(tray, 3f, 3f, tp);
         tp.setStyle(Paint.Style.STROKE);
         tp.setStrokeWidth(1.4f);
-        tp.setColor(0x7700E5FF);
+        tp.setColor(0x775EF6FF);
         c.drawRoundRect(tray, 3f, 3f, tp);
 
         float padX = 4f;
@@ -633,7 +628,7 @@ public final class NeuralLoadWidgetProvider extends AppWidgetProvider {
                 p.setColor(col);
             } else {
                 // Subtle red indicator segments at the far right danger threshold even when low, matching Picture 04
-                p.setColor((i == segs - 4 || i == segs - 3) ? 0x99FF2D55 : 0xFF1D2D44);
+                p.setColor((i == segs - 4 || i == segs - 3) ? 0x99EC6458 : 0xFF1D2D44);
             }
             c.drawRoundRect(sx, y0, sx + sw, y0 + h, 1.8f, 1.8f, p);
         }
@@ -695,7 +690,7 @@ public final class NeuralLoadWidgetProvider extends AppWidgetProvider {
         bg.setShader(new LinearGradient(iconBox.left, iconBox.top, iconBox.left, iconBox.bottom,
                 0xEE0D1A2D, 0xEE060C16, Shader.TileMode.CLAMP));
         c.drawPath(boxP, bg);
-        CyberStyle.drawGlowPath(c, boxP, 0xBB00E5FF, 1.8f, 4f, 110);
+        CyberStyle.drawGlowPath(c, boxP, 0xBB5EF6FF, 1.8f, 4f, 110);
 
         drawTintedAppIcon(ctx, c, iconBox, au.pkg);
 
@@ -736,7 +731,7 @@ public final class NeuralLoadWidgetProvider extends AppWidgetProvider {
         float activeBlocks = frac * blocks;
 
         Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
-        glow.setColor(0x6600E5FF);
+        glow.setColor(0x665EF6FF);
         glow.setMaskFilter(new BlurMaskFilter(6f, BlurMaskFilter.Blur.NORMAL));
         Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
         fill.setColor(CyberStyle.CYAN);
@@ -807,7 +802,7 @@ public final class NeuralLoadWidgetProvider extends AppWidgetProvider {
         for (int i = 0; i < heights.length; i++) {
             float bh = h * heights[i];
             float bx = x0 + i * (bw + gap);
-            p.setColor(i % 2 == 0 ? 0xCC00E5FF : 0x775A7B9E);
+            p.setColor(i % 2 == 0 ? 0xCC5EF6FF : 0x775A7B9E);
             c.drawRect(bx, y0 + h - bh, bx + bw, y0 + h, p);
         }
     }

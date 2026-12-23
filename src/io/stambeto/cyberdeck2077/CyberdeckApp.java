@@ -33,6 +33,7 @@ public final class CyberdeckApp extends Application {
 
     @Override public void onCreate() {
         super.onCreate();
+        CyberStyle.syncPalette(this);
         registerTorchSync();
         registerSettingsObservers();
         registerSystemBroadcastSync();
@@ -76,7 +77,10 @@ public final class CyberdeckApp extends Application {
                         scheduleSectorRefresh();
                         refreshBlackwallWidget();
                     }
-                    if (uri != null && uri.toString().contains("private_dns")) {
+                    if (uri != null && (uri.toString().contains("private_dns")
+                            || uri.toString().contains("scan_always_enabled")
+                            || uri.toString().contains("lock_screen_allow_private")
+                            || uri.toString().contains("screen_off_timeout"))) {
                         refreshBlackwallWidget();
                     }
                 }
@@ -87,7 +91,11 @@ public final class CyberdeckApp extends Application {
             cr.registerContentObserver(Settings.Global.getUriFor(Settings.Global.AIRPLANE_MODE_ON), false, obs);
             cr.registerContentObserver(Settings.Global.getUriFor("private_dns_mode"), false, obs);
             cr.registerContentObserver(Settings.Global.getUriFor("private_dns_specifier"), false, obs);
+            cr.registerContentObserver(Settings.Global.getUriFor("wifi_scan_always_enabled"), false, obs);
+            cr.registerContentObserver(Settings.Global.getUriFor("ble_scan_always_enabled"), false, obs);
             cr.registerContentObserver(Settings.Secure.getUriFor("location_mode"), false, obs);
+            cr.registerContentObserver(Settings.Secure.getUriFor("lock_screen_allow_private_notifications"), false, obs);
+            cr.registerContentObserver(Settings.System.getUriFor(Settings.System.SCREEN_OFF_TIMEOUT), false, obs);
         } catch (Exception ignored) { }
     }
 
@@ -121,6 +129,7 @@ public final class CyberdeckApp extends Application {
                         refreshNeuralLoadWidget();
                         refreshBlackwallWidget();
                         refreshSignalWidget(false);
+                        refreshHoloChassisWidget();
                         return;
                     }
                     if (AirPodsManager.ACTION_BT_BATTERY_CHANGED.equals(act)) {
@@ -149,6 +158,7 @@ public final class CyberdeckApp extends Application {
                             refreshStepsWidgetThrottled();
                             refreshAirPodsWidget(false);
                             refreshSignalWidget(true);
+                            refreshHoloChassisWidget();
                         }
                     }
                     if (LocationManager.MODE_CHANGED_ACTION.equals(act)) {
@@ -259,6 +269,14 @@ public final class CyberdeckApp extends Application {
             AppWidgetManager mgr = AppWidgetManager.getInstance(this);
             int[] ids = mgr.getAppWidgetIds(new ComponentName(this, SignalWidgetProvider.class));
             SignalWidgetProvider.updateAll(this, mgr, ids, allowPing);
+        } catch (Exception ignored) { }
+    }
+
+    private void refreshHoloChassisWidget() {
+        try {
+            AppWidgetManager mgr = AppWidgetManager.getInstance(this);
+            int[] ids = mgr.getAppWidgetIds(new ComponentName(this, HoloChassisWidgetProvider.class));
+            HoloChassisWidgetProvider.updateAll(this, mgr, ids);
         } catch (Exception ignored) { }
     }
 

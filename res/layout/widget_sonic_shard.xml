@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root_sonic_shard"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/img_sonic_shard"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:contentDescription="Sonic Shard Audio Scanner" />
+
+    <!-- Clean vertical tap zones: Core (scan), Last Scan Ticker (history), Bottom Trigger (scan) -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <View
+            android:id="@+id/sonic_core_tap"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="66"
+            android:background="@android:color/transparent" />
+
+        <View
+            android:id="@+id/sonic_history_tap"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="11"
+            android:background="@android:color/transparent" />
+
+        <View
+            android:id="@+id/sonic_btn_tap"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="23"
+            android:background="@android:color/transparent" />
+    </LinearLayout>
+</FrameLayout>

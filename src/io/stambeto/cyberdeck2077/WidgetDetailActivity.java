@@ -8,8 +8,10 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.graphics.drawable.GradientDrawable;
 import android.location.Location;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -22,6 +24,10 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Set;
 
 /**
  * Per-widget Control & Plain-English Guide screen launched from the Cyberdeck Admin Dashboard.
@@ -316,55 +322,197 @@ public final class WidgetDetailActivity extends Activity {
     }
 
     private void buildBlackwallControls() {
-        settingsHost.addView(text("Choose which ad & tracker blocker to use when Privacy Shield is ON:", 14, CyberStyle.TEXT, false));
+        final BlackwallManager.State st = BlackwallManager.readState(this);
+        final List<BlackwallManager.AuditItem> audit = BlackwallManager.runAudit(this);
 
-        final String[] hosts = {BlackwallManager.DNS_ADGUARD, BlackwallManager.DNS_QUAD9, BlackwallManager.DNS_CLOUDFLARE};
-        final String[] names = {"AdGuard", "Quad9", "Cloudflare"};
+        // 1) LIVE 6-POINT SECURITY AUDIT
+        String auditTitle = st.auditRisks == 0
+                ? "SECURITY AUDIT  •  ALL 6 CHECKS PASSING"
+                : ("SECURITY AUDIT  •  " + st.auditRisks + " WEAKNESS" + (st.auditRisks == 1 ? "" : "ES") + " DETECTED");
+        settingsHost.addView(text(auditTitle, 14, st.auditRisks == 0 ? 0xFF1DED83 : CyberStyle.RED, true));
+
+        for (final BlackwallManager.AuditItem item : audit) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setPadding(dp(10), dp(8), dp(10), dp(8));
+            row.setBackground(panel(item.safe ? 0xFF0A1B24 : 0xFF200C15,
+                    item.safe ? 0x6600E5FF : CyberStyle.RED));
+            LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(-1, -2);
+            rLp.topMargin = dp(6);
+            settingsHost.addView(row, rLp);
+
+            LinearLayout col = new LinearLayout(this);
+            col.setOrientation(LinearLayout.VERTICAL);
+            col.addView(text((item.safe ? "OK  •  " : "RISK  •  ") + item.title, 13,
+                    item.safe ? CyberStyle.CYAN : CyberStyle.RED, true));
+            col.addView(text(item.detail, 12, CyberStyle.MUTED, false));
+            row.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
+
+            if (!item.safe) {
+                Button fix = makeBtn(item.fixLabel, CyberStyle.TEXT, 0xFF2B101C, CyberStyle.RED);
+                fix.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        applyAuditFix(item.id);
+                    }
+                });
+                LinearLayout.LayoutParams fLp = new LinearLayout.LayoutParams(-2, dp(36));
+                fLp.leftMargin = dp(8);
+                row.addView(fix, fLp);
+            }
+        }
+
+        // 2) QUICK SECURITY ACTIONS (Clipboard Wipe + Panic Hard Lock)
+        LinearLayout actRow = new LinearLayout(this);
+        actRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(-1, dp(44));
+        aLp.topMargin = dp(12);
+        settingsHost.addView(actRow, aLp);
+
+        Button wipeBtn = makeBtn("WIPE CLIPBOARD", CyberStyle.CYAN, 0xFF0E1B28, CyberStyle.CYAN);
+        wipeBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                boolean ok = BlackwallManager.wipeClipboard(WidgetDetailActivity.this);
+                showFeedback(ok ? "Clipboard cleared!" : "Clipboard already empty.", CyberStyle.CYAN);
+            }
+        });
+        LinearLayout.LayoutParams wLp = new LinearLayout.LayoutParams(0, -1, 1f);
+        wLp.rightMargin = dp(8);
+        actRow.addView(wipeBtn, wLp);
+
+        Button lockBtn = makeBtn(st.deviceAdminActive ? "PANIC LOCK NOW" : "ENABLE PANIC LOCK",
+                CyberStyle.RED, 0xFF210E16, CyberStyle.RED);
+        lockBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (BlackwallManager.isDeviceAdminActive(WidgetDetailActivity.this)) {
+                    BlackwallManager.wipeClipboard(WidgetDetailActivity.this);
+                    BlackwallManager.setVaultHardened(WidgetDetailActivity.this, true);
+                    BlackwallManager.lockScreenNow(WidgetDetailActivity.this);
+                } else {
+                    try {
+                        startActivity(BlackwallManager.buildDeviceAdminIntent(WidgetDetailActivity.this));
+                    } catch (Exception ignored) { }
+                }
+            }
+        });
+        actRow.addView(lockBtn, new LinearLayout.LayoutParams(0, -1, 1f));
+
+        // 3) DNS ICE THREAT BLOCKER PRESETS
+        TextView dnsHdr = text("DNS ICE — Encrypted Malware & Phishing Blocker:", 14, CyberStyle.TEXT, true);
+        LinearLayout.LayoutParams dhLp = new LinearLayout.LayoutParams(-1, -2);
+        dhLp.topMargin = dp(14);
+        settingsHost.addView(dnsHdr, dhLp);
+
+        final String[] hosts = {BlackwallManager.DNS_QUAD9, BlackwallManager.DNS_ADGUARD, BlackwallManager.DNS_CLOUDFLARE};
+        final String[] names = {"Quad9\n(Malware)", "AdGuard\n(Ads+Track)", "CF Security\n(Phishing)"};
         String current = BlackwallManager.dnsProviderHost(this);
 
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(-1, dp(42));
-        rLp.topMargin = dp(8);
-        settingsHost.addView(row, rLp);
+        LinearLayout dnsRow = new LinearLayout(this);
+        dnsRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(-1, dp(50));
+        dLp.topMargin = dp(6);
+        settingsHost.addView(dnsRow, dLp);
 
         for (int i = 0; i < hosts.length; i++) {
             final String h = hosts[i];
             boolean sel = h.equalsIgnoreCase(current);
             Button b = makeBtn(names[i], sel ? CyberStyle.CYAN : CyberStyle.MUTED,
                     sel ? 0xFF0E2333 : 0xFF0B0F18, sel ? CyberStyle.CYAN : CyberStyle.CONTROL);
+            b.setTextSize(12);
             b.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     BlackwallManager.setDnsProviderHost(WidgetDetailActivity.this, h);
                     WidgetRegistry.refreshWidget(WidgetDetailActivity.this, entry);
                     rebuildDynamicSection();
-                    showFeedback("Ad & tracker blocker set to " + BlackwallManager.dnsProviderLabel(h), CyberStyle.CYAN);
+                    showFeedback("DNS ICE set to " + BlackwallManager.dnsProviderLabel(h) + " (" + h + ")", CyberStyle.CYAN);
                 }
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f);
             if (i < hosts.length - 1) lp.rightMargin = dp(6);
-            row.addView(b, lp);
+            dnsRow.addView(b, lp);
         }
 
-        final boolean killOn = BlackwallManager.includeKillSwitchOnEngage(this);
-        Button killBtn = makeBtn(killOn
-                        ? "Block All Internet When Engaged: ON (Total Blackout)"
-                        : "Block All Internet When Engaged: OFF (Keep Internet)",
-                killOn ? CyberStyle.RED : CyberStyle.CYAN,
-                killOn ? 0xFF210E16 : 0xFF0E1B28,
-                killOn ? CyberStyle.RED : CyberStyle.CYAN);
-        killBtn.setOnClickListener(new View.OnClickListener() {
+        // 4) FIREWALL MODE (WHITELIST vs AIRGAP)
+        TextView fwHdr = text("FIREWALL MODE — Real Per-App Internet Blocker:", 14, CyberStyle.TEXT, true);
+        LinearLayout.LayoutParams fhLp = new LinearLayout.LayoutParams(-1, -2);
+        fhLp.topMargin = dp(14);
+        settingsHost.addView(fwHdr, fhLp);
+
+        LinearLayout fwRow = new LinearLayout(this);
+        fwRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams frLp = new LinearLayout.LayoutParams(-1, dp(46));
+        frLp.topMargin = dp(6);
+        settingsHost.addView(fwRow, frLp);
+
+        boolean wlMode = st.firewallMode == BlackwallManager.FW_MODE_WHITELIST;
+        Button wlBtn = makeBtn("WHITELIST (" + st.whitelistCount + " APPS)",
+                wlMode ? CyberStyle.CYAN : CyberStyle.MUTED,
+                wlMode ? 0xFF0E2333 : 0xFF0B0F18, wlMode ? CyberStyle.CYAN : CyberStyle.CONTROL);
+        wlBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                BlackwallManager.setIncludeKillSwitchOnEngage(WidgetDetailActivity.this, !killOn);
+                BlackwallManager.setFirewallMode(WidgetDetailActivity.this, BlackwallManager.FW_MODE_WHITELIST);
+                WidgetRegistry.refreshWidget(WidgetDetailActivity.this, entry);
+                rebuildDynamicSection();
+                showFeedback("Firewall set to Whitelist Mode — only trusted apps can go online.", CyberStyle.CYAN);
+            }
+        });
+        LinearLayout.LayoutParams w1Lp = new LinearLayout.LayoutParams(0, -1, 1f);
+        w1Lp.rightMargin = dp(6);
+        fwRow.addView(wlBtn, w1Lp);
+
+        Button agBtn = makeBtn("AIRGAP (BLOCK ALL)",
+                !wlMode ? CyberStyle.RED : CyberStyle.MUTED,
+                !wlMode ? 0xFF210E16 : 0xFF0B0F18, !wlMode ? CyberStyle.RED : CyberStyle.CONTROL);
+        agBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                BlackwallManager.setFirewallMode(WidgetDetailActivity.this, BlackwallManager.FW_MODE_AIRGAP);
+                WidgetRegistry.refreshWidget(WidgetDetailActivity.this, entry);
+                rebuildDynamicSection();
+                showFeedback("Firewall set to Airgap Mode — blocks 100% of app internet.", CyberStyle.RED);
+            }
+        });
+        fwRow.addView(agBtn, new LinearLayout.LayoutParams(0, -1, 1f));
+
+        // 5) LOCKDOWN BEHAVIOR TOGGLES
+        final boolean fwOnEngage = BlackwallManager.includeFirewallOnEngage(this);
+        Button fwEngBtn = makeBtn(fwOnEngage
+                        ? "Start Firewall on ENGAGE: ON"
+                        : "Start Firewall on ENGAGE: OFF",
+                fwOnEngage ? CyberStyle.CYAN : CyberStyle.MUTED,
+                fwOnEngage ? 0xFF0E1B28 : 0xFF0B0F18,
+                fwOnEngage ? CyberStyle.CYAN : CyberStyle.CONTROL);
+        fwEngBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                BlackwallManager.setIncludeFirewallOnEngage(WidgetDetailActivity.this, !fwOnEngage);
                 rebuildDynamicSection();
             }
         });
-        LinearLayout.LayoutParams kLp = new LinearLayout.LayoutParams(-1, dp(46));
-        kLp.topMargin = dp(10);
-        settingsHost.addView(killBtn, kLp);
+        LinearLayout.LayoutParams feLp = new LinearLayout.LayoutParams(-1, dp(42));
+        feLp.topMargin = dp(10);
+        settingsHost.addView(fwEngBtn, feLp);
 
-        final BlackwallManager.State st = BlackwallManager.readState(this);
-        Button toggleNow = makeBtn(st.engaged ? "TURN PRIVACY SHIELD OFF NOW" : "TURN PRIVACY SHIELD ON NOW",
+        final boolean lockVault = BlackwallManager.lockScreenOnVaultTap(this);
+        Button lvBtn = makeBtn(lockVault
+                        ? "Instant Screen Lock on VAULT Tile Tap: ON"
+                        : "Instant Screen Lock on VAULT Tile Tap: OFF",
+                lockVault ? CyberStyle.RED : CyberStyle.MUTED,
+                lockVault ? 0xFF210E16 : 0xFF0B0F18,
+                lockVault ? CyberStyle.RED : CyberStyle.CONTROL);
+        lvBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (!lockVault && !BlackwallManager.isDeviceAdminActive(WidgetDetailActivity.this)) {
+                    try { startActivity(BlackwallManager.buildDeviceAdminIntent(WidgetDetailActivity.this)); }
+                    catch (Exception ignored) { }
+                }
+                BlackwallManager.setLockScreenOnVaultTap(WidgetDetailActivity.this, !lockVault);
+                rebuildDynamicSection();
+            }
+        });
+        LinearLayout.LayoutParams lvLp = new LinearLayout.LayoutParams(-1, dp(42));
+        lvLp.topMargin = dp(6);
+        settingsHost.addView(lvBtn, lvLp);
+
+        // 6) BIG FULL LOCKDOWN BUTTON
+        Button toggleNow = makeBtn(st.engaged ? "DISENGAGE BLACKWALL LOCKDOWN" : "ENGAGE FULL BLACKWALL LOCKDOWN",
                 st.engaged ? CyberStyle.TEXT : CyberStyle.CYAN,
                 st.engaged ? 0xFF210E16 : 0xFF0E2333,
                 st.engaged ? CyberStyle.RED : CyberStyle.CYAN);
@@ -374,12 +522,93 @@ public final class WidgetDetailActivity extends Activity {
                 BootAndRefreshReceiver.refreshAllWidgets(WidgetDetailActivity.this);
                 rebuildDynamicSection();
                 showFeedback(BlackwallManager.readState(WidgetDetailActivity.this).engaged
-                        ? "Privacy Shield is now ON." : "Privacy Shield turned OFF and settings restored.", CyberStyle.CYAN);
+                        ? "Blackwall Lockdown ENGAGED." : "Blackwall Lockdown DISENGAGED & settings restored.", CyberStyle.CYAN);
             }
         });
-        LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(-1, dp(46));
+        LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(-1, dp(48));
         tLp.topMargin = dp(10);
         settingsHost.addView(toggleNow, tLp);
+
+        // 7) TRUSTED APPS WHITELIST PICKER (for Whitelist Firewall mode)
+        TextView wlHdr = text("TRUSTED APPS ALLOWED THROUGH FIREWALL (tap to allow / block):", 13, CyberStyle.CYAN, true);
+        LinearLayout.LayoutParams whLp = new LinearLayout.LayoutParams(-1, -2);
+        whLp.topMargin = dp(14);
+        settingsHost.addView(wlHdr, whLp);
+
+        buildFirewallWhitelistPicker();
+    }
+
+    private void applyAuditFix(String id) {
+        if ("stealth".equals(id)) {
+            BlackwallManager.setStealthEnabled(this, true);
+            showFeedback("GPS, Wi-Fi scan, and BLE beacon scanning cut off!", CyberStyle.CYAN);
+        } else if ("dns".equals(id)) {
+            BlackwallManager.setPrivateDnsShield(this, true);
+            showFeedback("Threat-blocking DNS ICE enabled!", CyberStyle.CYAN);
+        } else if ("timeout".equals(id)) {
+            BlackwallManager.fixScreenTimeout30s(this);
+            showFeedback("Screen auto-lock tightened to 30 seconds.", CyberStyle.CYAN);
+        } else if ("notifs".equals(id)) {
+            BlackwallManager.fixHideLockNotifs(this);
+            showFeedback("Lock-screen sensitive notifications & 2FA codes hidden.", CyberStyle.CYAN);
+        } else if ("firewall".equals(id)) {
+            BlackwallManager.startLocalFirewall(this);
+            showFeedback("Starting Blackwall Firewall...", CyberStyle.CYAN);
+        } else if ("accessibility".equals(id)) {
+            BlackwallManager.openSettingsFallback(this, Settings.ACTION_ACCESSIBILITY_SETTINGS);
+            return;
+        }
+        BootAndRefreshReceiver.refreshAllWidgets(this);
+        rebuildDynamicSection();
+    }
+
+    private void buildFirewallWhitelistPicker() {
+        final PackageManager pm = getPackageManager();
+        final Set<String> allowed = BlackwallManager.getFirewallWhitelist(this);
+        Intent q = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+        List<ResolveInfo> apps = pm.queryIntentActivities(q, 0);
+        Collections.sort(apps, new Comparator<ResolveInfo>() {
+            @Override public int compare(ResolveInfo a, ResolveInfo b) {
+                String pa = a.activityInfo == null ? "" : a.activityInfo.packageName;
+                String pb = b.activityInfo == null ? "" : b.activityInfo.packageName;
+                boolean aa = allowed.contains(pa);
+                boolean ab = allowed.contains(pb);
+                if (aa != ab) return aa ? -1 : 1; // Trusted apps pinned to top
+                return a.loadLabel(pm).toString().compareToIgnoreCase(b.loadLabel(pm).toString());
+            }
+        });
+
+        LinearLayout listBox = new LinearLayout(this);
+        listBox.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams lbLp = new LinearLayout.LayoutParams(-1, -2);
+        lbLp.topMargin = dp(6);
+        settingsHost.addView(listBox, lbLp);
+
+        int shown = 0;
+        for (ResolveInfo ri : apps) {
+            if (ri.activityInfo == null) continue;
+            final String pkg = ri.activityInfo.packageName;
+            if (pkg == null || pkg.equals(getPackageName())) continue;
+            final String name = ri.loadLabel(pm).toString();
+            final boolean isAllowed = allowed.contains(pkg);
+
+            Button row = makeBtn((isAllowed ? "ALLOW  •  " : "BLOCK  •  ") + name,
+                    isAllowed ? CyberStyle.CYAN : CyberStyle.MUTED,
+                    isAllowed ? 0xFF0C2230 : 0xFF0A0E17,
+                    isAllowed ? 0x8800E5FF : 0x44233248);
+            row.setTextSize(13);
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    BlackwallManager.toggleWhitelistApp(WidgetDetailActivity.this, pkg);
+                    WidgetRegistry.refreshWidget(WidgetDetailActivity.this, entry);
+                    rebuildDynamicSection();
+                }
+            });
+            LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, dp(38));
+            rl.bottomMargin = dp(5);
+            listBox.addView(row, rl);
+            if (++shown >= 40) break;
+        }
     }
 
     private void buildSignalControls() {

@@ -34,6 +34,9 @@ public final class MainActivity extends Activity {
     private Button themeCyberCrimsonBtn;
     private Button themeOsMonoBtn;
     private Button themeOsWallBtn;
+    private Button palKiroshiBtn;
+    private Button palJournalBtn;
+    private TextView palStatusTv;
 
     private int dp(float v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }
 
@@ -142,6 +145,42 @@ public final class MainActivity extends Activity {
         checklistHost.setOrientation(LinearLayout.VERTICAL);
         page.addView(checklistHost);
 
+        // --- WIDGET COLOR PALETTE (ANTI-FATIGUE AUTHENTIC CP2077) ---
+        section(page, "WIDGET COLOR PALETTE");
+        LinearLayout palCard = new LinearLayout(this);
+        palCard.setOrientation(LinearLayout.VERTICAL);
+        palCard.setPadding(dp(14), dp(12), dp(14), dp(12));
+        palCard.setBackground(panel(0xFF0C101B, 0x8850949D));
+        page.addView(palCard);
+
+        palStatusTv = text("Active palette: Kiroshi Optic Slate", 13, CyberStyle.CYAN, true);
+        palCard.addView(palStatusTv);
+
+        LinearLayout palRow = new LinearLayout(this);
+        palRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams prLp = new LinearLayout.LayoutParams(-1, dp(46));
+        prLp.topMargin = dp(8);
+        palCard.addView(palRow, prLp);
+
+        palKiroshiBtn = makeBtn("Kiroshi Optic Slate", CyberStyle.CYAN, 0xFF0E1B24, CyberStyle.TEAL_FRAME);
+        palKiroshiBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { onSelectWidgetPalette(CyberStyle.PALETTE_KIROSHI); }
+        });
+        LinearLayout.LayoutParams pkL = new LinearLayout.LayoutParams(0, -1, 1f);
+        pkL.rightMargin = dp(8);
+        palRow.addView(palKiroshiBtn, pkL);
+
+        palJournalBtn = makeBtn("V's Journal Maroon", CyberStyle.RED, 0xFF1B0E12, CyberStyle.MAROON_FRAME);
+        palJournalBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { onSelectWidgetPalette(CyberStyle.PALETTE_JOURNAL); }
+        });
+        palRow.addView(palJournalBtn, new LinearLayout.LayoutParams(0, -1, 1f));
+
+        TextView palNote = text("Calm authentic Cyberpunk 2077 palettes with thin asymmetric chamfered borders — zero harsh neon red/cyan clash.", 12, CyberStyle.MUTED, false);
+        LinearLayout.LayoutParams pnLp = new LinearLayout.LayoutParams(-1, -2);
+        pnLp.topMargin = dp(8);
+        palCard.addView(palNote, pnLp);
+
         // --- PHONE COLORS (SYSTEM THEME) ---
         section(page, "PHONE COLORS (SYSTEM THEME)");
         LinearLayout themeCard = new LinearLayout(this);
@@ -223,8 +262,26 @@ public final class MainActivity extends Activity {
         summaryBanner.setText(placed + " active on home screen  •  " + WidgetRegistry.all().length + " widgets total");
 
         rebuildChecklist();
+        refreshPaletteUi();
         refreshThemeUi();
         rebuildWidgetCards();
+    }
+
+    private void onSelectWidgetPalette(int paletteId) {
+        CyberStyle.setWidgetPalette(this, paletteId);
+        BootAndRefreshReceiver.refreshAllWidgets(this);
+        refreshPaletteUi();
+        summaryBanner.setText("Widget palette switched to "
+                + (paletteId == CyberStyle.PALETTE_JOURNAL ? "V's Journal Maroon" : "Kiroshi Optic Slate") + "!");
+    }
+
+    private void refreshPaletteUi() {
+        if (palStatusTv == null) return;
+        int cur = CyberStyle.getWidgetPalette(this);
+        boolean isJournal = (cur == CyberStyle.PALETTE_JOURNAL);
+        palStatusTv.setText("Active palette: " + (isJournal ? "V's Journal Maroon (#7C2626)" : "Kiroshi Optic Slate (#50949D)"));
+        styleThemeBtn(palKiroshiBtn, !isJournal, CyberStyle.CYAN, 0xFF0E232C);
+        styleThemeBtn(palJournalBtn, isJournal, CyberStyle.RED, 0xFF261015);
     }
 
     private void rebuildChecklist() {

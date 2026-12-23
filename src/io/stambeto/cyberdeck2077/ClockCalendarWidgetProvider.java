@@ -145,21 +145,14 @@ public class ClockCalendarWidgetProvider extends AppWidgetProvider {
         Calendar nowCal = Calendar.getInstance();
         String utcTag = formatUtcOffset(nowCal.getTimeInMillis());
 
-        // 2. MK.II Header: [SYSTEM // TEMPORAL_UPLINK] + CHRONO // BURGAS + hazard + TIME.SYNC // UTC+02
-        Paint hp = new Paint(Paint.ANTI_ALIAS_FLAG);
-        hp.setTypeface(CyberStyle.fontMedium(ctx));
-        hp.setTextSize(13f);
-        hp.setLetterSpacing(0.08f);
-        hp.setColor(0xFF7D90A8);
-        c.drawText("[SYSTEM // TEMPORAL_UPLINK]", 28f, 31f, hp);
-
-        drawMk2Header(ctx, c, W, 58f, 70f,
+        // 2. Clean Kiroshi Header (well inside asymmetric 45° chamfer; dropped crowded top micro-label)
+        drawMk2Header(ctx, c, W, 56f, 70f,
                 "CHRONO // " + CyberStyle.city(ctx),
-                "TIME.SYNC // " + utcTag, CyberStyle.CYAN);
+                "SYNC // " + utcTag, CyberStyle.GREEN);
 
         float bodyTop = 80f;
-        float footY   = H - 19f;
-        float bodyBot = H - 38f;
+        float footY   = H - 28f;
+        float bodyBot = H - 46f;
 
         // 3. Center Tactical Spine Divider (matching Picture 06's glowing Cyan + Crimson tech spine)
         drawCenterSpine(c, 502f, bodyTop + 4f, bodyBot - 4f);
@@ -193,7 +186,7 @@ public class ClockCalendarWidgetProvider extends AppWidgetProvider {
         float badgeY0 = clkBaseY - clkSz * 0.68f;
         RectF badgeRect = new RectF(badgeX0, badgeY0, badgeX0 + 54f, badgeY0 + 30f);
         Paint bgGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
-        bgGlow.setColor(0x6600E5FF);
+        bgGlow.setColor(0x665EF6FF);
         bgGlow.setMaskFilter(new BlurMaskFilter(7f, BlurMaskFilter.Blur.NORMAL));
         c.drawRoundRect(badgeRect, 5f, 5f, bgGlow);
         Paint badgeFill = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -282,7 +275,7 @@ public class ClockCalendarWidgetProvider extends AppWidgetProvider {
 
         Paint mGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
         mGlow.setShader(new LinearGradient(calCx - 110f, 0, calCx + 110f, 0,
-                new int[]{0x0000E5FF, 0xCC00E5FF, 0x0000E5FF},
+                new int[]{0x005EF6FF, 0xCC5EF6FF, 0x005EF6FF},
                 new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
         c.drawRect(calCx - 110f, btnY1 + 5f, calCx + 110f, btnY1 + 7.5f, mGlow);
 
@@ -356,7 +349,7 @@ public class ClockCalendarWidgetProvider extends AppWidgetProvider {
                         cellCx - bw * 0.5f, cellCy - bh * 0.5f,
                         cellCx + bw * 0.5f, cellCy + bh * 0.5f, 7f);
                 Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-                fill.setColor(0x5500E5FF);
+                fill.setColor(0x555EF6FF);
                 c.drawPath(box, fill);
                 CyberStyle.drawGlowPath(c, box, CyberStyle.CYAN, 2.4f, 8f, 195);
                 dayP.setTypeface(CyberStyle.fontBold(ctx));
@@ -379,13 +372,14 @@ public class ClockCalendarWidgetProvider extends AppWidgetProvider {
         fp.setTextSize(13f);
         fp.setLetterSpacing(0.06f);
         fp.setColor(0xFF7D90A8);
-        c.drawText("CHRONO MODULE // TIME_NET_V2.14 // SYNCHRONIZED", 28f, footY, fp);
+        fp.setTypeface(CyberStyle.fontMono(ctx));
+        fp.setTextSize(13.5f);
+        fp.setColor(0xFF6E8899);
+        c.drawText("CHRONO // TIME_NET v2.14", 34f, footY, fp);
 
-        float rightEnd = W - 28f;
-        float hStripeW = 54f;
-        CyberStyle.drawHazardStripes(c, rightEnd - hStripeW, footY - 10f, rightEnd, footY - 1f, CyberStyle.RED, 5.5f);
-        fp.setTextAlign(Paint.Align.RIGHT);
-        c.drawText("TAP TO OPEN CALENDAR & SCHEDULE", rightEnd - hStripeW - 10f, footY, fp);
+        float rightEnd = W - 54f;
+        CyberStyle.drawHazardStripes(c, rightEnd - 52f, footY - 9f, rightEnd, footY - 1.5f,
+                CyberStyle.quietStripeColor(), 5.5f);
 
         return bmp;
     }
@@ -406,28 +400,31 @@ public class ClockCalendarWidgetProvider extends AppWidgetProvider {
         hp.setTypeface(CyberStyle.fontBold(ctx));
         hp.setLetterSpacing(0.06f);
 
-        float rightCursor = w - 28f;
+        float rightCursor = w - 34f;
         float midY = baselineY - 8f;
 
         hp.setTextAlign(Paint.Align.RIGHT);
-        hp.setTextSize(21f);
-        drawNeonText(c, statusText, rightCursor, baselineY, hp, statusCol, statusCol, 9f, 4f, 105, 135);
+        hp.setTypeface(CyberStyle.fontMono(ctx));
+        hp.setTextSize(18f);
+        hp.setColor(statusCol);
+        c.drawText(statusText, rightCursor, baselineY, hp);
         rightCursor -= hp.measureText(statusText) + 12f;
 
-        CyberStyle.drawGlowDot(c, rightCursor - 5.5f, midY, 5.5f, statusCol, 11f);
-        rightCursor -= 24f;
+        CyberStyle.drawGlowDot(c, rightCursor - 5f, midY, 4.8f, statusCol, 10f);
+        rightCursor -= 22f;
 
-        float stripeW = 96f;
-        CyberStyle.drawHazardStripes(c, rightCursor - stripeW, midY - 6f, rightCursor, midY + 6f, CyberStyle.RED, 8f);
+        float stripeW = 84f;
+        CyberStyle.drawHazardStripes(c, rightCursor - stripeW, midY - 5f, rightCursor, midY + 5f, CyberStyle.quietStripeColor(), 7.5f);
         rightCursor -= (stripeW + 16f);
 
+        hp.setTypeface(CyberStyle.fontBold(ctx));
         hp.setTextAlign(Paint.Align.LEFT);
-        hp.setTextSize(25f);
-        drawNeonText(c, title, 28f, baselineY, hp, CyberStyle.CYAN, CyberStyle.CYAN, 11f, 5f, 130, 165);
+        hp.setTextSize(26f);
+        drawNeonText(c, title, 48f, baselineY, hp, CyberStyle.CYAN, CyberStyle.CYAN, 11f, 5f, 130, 165);
 
         Paint div = new Paint();
-        div.setColor(0x6600E5FF);
-        c.drawRect(26f, dividerY, w - 26f, dividerY + 1.8f, div);
+        div.setColor(0x5550949D);
+        c.drawRect(32f, dividerY, w - 32f, dividerY + 1.6f, div);
     }
 
     private static void drawCenterSpine(Canvas c, float cx, float y0, float y1) {
@@ -460,7 +457,7 @@ public class ClockCalendarWidgetProvider extends AppWidgetProvider {
         c.drawRoundRect(tray, 2.5f, 2.5f, bg);
         bg.setStyle(Paint.Style.STROKE);
         bg.setStrokeWidth(1.3f);
-        bg.setColor(0x7700E5FF);
+        bg.setColor(0x775EF6FF);
         c.drawRoundRect(tray, 2.5f, 2.5f, bg);
 
         float pad = 3.5f;
@@ -470,7 +467,7 @@ public class ClockCalendarWidgetProvider extends AppWidgetProvider {
         float slant = (h - pad * 2f) * 0.28f;
 
         Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
-        glow.setColor(0x6600E5FF);
+        glow.setColor(0x665EF6FF);
         glow.setMaskFilter(new BlurMaskFilter(5f, BlurMaskFilter.Blur.NORMAL));
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -495,9 +492,9 @@ public class ClockCalendarWidgetProvider extends AppWidgetProvider {
     private static void drawMonthArrowMk2(Canvas c, float x0, float y0, float x1, float y1, boolean left) {
         Path box = CyberStyle.chamferPath(x0, y0, x1, y1, 7f);
         Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
-        bg.setColor(0x3300E5FF);
+        bg.setColor(0x335EF6FF);
         c.drawPath(box, bg);
-        CyberStyle.drawGlowPath(c, box, 0xCC00E5FF, 1.8f, 4f, 130);
+        CyberStyle.drawGlowPath(c, box, 0xCC5EF6FF, 1.8f, 4f, 130);
 
         float cx = (x0 + x1) * 0.5f;
         float cy = (y0 + y1) * 0.5f;

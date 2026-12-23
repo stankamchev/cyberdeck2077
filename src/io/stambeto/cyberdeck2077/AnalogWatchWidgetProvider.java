@@ -15,6 +15,7 @@ import android.graphics.Path;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.os.Bundle;
 import android.provider.AlarmClock;
 import android.text.format.DateFormat;
 import android.widget.RemoteViews;
@@ -28,6 +29,10 @@ public final class AnalogWatchWidgetProvider extends AppWidgetProvider {
 
     @Override public void onUpdate(Context ctx, AppWidgetManager mgr, int[] ids) {
         updateAll(ctx, mgr, ids);
+    }
+
+    @Override public void onAppWidgetOptionsChanged(Context ctx, AppWidgetManager mgr, int id, Bundle newOptions) {
+        updateAll(ctx, mgr, new int[]{id});
     }
 
     @Override public void onReceive(Context ctx, Intent intent) {
@@ -44,9 +49,12 @@ public final class AnalogWatchWidgetProvider extends AppWidgetProvider {
 
     static void updateAll(Context ctx, AppWidgetManager mgr, int[] ids) {
         if (ids == null || ids.length == 0) return;
-        Bitmap bmp = render(ctx);
         PendingIntent openClock = clockIntent(ctx);
         for (int id : ids) {
+            float[] dp = CyberStyle.resolveWidgetDp(ctx, mgr.getAppWidgetOptions(id), 170f, 175f);
+            int W = 540;
+            int H = Math.max(480, Math.min(720, Math.round(W * (dp[1] / Math.max(100f, dp[0])))));
+            Bitmap bmp = render(ctx, W, H);
             RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.widget_analog_watch);
             rv.setImageViewBitmap(R.id.img_analog_watch, bmp);
             rv.setOnClickPendingIntent(R.id.root_analog_watch, openClock);
@@ -67,15 +75,18 @@ public final class AnalogWatchWidgetProvider extends AppWidgetProvider {
     }
 
     static Bitmap render(Context ctx) {
-        int W = 540, H = 540;
+        return render(ctx, 540, 540);
+    }
+
+    static Bitmap render(Context ctx, int W, int H) {
         Bitmap bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(bmp);
 
         // Outer signature Cyberdeck HUD frame
-        CyberStyle.drawHudPanel(c, W, H, 8f, 24f, 4.5f);
+        CyberStyle.drawHudPanel(c, W, H, 6f, 20f, 4.5f);
 
-        // Unified header
-        CyberStyle.drawWidgetHeaderAt(ctx, c, W, 50f, 64f, 24f,
+        // Unified glowing Cyan header
+        CyberStyle.drawWidgetHeaderAt(ctx, c, W, 52f, 66f, 26f,
                 "CHRONO // T-77",
                 true, CyberStyle.RED,
                 true, CyberStyle.CYAN,
@@ -89,18 +100,23 @@ public final class AnalogWatchWidgetProvider extends AppWidgetProvider {
         int second = cal.get(Calendar.SECOND);
         boolean is24h = DateFormat.is24HourFormat(ctx);
 
+        float barH = 66f;
+        float barY1 = H - 24f;
+        float barY0 = barY1 - barH;
+        float dialTop = 76f;
+        float dialBot = barY0 - 14f;
         float cx = W * 0.5f;
-        float cy = 250f;
-        float rOuter = 166f;
-        float rInner = 132f;
+        float cy = (dialTop + dialBot) * 0.5f;
+        float rOuter = Math.min(176f, Math.min((W - 76f) * 0.48f, (dialBot - dialTop) * 0.46f));
+        float rInner = rOuter * 0.795f;
 
         // Ambient soft cyan/crimson dual rim bloom behind the watch bezel
         Paint amb = new Paint(Paint.ANTI_ALIAS_FLAG);
         amb.setShader(new RadialGradient(cx - 52f, cy - 52f, rOuter + 28f,
-                new int[]{0x4000E5FF, 0x0000E5FF}, new float[]{0f, 1f}, Shader.TileMode.CLAMP));
+                new int[]{0x405EF6FF, 0x005EF6FF}, new float[]{0f, 1f}, Shader.TileMode.CLAMP));
         c.drawCircle(cx, cy, rOuter + 24f, amb);
         amb.setShader(new RadialGradient(cx + 58f, cy + 54f, rOuter + 22f,
-                new int[]{0x38FF2D55, 0x00FF2D55}, new float[]{0f, 1f}, Shader.TileMode.CLAMP));
+                new int[]{0x38EC6458, 0x00EC6458}, new float[]{0f, 1f}, Shader.TileMode.CLAMP));
         c.drawCircle(cx, cy, rOuter + 24f, amb);
 
         // --- 12-SEGMENT FACETED METALLIC BEZEL ---
@@ -117,7 +133,7 @@ public final class AnalogWatchWidgetProvider extends AppWidgetProvider {
         Paint grid = new Paint(Paint.ANTI_ALIAS_FLAG);
         grid.setStyle(Paint.Style.STROKE);
         grid.setStrokeWidth(1.2f);
-        grid.setColor(0x2800E5FF);
+        grid.setColor(0x285EF6FF);
         c.drawCircle(cx, cy, rInner - 18f, grid);
         c.drawCircle(cx, cy, rInner - 52f, grid);
         grid.setColor(0x18FFFFFF);
@@ -128,7 +144,7 @@ public final class AnalogWatchWidgetProvider extends AppWidgetProvider {
         Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
         rim.setStyle(Paint.Style.STROKE);
         rim.setStrokeWidth(2.4f);
-        rim.setColor(0xAA00E5FF);
+        rim.setColor(0xAA5EF6FF);
         c.drawCircle(cx, cy, rInner - 2f, rim);
 
         // --- 60 PRECISION TICK MARKS ---
@@ -181,10 +197,10 @@ public final class AnalogWatchWidgetProvider extends AppWidgetProvider {
         float dwY0 = cy - 14f;
         float dwY1 = cy + 14f;
         CyberStyle.drawGlassCard(c, dwX0, dwY0, dwX1, dwY1, 4f,
-                0xE6060C17, 0xE6040810, 0xAAFF2D55, 1.6f, false, 0);
+                0xE6060C17, 0xE6040810, 0xAAEC6458, 1.6f, false, 0);
         // Crimson tag fill on left half of date window
         Paint dwTag = new Paint(Paint.ANTI_ALIAS_FLAG);
-        dwTag.setColor(0x38FF2D55);
+        dwTag.setColor(0x38EC6458);
         c.drawRect(dwX0 + 2f, dwY0 + 2f, dwX0 + 34f, dwY1 - 2f, dwTag);
 
         Paint dp = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -199,7 +215,7 @@ public final class AnalogWatchWidgetProvider extends AppWidgetProvider {
         // Subtle curved dial engraving label at bottom
         micro.setTextSize(13f);
         micro.setLetterSpacing(0.14f);
-        micro.setColor(0x8800E5FF);
+        micro.setColor(0x885EF6FF);
         c.drawText("KIROSHI // 2077", cx, cy + 58f, micro);
 
         // --- GLOWING TACTICAL HANDS ---
@@ -231,10 +247,10 @@ public final class AnalogWatchWidgetProvider extends AppWidgetProvider {
         c.drawCircle(cx, cy, 12.5f, hubRing);
         CyberStyle.drawGlowDot(c, cx, cy, 5.2f, CyberStyle.RED, 11f);
 
-        // --- BOTTOM DIGITAL TELEMETRY STRIP (y = 434 .. 500) ---
-        float barX0 = 28f, barY0 = 434f, barX1 = W - 28f, barY1 = 500f;
+        // --- BOTTOM DIGITAL TELEMETRY STRIP ---
+        float barX0 = 28f, barX1 = W - 28f;
         CyberStyle.drawGlassCard(c, barX0, barY0, barX1, barY1, 10f,
-                0xE60B1526, 0xE6050912, 0x8800E5FF, 1.8f, false, 0);
+                0xE60B1526, 0xE6050912, 0x885EF6FF, 1.8f, false, 0);
 
         // Digital Time (Left)
         String digTime;
@@ -253,7 +269,7 @@ public final class AnalogWatchWidgetProvider extends AppWidgetProvider {
         tp.setLetterSpacing(0.04f);
         // Subtle glow behind digital time
         Paint tGlow = new Paint(tp);
-        tGlow.setColor(0x6600E5FF);
+        tGlow.setColor(0x665EF6FF);
         tGlow.setMaskFilter(new BlurMaskFilter(6f, BlurMaskFilter.Blur.NORMAL));
         c.drawText(digTime, barX0 + 18f, barY0 + 47f, tGlow);
         tp.setColor(CyberStyle.CYAN);
@@ -334,7 +350,7 @@ public final class AnalogWatchWidgetProvider extends AppWidgetProvider {
             c.drawPath(seg, facetPaint);
 
             // Facet bevel seam highlight
-            seamPaint.setColor(lightDot > 0.15 ? 0x8800E5FF : (lightDot < -0.35 ? 0x66FF2D55 : 0x55425A7C));
+            seamPaint.setColor(lightDot > 0.15 ? 0x885EF6FF : (lightDot < -0.35 ? 0x66EC6458 : 0x55425A7C));
             c.drawPath(seg, seamPaint);
 
             // Tech notch accent on outer facet midpoint
@@ -344,13 +360,13 @@ public final class AnalogWatchWidgetProvider extends AppWidgetProvider {
             float ty = cy + (float) Math.sin(mid) * (rOut - 9f);
             Paint notch = new Paint(Paint.ANTI_ALIAS_FLAG);
             notch.setStrokeWidth(2.6f);
-            notch.setColor((i % 3 == 0) ? CyberStyle.RED : 0x8800E5FF);
+            notch.setColor((i % 3 == 0) ? CyberStyle.RED : 0x885EF6FF);
             c.drawLine(mx, my, tx, ty, notch);
         }
         outerPoly.close();
 
         // Outer neon edge rim
-        CyberStyle.drawGlowPath(c, outerPoly, 0xAA00E5FF, 2.2f, 6f, 110);
+        CyberStyle.drawGlowPath(c, outerPoly, 0xAA5EF6FF, 2.2f, 6f, 110);
 
         // Tactical glowing arc highlights on bezel perimeter
         RectF arcRect = new RectF(cx - (rOut - 4f), cy - (rOut - 4f), cx + (rOut - 4f), cy + (rOut - 4f));

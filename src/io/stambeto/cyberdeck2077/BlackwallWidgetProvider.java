@@ -31,6 +31,9 @@ public final class BlackwallWidgetProvider extends AppWidgetProvider {
     static final String ACTION_TILE_DNS      = "io.stambeto.cyberdeck2077.BW_DNS";
     static final String ACTION_TILE_SYNC     = "io.stambeto.cyberdeck2077.BW_SYNC";
     static final String ACTION_TILE_VPN      = "io.stambeto.cyberdeck2077.BW_VPN";
+    static final String ACTION_TILE_STEALTH  = "io.stambeto.cyberdeck2077.BW_STEALTH";
+    static final String ACTION_TILE_VAULT    = "io.stambeto.cyberdeck2077.BW_VAULT";
+    static final String ACTION_TILE_FIREWALL = "io.stambeto.cyberdeck2077.BW_FIREWALL";
 
     private static final int COL_SAFE = 0xFF1DED83;
     private static final int COL_WARN = 0xFFF5A623;
@@ -60,18 +63,18 @@ public final class BlackwallWidgetProvider extends AppWidgetProvider {
             BlackwallManager.toggleEngage(ctx);
             updateAll(ctx, mgr, ids);
             refreshLinkedWidgets(ctx, mgr);
-        } else if (ACTION_TILE_LOC.equals(action)) {
-            BlackwallManager.toggleLocation(ctx);
+        } else if (ACTION_TILE_STEALTH.equals(action) || ACTION_TILE_LOC.equals(action)) {
+            BlackwallManager.toggleStealth(ctx);
             updateAll(ctx, mgr, ids);
             refreshLinkedWidgets(ctx, mgr);
         } else if (ACTION_TILE_DNS.equals(action)) {
             BlackwallManager.toggleDnsShield(ctx);
             updateAll(ctx, mgr, ids);
-        } else if (ACTION_TILE_SYNC.equals(action)) {
-            BlackwallManager.toggleBgSync(ctx);
+        } else if (ACTION_TILE_VAULT.equals(action) || ACTION_TILE_SYNC.equals(action)) {
+            BlackwallManager.toggleVaultLock(ctx);
             updateAll(ctx, mgr, ids);
-        } else if (ACTION_TILE_VPN.equals(action)) {
-            BlackwallManager.toggleVpnKillSwitch(ctx);
+        } else if (ACTION_TILE_FIREWALL.equals(action) || ACTION_TILE_VPN.equals(action)) {
+            BlackwallManager.toggleFirewall(ctx);
             updateAll(ctx, mgr, ids);
         } else if ("io.stambeto.cyberdeck2077.REFRESH_ALL".equals(action)
                 || LocationManager.MODE_CHANGED_ACTION.equals(action)) {
@@ -128,28 +131,34 @@ public final class BlackwallWidgetProvider extends AppWidgetProvider {
         RemoteViews rv = new RemoteViews(ctx.getPackageName(), layoutId);
         rv.setImageViewBitmap(R.id.img_blackwall_bg, bmp);
 
+        Intent openAudit = new Intent(ctx, WidgetDetailActivity.class)
+                .putExtra(WidgetDetailActivity.EXTRA_WIDGET_ID, "blackwall")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent piAudit = PendingIntent.getActivity(ctx, 1605, openAudit,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
         PendingIntent piEngage = PendingIntent.getBroadcast(ctx, 1600,
                 new Intent(ctx, BlackwallWidgetProvider.class).setAction(ACTION_TOGGLE_ENGAGE),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        PendingIntent piLoc = PendingIntent.getBroadcast(ctx, 1601,
-                new Intent(ctx, BlackwallWidgetProvider.class).setAction(ACTION_TILE_LOC),
+        PendingIntent piStealth = PendingIntent.getBroadcast(ctx, 1601,
+                new Intent(ctx, BlackwallWidgetProvider.class).setAction(ACTION_TILE_STEALTH),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         PendingIntent piDns = PendingIntent.getBroadcast(ctx, 1602,
                 new Intent(ctx, BlackwallWidgetProvider.class).setAction(ACTION_TILE_DNS),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        PendingIntent piSync = PendingIntent.getBroadcast(ctx, 1603,
-                new Intent(ctx, BlackwallWidgetProvider.class).setAction(ACTION_TILE_SYNC),
+        PendingIntent piVault = PendingIntent.getBroadcast(ctx, 1603,
+                new Intent(ctx, BlackwallWidgetProvider.class).setAction(ACTION_TILE_VAULT),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        PendingIntent piVpn = PendingIntent.getBroadcast(ctx, 1604,
-                new Intent(ctx, BlackwallWidgetProvider.class).setAction(ACTION_TILE_VPN),
+        PendingIntent piFw = PendingIntent.getBroadcast(ctx, 1604,
+                new Intent(ctx, BlackwallWidgetProvider.class).setAction(ACTION_TILE_FIREWALL),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
-        rv.setOnClickPendingIntent(R.id.bw_zone_hero, piEngage);
+        rv.setOnClickPendingIntent(R.id.bw_zone_hero, piAudit);
         rv.setOnClickPendingIntent(R.id.bw_btn_engage, piEngage);
-        rv.setOnClickPendingIntent(R.id.bw_tile_loc, piLoc);
+        rv.setOnClickPendingIntent(R.id.bw_tile_loc, piStealth);
         rv.setOnClickPendingIntent(R.id.bw_tile_dns, piDns);
-        rv.setOnClickPendingIntent(R.id.bw_tile_sync, piSync);
-        rv.setOnClickPendingIntent(R.id.bw_tile_vpn, piVpn);
+        rv.setOnClickPendingIntent(R.id.bw_tile_sync, piVault);
+        rv.setOnClickPendingIntent(R.id.bw_tile_vpn, piFw);
 
         mgr.updateAppWidget(appWidgetId, rv);
     }
@@ -210,13 +219,13 @@ public final class BlackwallWidgetProvider extends AppWidgetProvider {
         float tileW = (W - padX * 2f - gap * 3f) / 4f;
 
         drawModuleTileCompact(ctx, c, padX, tileY0, tileW, tileH,
-                0, "LOCATION", st.locationOn, false);
+                0, "STEALTH", st.stealthActive, !st.stealthActive, "SAFE", "LEAK");
         drawModuleTileCompact(ctx, c, padX + (tileW + gap), tileY0, tileW, tileH,
-                1, "DNS SHIELD", st.dnsShieldOn, true);
+                1, "DNS ICE", st.dnsFiltering, false, "ON", "OFF");
         drawModuleTileCompact(ctx, c, padX + (tileW + gap) * 2f, tileY0, tileW, tileH,
-                2, "BG SYNC", st.bgSyncOn, false);
+                2, "VAULT", st.vaultHardened, !st.vaultHardened, "SAFE", "OPEN");
         drawModuleTileCompact(ctx, c, padX + (tileW + gap) * 3f, tileY0, tileW, tileH,
-                3, st.externalVpnOn ? "VPN" : "NET KILL", st.vpnProtected(), true);
+                3, st.externalVpnOn ? "VPN" : "FIREWALL", st.vpnProtected(), false, "ON", "OFF");
 
         return bmp;
     }
@@ -304,39 +313,35 @@ public final class BlackwallWidgetProvider extends AppWidgetProvider {
     private static void drawMk2Header(Context ctx, Canvas c, int W,
                                       float tagY, float baselineY, float dividerY,
                                       String statusText, int statusCol, boolean compact) {
-        Paint hp = new Paint(Paint.ANTI_ALIAS_FLAG);
-        hp.setTypeface(CyberStyle.fontMedium(ctx));
-        hp.setTextSize(compact ? 12.5f : 13.5f);
-        hp.setLetterSpacing(0.08f);
-        hp.setColor(0xFF7D90A8);
-        c.drawText("[SEC // PRIVACY_FIREWALL]", 28f, tagY, hp);
-
-        float rightCursor = W - 28f;
+        float rightCursor = W - 34f;
         float midY = baselineY - 8f;
+
+        Paint hp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        hp.setTypeface(CyberStyle.fontMono(ctx));
+        hp.setLetterSpacing(0.04f);
+        hp.setTextAlign(Paint.Align.RIGHT);
+        hp.setTextSize(compact ? 17f : 18f);
+        hp.setColor(statusCol);
+        c.drawText(statusText, rightCursor, baselineY, hp);
+        rightCursor -= hp.measureText(statusText) + 12f;
+
+        CyberStyle.drawGlowDot(c, rightCursor - 5f, midY, 4.8f, statusCol, 10f);
+        rightCursor -= 22f;
+
+        float stripeW = compact ? 70f : 84f;
+        CyberStyle.drawHazardStripes(c, rightCursor - stripeW, midY - 5f, rightCursor, midY + 5f,
+                CyberStyle.quietStripeColor(), 7.5f);
 
         hp.setTypeface(CyberStyle.fontBold(ctx));
         hp.setLetterSpacing(0.06f);
-        hp.setTextAlign(Paint.Align.RIGHT);
-        hp.setTextSize(compact ? 19f : 20f);
-        CyberStyle.drawNeonText(c, statusText, rightCursor, baselineY, hp,
-                statusCol, statusCol, 9f, 4f, 105, 140);
-        rightCursor -= hp.measureText(statusText) + 12f;
-
-        CyberStyle.drawGlowDot(c, rightCursor - 5.5f, midY, 5.5f, statusCol, 11f);
-        rightCursor -= 24f;
-
-        float stripeW = compact ? 74f : 92f;
-        CyberStyle.drawHazardStripes(c, rightCursor - stripeW, midY - 6f, rightCursor, midY + 6f,
-                CyberStyle.RED, 8f);
-
         hp.setTextAlign(Paint.Align.LEFT);
         hp.setTextSize(compact ? 24f : 26f);
-        CyberStyle.drawNeonText(c, "BLACKWALL // PRIVACY", 28f, baselineY, hp,
+        CyberStyle.drawNeonText(c, "BLACKWALL // SECURITY", 48f, baselineY, hp,
                 CyberStyle.CYAN, CyberStyle.CYAN, 11f, 5f, 130, 165);
 
         Paint div = new Paint();
-        div.setColor(0x6600E5FF);
-        c.drawRect(26f, dividerY, W - 26f, dividerY + 1.8f, div);
+        div.setColor(0x5550949D);
+        c.drawRect(32f, dividerY, W - 32f, dividerY + 1.6f, div);
     }
 
     private static void drawHeroSection(Context ctx, Canvas c, int W, float y0, float h,
@@ -391,7 +396,7 @@ public final class BlackwallWidgetProvider extends AppWidgetProvider {
         float barX = W - 32f - barW;
         float barY = cy + (tall ? 24f : 20f);
         float barH = tall ? 20f : 17f;
-        int exposureSegs = tier == 0 ? 4 : (tier == 1 ? 8 : 12);
+        int exposureSegs = Math.max(2, Math.min(12, st.auditRisks * 2));
         drawExposureBar(c, barX, barY, barW, barH, 12, exposureSegs);
 
         float lblY = barY + barH + (tall ? 20f : 17f);
@@ -422,27 +427,32 @@ public final class BlackwallWidgetProvider extends AppWidgetProvider {
     private static void drawFourFullTiles(Context ctx, Canvas c, float padX, float y0,
                                           float tileW, float tileH, float gap,
                                           BlackwallManager.State st, boolean tall) {
+        String stealthSub = st.stealthActive ? "// RADIOS CUT"
+                : (st.locationOn ? "// GPS LIVE" : "// SCAN LEAK");
         drawModuleTileFull(ctx, c, padX, y0, tileW, tileH,
-                0, "LOCATION", st.locationOn ? "// GPS ON" : "// GPS",
-                st.locationOn, false, tall);
+                0, "STEALTH", stealthSub,
+                st.stealthActive, !st.stealthActive, "SAFE", "LEAK", tall);
 
-        String dnsSub = st.dnsShieldOn
+        String dnsSub = st.dnsFiltering
                 ? ("// " + BlackwallManager.dnsProviderLabel(st.dnsHost))
-                : "// DNS OFF";
+                : (st.dnsShieldOn ? "// NO FILTER" : "// DNS OFF");
         drawModuleTileFull(ctx, c, padX + (tileW + gap), y0, tileW, tileH,
-                1, "DNS SHIELD", dnsSub,
-                st.dnsShieldOn, true, tall);
+                1, "DNS ICE", dnsSub,
+                st.dnsFiltering, false, "ON", "OFF", tall);
 
+        String vaultSub = st.vaultHardened ? "// HARDENED"
+                : (!st.lockNotifsHidden ? "// 2FA OPEN" : ("// " + BlackwallManager.formatTimeout(st.screenTimeoutSec).toUpperCase(Locale.US)));
         drawModuleTileFull(ctx, c, padX + (tileW + gap) * 2f, y0, tileW, tileH,
-                2, "BG SYNC", st.bgSyncOn ? "// CLOUD ON" : "// CLOUD",
-                st.bgSyncOn, false, tall);
+                2, "VAULT LOCK", vaultSub,
+                st.vaultHardened, !st.vaultHardened, "SAFE", "OPEN", tall);
 
-        String vpnTitle = st.externalVpnOn ? "VPN" : "NET KILL";
-        String vpnSub = st.localKillSwitchOn ? "// AIRGAP"
+        String fwTitle = st.externalVpnOn ? "VPN" : "FIREWALL";
+        String fwSub = st.localFirewallOn
+                ? (st.firewallMode == BlackwallManager.FW_MODE_AIRGAP ? "// AIRGAP" : "// " + st.whitelistCount + " APPS")
                 : (st.externalVpnOn ? "// ENCRYPT" : "// OPEN");
         drawModuleTileFull(ctx, c, padX + (tileW + gap) * 3f, y0, tileW, tileH,
-                3, vpnTitle, vpnSub,
-                st.vpnProtected(), true, tall);
+                3, fwTitle, fwSub,
+                st.vpnProtected(), false, "ON", "OFF", tall);
     }
 
     private static void drawBottomActionRow(Context ctx, Canvas c, int W, float y0, float h,
@@ -561,27 +571,23 @@ public final class BlackwallWidgetProvider extends AppWidgetProvider {
     private static void drawFooter(Context ctx, Canvas c, int W, float footerY,
                                    BlackwallManager.State st, float textSize) {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setTypeface(CyberStyle.fontMedium(ctx));
-        p.setTextSize(textSize);
-        p.setLetterSpacing(0.07f);
-        p.setColor(0xFF7D90A8);
-        String secStatus = st.exposureTier() == 0 ? "SECURE" : (st.exposureTier() == 1 ? "ELEVATED" : "EXPOSED");
-        c.drawText("CYBERDECK ICE // BLACKWALL_NET // " + secStatus, 28f, footerY, p);
+        p.setTypeface(CyberStyle.fontMono(ctx));
+        p.setTextSize(Math.max(13f, textSize - 2.5f));
+        p.setLetterSpacing(0.03f);
+        p.setColor(0xFF6E8899);
+        String secStatus = st.auditRisks == 0 ? "ALL 6 SAFE" : (st.auditRisks + " RISK" + (st.auditRisks == 1 ? "" : "S") + " // TAP SHIELD");
+        c.drawText("AUDIT // " + secStatus, 34f, footerY - 6f, p);
 
-        CyberStyle.drawHazardStripes(c, W - 106f, footerY - 11f, W - 28f, footerY - 1f, CyberStyle.RED, 6.5f);
-        p.setTextAlign(Paint.Align.RIGHT);
-        p.setColor(0xFF9EB0C8);
-        c.drawText(st.engaged ? "TAP TO DISENGAGE DEFENSIVE MATRIX" : "TAP TO ENGAGE DEFENSIVE MATRIX",
-                W - 118f, footerY, p);
-        p.setTextAlign(Paint.Align.LEFT);
+        CyberStyle.drawHazardStripes(c, W - 116f, footerY - 15f, W - 52f, footerY - 7f, CyberStyle.quietStripeColor(), 6.5f);
     }
 
     /** Compact MK.II toggle card: Chamfered Icon Bay + Neon Title + Glowing Capsule Switch. */
     private static void drawModuleTileCompact(Context ctx, Canvas c, float x0, float y0, float w, float h,
                                               int iconKind, String title,
-                                              boolean isOn, boolean onIsProtective) {
-        boolean glowCyan = isOn && onIsProtective;
-        boolean glowRed  = isOn && !onIsProtective;
+                                              boolean shielded, boolean warnRed,
+                                              String onLabel, String offLabel) {
+        boolean glowCyan = shielded;
+        boolean glowRed  = !shielded && warnRed;
         int accentCol = glowCyan ? CyberStyle.CYAN : (glowRed ? CyberStyle.RED : 0xFF6B7F99);
 
         drawMk2ModuleCardShell(c, x0, y0, x0 + w, y0 + h, 12f, glowCyan, glowRed);
@@ -615,15 +621,16 @@ public final class BlackwallWidgetProvider extends AppWidgetProvider {
         float pillW = Math.min(136f, w - 34f);
         float pillH = Math.min(42f, h * 0.22f);
         drawTogglePillMk2(ctx, c, cx - pillW * 0.5f, y0 + h * 0.80f - pillH * 0.5f,
-                pillW, pillH, isOn, onIsProtective);
+                pillW, pillH, shielded, glowRed, onLabel, offLabel);
     }
 
     /** Medium / Tall MK.II toggle card: Chamfered Icon Bay + Neon Title + Subtitle + Glowing Capsule Switch. */
     private static void drawModuleTileFull(Context ctx, Canvas c, float x0, float y0, float w, float h,
                                            int iconKind, String title, String sub,
-                                           boolean isOn, boolean onIsProtective, boolean tall) {
-        boolean glowCyan = isOn && onIsProtective;
-        boolean glowRed  = isOn && !onIsProtective;
+                                           boolean shielded, boolean warnRed,
+                                           String onLabel, String offLabel, boolean tall) {
+        boolean glowCyan = shielded;
+        boolean glowRed  = !shielded && warnRed;
         int accentCol = glowCyan ? CyberStyle.CYAN : (glowRed ? CyberStyle.RED : 0xFF6B7F99);
 
         drawMk2ModuleCardShell(c, x0, y0, x0 + w, y0 + h, 14f, glowCyan, glowRed);
@@ -662,14 +669,14 @@ public final class BlackwallWidgetProvider extends AppWidgetProvider {
 
         if (tall) {
             Paint accentLine = new Paint(Paint.ANTI_ALIAS_FLAG);
-            accentLine.setColor(glowCyan ? 0x8800E5FF : (glowRed ? 0x88FF2D55 : 0x44233248));
+            accentLine.setColor(glowCyan ? 0x885EF6FF : (glowRed ? 0x88EC6458 : 0x44233248));
             c.drawRect(cx - 44f, y0 + h * 0.70f, cx + 44f, y0 + h * 0.70f + 2.5f, accentLine);
         }
 
         float pillW = tall ? 148f : 132f;
         float pillH = tall ? 46f : 40f;
         drawTogglePillMk2(ctx, c, cx - pillW * 0.5f, y0 + h * 0.82f - pillH * 0.5f,
-                pillW, pillH, isOn, onIsProtective);
+                pillW, pillH, shielded, glowRed, onLabel, offLabel);
     }
 
     /** MK.II armored card shell matching Picture 07/09: electric cyan bloom + vertical side rails when active. */
@@ -725,7 +732,7 @@ public final class BlackwallWidgetProvider extends AppWidgetProvider {
         Paint tk = new Paint(Paint.ANTI_ALIAS_FLAG);
         tk.setStyle(Paint.Style.STROKE);
         tk.setStrokeWidth(1.5f);
-        tk.setColor(glowCyan ? 0xAA00E5FF : (glowRed ? 0xAAFF2D55 : 0x55526E8C));
+        tk.setColor(glowCyan ? 0xAA5EF6FF : (glowRed ? 0xAAEC6458 : 0x55526E8C));
         c.drawLine(x0 + pad, y0 + pad + bl, x0 + pad, y0 + pad, tk);
         c.drawLine(x0 + pad, y0 + pad, x0 + pad + bl, y0 + pad, tk);
         c.drawLine(x1 - pad - bl, y1 - pad, x1 - pad, y1 - pad, tk);
@@ -754,14 +761,14 @@ public final class BlackwallWidgetProvider extends AppWidgetProvider {
 
     /** MK.II glowing capsule toggle switch (Picture 07/09). */
     private static void drawTogglePillMk2(Context ctx, Canvas c, float x0, float y0, float w, float h,
-                                          boolean isOn, boolean onIsProtective) {
+                                          boolean shielded, boolean exposedRed,
+                                          String onLabel, String offLabel) {
         RectF pill = new RectF(x0, y0, x0 + w, y0 + h);
         float r = h * 0.5f;
         float cy = y0 + r;
-        int activeCol = onIsProtective ? CyberStyle.CYAN : CyberStyle.RED;
 
-        if (isOn) {
-            // Luminous outer halo around active capsule
+        if (shielded || exposedRed) {
+            int activeCol = shielded ? CyberStyle.CYAN : CyberStyle.RED;
             Paint halo = new Paint(Paint.ANTI_ALIAS_FLAG);
             halo.setColor((activeCol & 0x00FFFFFF) | 0x88000000);
             halo.setMaskFilter(new BlurMaskFilter(9f, BlurMaskFilter.Blur.NORMAL));
@@ -769,12 +776,11 @@ public final class BlackwallWidgetProvider extends AppWidgetProvider {
 
             Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
             fill.setShader(new LinearGradient(x0, y0, x0 + w, y0,
-                    onIsProtective ? 0xFF00D6F5 : 0xFFE62248,
-                    onIsProtective ? 0xFF5CF2FF : 0xFFFF5C7A,
+                    shielded ? 0xFF00D6F5 : 0xFFE62248,
+                    shielded ? 0xFF5CF2FF : 0xFFFF5C7A,
                     Shader.TileMode.CLAMP));
             c.drawRoundRect(pill, r, r, fill);
 
-            // Crisp dark obsidian capsule knob on right
             float knobR = h * 0.34f;
             float knobX = x0 + w - r;
             Paint knob = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -783,15 +789,15 @@ public final class BlackwallWidgetProvider extends AppWidgetProvider {
             Paint knobRing = new Paint(Paint.ANTI_ALIAS_FLAG);
             knobRing.setStyle(Paint.Style.STROKE);
             knobRing.setStrokeWidth(1.8f);
-            knobRing.setColor(onIsProtective ? 0xAA80F8FF : 0xAAFF99AC);
+            knobRing.setColor(shielded ? 0xAA80F8FF : 0xAAFF99AC);
             c.drawCircle(knobX, cy, knobR * 0.72f, knobRing);
 
             Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
             tp.setTypeface(CyberStyle.fontBold(ctx));
-            tp.setTextSize(h * 0.50f);
+            tp.setTextSize(h * 0.45f);
             tp.setTextAlign(Paint.Align.CENTER);
-            tp.setColor(onIsProtective ? 0xFF04141F : 0xFFFFFFFF);
-            c.drawText("ON", x0 + w * 0.36f, cy + h * 0.18f, tp);
+            tp.setColor(shielded ? 0xFF04141F : 0xFFFFFFFF);
+            c.drawText(shielded ? onLabel : offLabel, x0 + w * 0.36f, cy + h * 0.17f, tp);
         } else {
             Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
             fill.setColor(0xDD070D18);
@@ -811,10 +817,10 @@ public final class BlackwallWidgetProvider extends AppWidgetProvider {
 
             Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
             tp.setTypeface(CyberStyle.fontBold(ctx));
-            tp.setTextSize(h * 0.48f);
+            tp.setTextSize(h * 0.46f);
             tp.setTextAlign(Paint.Align.CENTER);
             tp.setColor(CyberStyle.MUTED);
-            c.drawText("OFF", x0 + w * 0.64f, cy + h * 0.17f, tp);
+            c.drawText(offLabel, x0 + w * 0.64f, cy + h * 0.17f, tp);
         }
     }
 
@@ -825,7 +831,7 @@ public final class BlackwallWidgetProvider extends AppWidgetProvider {
             Paint brk = new Paint(Paint.ANTI_ALIAS_FLAG);
             brk.setStyle(Paint.Style.STROKE);
             brk.setStrokeWidth(2.2f);
-            brk.setColor(engaged ? CyberStyle.CYAN : 0xBBFF2D55);
+            brk.setColor(engaged ? CyberStyle.CYAN : 0xBBEC6458);
             c.drawLine(cx - bx, cy - by + bl, cx - bx, cy - by, brk);
             c.drawLine(cx - bx, cy - by, cx - bx + bl, cy - by, brk);
             c.drawLine(cx + bx - bl, cy - by, cx + bx, cy - by, brk);
@@ -842,7 +848,7 @@ public final class BlackwallWidgetProvider extends AppWidgetProvider {
         if (engaged) {
             Paint aura = new Paint(Paint.ANTI_ALIAS_FLAG);
             aura.setShader(new RadialGradient(cx, cy, r * 1.35f,
-                    new int[]{0x5800E5FF, 0x1800E5FF, 0x0000E5FF},
+                    new int[]{0x585EF6FF, 0x185EF6FF, 0x005EF6FF},
                     new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
             c.drawCircle(cx, cy, r * 1.35f, aura);
 
@@ -856,7 +862,7 @@ public final class BlackwallWidgetProvider extends AppWidgetProvider {
         } else {
             Paint aura = new Paint(Paint.ANTI_ALIAS_FLAG);
             aura.setShader(new RadialGradient(cx, cy, r * 1.25f,
-                    new int[]{0x40FF2D55, 0x00FF2D55}, new float[]{0f, 1f}, Shader.TileMode.CLAMP));
+                    new int[]{0x40EC6458, 0x00EC6458}, new float[]{0f, 1f}, Shader.TileMode.CLAMP));
             c.drawCircle(cx, cy, r * 1.25f, aura);
 
             Paint body = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -866,7 +872,7 @@ public final class BlackwallWidgetProvider extends AppWidgetProvider {
             Paint inSt = new Paint(Paint.ANTI_ALIAS_FLAG);
             inSt.setStyle(Paint.Style.STROKE);
             inSt.setStrokeWidth(1.4f);
-            inSt.setColor(0x66FF2D55);
+            inSt.setColor(0x66EC6458);
             c.drawPath(inner, inSt);
 
             CyberStyle.drawGlowLine(c, cx - r * 0.52f, cy - r * 0.34f, cx + r * 0.08f, cy + r * 0.14f,
@@ -949,15 +955,17 @@ public final class BlackwallWidgetProvider extends AppWidgetProvider {
 
         Path path = new Path();
         if (kind == 0) {
-            path.moveTo(cx, cy + r * 0.95f);
-            path.quadTo(cx - r * 0.78f, cy + r * 0.10f, cx - r * 0.68f, cy - r * 0.25f);
-            path.arcTo(new RectF(cx - r * 0.68f, cy - r * 0.92f, cx + r * 0.68f, cy + r * 0.44f), 180f, 180f);
-            path.quadTo(cx + r * 0.78f, cy + r * 0.10f, cx, cy + r * 0.95f);
-            path.close();
-            if (glow) CyberStyle.drawGlowPath(c, path, col, 2.6f, 6f, 155);
+            // STEALTH: Radio waves with diagonal stealth cut-slash
+            path.addArc(new RectF(cx - r * 0.88f, cy - r * 0.88f, cx + r * 0.88f, cy + r * 0.88f), -135f, 90f);
+            path.addArc(new RectF(cx - r * 0.56f, cy - r * 0.56f, cx + r * 0.56f, cy + r * 0.56f), -135f, 90f);
+            path.moveTo(cx, cy + r * 0.80f);
+            path.lineTo(cx, cy - r * 0.05f);
+            path.moveTo(cx - r * 0.78f, cy + r * 0.78f);
+            path.lineTo(cx + r * 0.78f, cy - r * 0.78f);
+            if (glow) CyberStyle.drawGlowPath(c, path, col, 2.6f, 6f, 160);
             else c.drawPath(path, p);
-            c.drawCircle(cx, cy - r * 0.24f, r * 0.26f, p);
         } else if (kind == 1) {
+            // DNS ICE: Encrypted Globe
             Path g = new Path();
             g.addCircle(cx, cy, r * 0.86f, Path.Direction.CW);
             g.addOval(new RectF(cx - r * 0.44f, cy - r * 0.86f, cx + r * 0.44f, cy + r * 0.86f), Path.Direction.CW);
@@ -970,17 +978,21 @@ public final class BlackwallWidgetProvider extends AppWidgetProvider {
                 c.drawPath(g, p);
             }
         } else if (kind == 2) {
-            RectF oval = new RectF(cx - r * 0.78f, cy - r * 0.78f, cx + r * 0.78f, cy + r * 0.78f);
-            Path sync = new Path();
-            sync.addArc(oval, -150f, 130f);
-            sync.addArc(oval, 30f, 130f);
-            sync.moveTo(cx + r * 0.62f, cy - r * 0.44f);
-            sync.lineTo(cx + r * 0.84f, cy - r * 0.16f);
-            sync.moveTo(cx - r * 0.62f, cy + r * 0.44f);
-            sync.lineTo(cx - r * 0.84f, cy + r * 0.16f);
-            if (glow) CyberStyle.drawGlowPath(c, sync, col, 2.6f, 6f, 155);
-            else c.drawPath(sync, p);
+            // VAULT LOCK: Armored Padlock
+            Path lock = new Path();
+            lock.addArc(new RectF(cx - r * 0.48f, cy - r * 0.92f, cx + r * 0.48f, cy + r * 0.04f), 180f, 180f);
+            lock.moveTo(cx - r * 0.48f, cy - r * 0.44f);
+            lock.lineTo(cx - r * 0.48f, cy - r * 0.08f);
+            lock.moveTo(cx + r * 0.48f, cy - r * 0.44f);
+            lock.lineTo(cx + r * 0.48f, cy - r * 0.08f);
+            lock.addRoundRect(new RectF(cx - r * 0.72f, cy - r * 0.08f, cx + r * 0.72f, cy + r * 0.88f),
+                    r * 0.16f, r * 0.16f, Path.Direction.CW);
+            if (glow) CyberStyle.drawGlowPath(c, lock, col, 2.6f, 6f, 165);
+            else c.drawPath(lock, p);
+            c.drawCircle(cx, cy + r * 0.34f, r * 0.13f, p);
+            c.drawLine(cx, cy + r * 0.47f, cx, cy + r * 0.64f, p);
         } else {
+            // FIREWALL: Armored Shield + Keyhole
             Path s = shieldPath(cx, cy, r * 0.92f);
             if (glow) CyberStyle.drawGlowPath(c, s, col, 2.6f, 7f, 175);
             else c.drawPath(s, p);

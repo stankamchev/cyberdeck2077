@@ -164,56 +164,46 @@ public final class QrShardWidgetProvider extends AppWidgetProvider {
         String statusBadge = !hasShard ? "SETUP" : (revealed ? (shard.kind + ": ACTIVE") : shard.kind);
         int dotCol = !hasShard ? CyberStyle.OFF_UI : (revealed ? CyberStyle.CYAN : CyberStyle.RED);
 
-        // --- MK.II HEADER: [DATA // SHARD_TX] + Glowing DATA SHARD // QR + Hazard Stripes + Status ---
-        float tagY = compact ? 25f : 29f;
-        float titleY = compact ? 52f : 58f;
-        float headerDiv = compact ? 63f : 70f;
-        float midY = titleY - 10f;
-
+        // --- UNIFIED MK.II HEADER: Glowing Cyan DATA SHARD // QR + Quiet Stripes + Status ---
+        float titleY = compact ? 50f : 56f;
+        float headerDiv = compact ? 64f : 70f;
+        float midY = titleY - 8f;
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setTypeface(CyberStyle.fontMedium(ctx));
-        p.setTextSize(compact ? 13f : 14.5f);
-        p.setLetterSpacing(0.10f);
-        p.setColor(0xAA88A8C4);
-        c.drawText("[DATA // SHARD_TX]", 34f, tagY, p);
 
         Paint titleP = new Paint(Paint.ANTI_ALIAS_FLAG);
         titleP.setTypeface(CyberStyle.fontBold(ctx));
-        titleP.setTextSize(compact ? 26f : 30f);
-        titleP.setLetterSpacing(0.08f);
+        titleP.setTextSize(compact ? 24f : 25.5f);
+        titleP.setLetterSpacing(0.06f);
         CyberStyle.drawNeonText(c, "DATA SHARD // QR", 34f, titleY, titleP,
-                0xFFDFFBFF, CyberStyle.CYAN, 11f, 3.5f, 115, 190);
+                CyberStyle.CYAN, CyberStyle.CYAN, 11f, 5f, 130, 165);
 
-        // Right-aligned status badge + glowing dot + crimson hazard stripes
+        // Right-aligned mono status badge + glowing dot + quiet hazard stripes
         float rightCursor = w - 34f;
         Paint badgeP = new Paint(Paint.ANTI_ALIAS_FLAG);
-        badgeP.setTypeface(CyberStyle.fontSemiBold(ctx));
-        badgeP.setTextSize(compact ? 21f : 23f);
-        badgeP.setLetterSpacing(0.07f);
+        badgeP.setTypeface(CyberStyle.fontMono(ctx));
+        badgeP.setTextSize(18f);
+        badgeP.setLetterSpacing(0.05f);
         badgeP.setTextAlign(Paint.Align.RIGHT);
-        int badgeCore = !hasShard ? CyberStyle.MUTED : (revealed ? 0xFFDDFBFF : CyberStyle.CYAN);
-        int badgeGlow = !hasShard ? CyberStyle.OFF_UI : CyberStyle.CYAN;
-        CyberStyle.drawNeonText(c, statusBadge, rightCursor, titleY, badgeP,
-                badgeCore, badgeGlow, 9f, 3f, hasShard ? 105 : 0, hasShard ? 170 : 0);
-        rightCursor -= badgeP.measureText(statusBadge) + 18f;
+        badgeP.setColor(!hasShard ? CyberStyle.MUTED : (revealed ? CyberStyle.CYAN : CyberStyle.RED));
+        c.drawText(statusBadge, rightCursor, titleY, badgeP);
+        rightCursor -= badgeP.measureText(statusBadge) + 12f;
 
         // Glowing LED dot
-        CyberStyle.drawGlowDot(c, rightCursor - 5f, midY, 6f, dotCol, 15f);
-        rightCursor -= 26f;
+        CyberStyle.drawGlowDot(c, rightCursor - 4.8f, midY, 4.8f, dotCol, 10f);
+        rightCursor -= 22f;
 
-        // Crimson hazard stripes
-        float stripeW = compact ? 86f : 108f;
+        // Quiet structural hazard stripes
+        float stripeW = 84f;
         float sx0 = rightCursor - stripeW;
         if (sx0 > w * 0.44f) {
-            CyberStyle.drawHazardStripes(c, sx0, midY - 7f, rightCursor, midY + 7f, CyberStyle.RED, 8.5f);
+            CyberStyle.drawHazardStripes(c, sx0, midY - 5f, rightCursor, midY + 5f,
+                    CyberStyle.quietStripeColor(), 7.5f);
         }
 
-        // Crisp luminous cyan header divider hairline
-        Paint divP = new Paint(Paint.ANTI_ALIAS_FLAG);
-        divP.setShader(new LinearGradient(32f, headerDiv, w - 32f, headerDiv,
-                new int[]{0x2200E5FF, 0x8800E5FF, 0x2200E5FF},
-                new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
-        c.drawRect(32f, headerDiv, w - 32f, headerDiv + 2f, divP);
+        // Clean hairline header divider
+        Paint divP = new Paint();
+        divP.setColor(0x5550949D);
+        c.drawRect(32f, headerDiv, w - 32f, headerDiv + 1.6f, divP);
 
         float bodyTop = headerDiv + (compact ? 11f : 14f);
         float footerY = h - (compact ? 19f : 22f);
@@ -264,7 +254,7 @@ public final class QrShardWidgetProvider extends AppWidgetProvider {
             float cardTop = bodyTop + (compact ? 50f : 60f);
             float cardBot = btnTop - (compact ? 12f : 16f);
             CyberStyle.drawGlassCard(c, rx0, cardTop, rx1, cardBot, 10f,
-                    0xDC0C1829, 0xE6060C16, 0x6600E5FF, 1.6f, false, 0);
+                    0xDC0C1829, 0xE6060C16, 0x665EF6FF, 1.6f, false, 0);
 
             p.setTypeface(CyberStyle.fontSemiBold(ctx));
             p.setTextSize(compact ? 21f : 23f);
@@ -305,7 +295,7 @@ public final class QrShardWidgetProvider extends AppWidgetProvider {
             float ssidH = compact ? 42f : 50f;
             float ssidBot = ssidTop + ssidH;
             CyberStyle.drawGlassCard(c, rx0, ssidTop, rx1, ssidBot, 8f,
-                    0xDC0C1A2C, 0xE6060D18, 0x6600E5FF, 1.5f, false, 0);
+                    0xDC0C1A2C, 0xE6060D18, 0x665EF6FF, 1.5f, false, 0);
 
             // Left cyan accent pip inside SSID panel
             Paint pip = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -336,7 +326,7 @@ public final class QrShardWidgetProvider extends AppWidgetProvider {
             float privBot = btnTop - (compact ? 10f : 12f);
             float privH = privBot - privTop;
             boolean maskedState = (shard.autoHideMin > 0 && !revealed);
-            int privBorder = maskedState ? 0x77FF2D55 : 0x7700E5FF;
+            int privBorder = maskedState ? 0x77EC6458 : 0x775EF6FF;
             CyberStyle.drawGlassCard(c, rx0, privTop, rx1, privBot, 10f,
                     maskedState ? 0xDC1B0D18 : 0xDC0B1A2A,
                     0xE8060B14, privBorder, 1.6f, false, 0);
@@ -402,7 +392,7 @@ public final class QrShardWidgetProvider extends AppWidgetProvider {
 
         // --- BOTTOM MICRO FOOTER ---
         Paint fDiv = new Paint(Paint.ANTI_ALIAS_FLAG);
-        fDiv.setColor(0x3800E5FF);
+        fDiv.setColor(0x385EF6FF);
         c.drawRect(32f, footerDivY, w - 32f, footerDivY + 1.5f, fDiv);
 
         Paint footP = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -453,7 +443,7 @@ public final class QrShardWidgetProvider extends AppWidgetProvider {
         c.clipPath(vault);
         Paint bloom = new Paint(Paint.ANTI_ALIAS_FLAG);
         bloom.setShader(new RadialGradient((x0 + x1) * 0.5f, (y0 + y1) * 0.5f, (x1 - x0) * 0.62f,
-                new int[]{revealed ? 0x2600E5FF : 0x1E00E5FF, 0x00000000},
+                new int[]{revealed ? 0x265EF6FF : 0x1E5EF6FF, 0x00000000},
                 new float[]{0f, 1f}, Shader.TileMode.CLAMP));
         c.drawRect(x0, y0, x1, y1, bloom);
         c.restore();
@@ -461,7 +451,7 @@ public final class QrShardWidgetProvider extends AppWidgetProvider {
         Paint innerHair = new Paint(Paint.ANTI_ALIAS_FLAG);
         innerHair.setStyle(Paint.Style.STROKE);
         innerHair.setStrokeWidth(1.4f);
-        innerHair.setColor(0x5500E5FF);
+        innerHair.setColor(0x555EF6FF);
         c.drawPath(vault, innerHair);
 
         // Outer Neon Crimson corner framing accent brackets
@@ -551,7 +541,7 @@ public final class QrShardWidgetProvider extends AppWidgetProvider {
                 if (inFinderZone) continue;
                 boolean lit = (((x * 19 + y * 37 + x * y) & 3) == 0);
                 if (!lit) continue;
-                cellP.setColor((((x + y) & 1) == 0) ? 0x3D00E5FF : 0x264B7B99);
+                cellP.setColor((((x + y) & 1) == 0) ? 0x3D5EF6FF : 0x264B7B99);
                 c.drawRect(r.left + x * step + 2f, r.top + y * step + 2f,
                         r.left + (x + 1) * step - 2f, r.top + (y + 1) * step - 2f, cellP);
             }
@@ -566,7 +556,7 @@ public final class QrShardWidgetProvider extends AppWidgetProvider {
         // Subtle cyan targeting crosshairs
         float cx = r.centerX(), cy = r.centerY();
         Paint cross = new Paint(Paint.ANTI_ALIAS_FLAG);
-        cross.setColor(0x4400E5FF);
+        cross.setColor(0x445EF6FF);
         cross.setStrokeWidth(1.5f);
         c.drawLine(r.left + 10f, cy, r.right - 10f, cy, cross);
         c.drawLine(cx, r.top + 10f, cx, r.bottom - 10f, cross);
@@ -596,12 +586,12 @@ public final class QrShardWidgetProvider extends AppWidgetProvider {
         Paint outer = new Paint(Paint.ANTI_ALIAS_FLAG);
         outer.setStyle(Paint.Style.STROKE);
         outer.setStrokeWidth(4.5f);
-        outer.setColor(0xAA00E5FF);
+        outer.setColor(0xAA5EF6FF);
         c.drawRect(x + 2f, y + 2f, x + size - 2f, y + size - 2f, outer);
 
         float pad = size * 0.28f;
         Paint inner = new Paint(Paint.ANTI_ALIAS_FLAG);
-        inner.setColor(0x6600E5FF);
+        inner.setColor(0x665EF6FF);
         c.drawRect(x + pad, y + pad, x + size - pad, y + size - pad, inner);
     }
 
@@ -609,7 +599,7 @@ public final class QrShardWidgetProvider extends AppWidgetProvider {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(1.8f);
-        p.setColor(0x5500E5FF);
+        p.setColor(0x555EF6FF);
         c.drawRect(r.left + 12f, r.top + 12f, r.right - 12f, r.bottom - 12f, p);
 
         p.setStyle(Paint.Style.FILL);

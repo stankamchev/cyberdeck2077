@@ -115,17 +115,16 @@ public class TelemetryWidgetProvider extends AppWidgetProvider {
         double stUsedGb = (totBytes - availBytes) / (1024.0 * 1024.0 * 1024.0);
         float stFrac = (float) Math.max(0, Math.min(1, stUsedGb / Math.max(0.1, stTotGb)));
 
-        // 2. MK.II Header: VITALS // <DEVICE> + [BIOMETRICS // SYSTEM_CORE] + hazard + STATUS
+        // 2. Clean Kiroshi Header (clean breathing room past asymmetric 45° chamfer)
         String statusTxt = hot ? "TEMP: HIGH" : (lowBatt ? "PWR: LOW" : (charging ? "CHG: LIVE" : "STATUS: OK"));
-        int statusCol = (hot || lowBatt) ? CyberStyle.RED : CyberStyle.CYAN;
+        int statusCol = (hot || lowBatt) ? CyberStyle.RED : CyberStyle.GREEN;
         drawMk2DuoHeader(ctx, c, W,
                 "VITALS // " + CyberStyle.deviceCode(),
-                "[BIOMETRICS // SYSTEM_CORE]",
                 statusTxt, statusCol);
 
-        float hdrDiv = 86f;
-        float footY = H - 20f;
-        float footTop = H - 38f;
+        float hdrDiv = 78f;
+        float footY = H - 28f;
+        float footTop = H - 46f;
         float bodyH = footTop - hdrDiv;
 
         // Pixel-aligned vertical bands matching WeatherWidgetProvider across H (440..620)
@@ -184,95 +183,89 @@ public class TelemetryWidgetProvider extends AppWidgetProvider {
         int ramPct = Math.round(ramFrac * 100f);
         int stPct = Math.round(stFrac * 100f);
 
-        drawVitalGlassCard(ctx, c, 30f, cardY0, midX - gap * 0.5f, cardY1,
-                "RAM //", ramPct + "%",
+        drawVitalGlassCard(ctx, c, 32f, cardY0, midX - gap * 0.5f, cardY1,
+                "RAM", ramPct + "%",
                 String.format(Locale.US, "%.1f / %.0f GB", ramUsedGb, ramTotGb),
-                ramFrac, ramFrac >= 0.88f ? CyberStyle.RED : CyberStyle.CYAN);
+                ramFrac, ramFrac >= 0.88f ? CyberStyle.RED : CyberStyle.TEAL_FRAME, ramFrac >= 0.88f);
 
-        drawVitalGlassCard(ctx, c, midX + gap * 0.5f, cardY0, W - 30f, cardY1,
-                "STORAGE //", stPct + "%",
+        drawVitalGlassCard(ctx, c, midX + gap * 0.5f, cardY0, W - 32f, cardY1,
+                "STORAGE", stPct + "%",
                 String.format(Locale.US, "%.0f / %.0f GB", stUsedGb, stTotGb),
-                stFrac, stFrac >= 0.88f ? CyberStyle.RED : CyberStyle.CYAN);
+                stFrac, stFrac >= 0.88f ? CyberStyle.RED : CyberStyle.TEAL_FRAME, stFrac >= 0.88f);
 
         // =====================================================================
-        // 5. CELL TEMP RECESSED GLASS STRIP WITH GLOWING LED BAR
+        // 5. CELL TEMP RECESSED GLASS STRIP (CALM SECONDARY TEAL)
         // =====================================================================
-        CyberStyle.drawGlassCard(c, 30f, stripY0, W - 30f, stripY1, 9f,
-                0xCC0D1829, 0xDD070E1A, hot ? 0x88FF2D55 : 0x6600E5FF, 1.5f, false,
-                hot ? CyberStyle.RED : CyberStyle.CYAN);
+        CyberStyle.drawGlassCard(c, 32f, stripY0, W - 32f, stripY1, 9f,
+                0xCC0A111D, 0xDD060A12, hot ? 0x88EC6458 : 0x5550949D, 1.3f, false,
+                hot ? CyberStyle.RED : CyberStyle.TEAL_FRAME);
 
         float stripMidY = (stripY0 + stripY1) * 0.5f;
         Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
-        tp.setTypeface(CyberStyle.fontMedium(ctx));
-        tp.setTextSize(16.5f);
-        tp.setLetterSpacing(0.06f);
-        tp.setColor(0xFF8EA4BC);
-        String tPrefix = "CELL TEMP // ";
-        c.drawText(tPrefix, 44f, stripMidY + 6f, tp);
-        float valX = 44f + tp.measureText(tPrefix);
+        tp.setTypeface(CyberStyle.fontMono(ctx));
+        tp.setTextSize(14f);
+        tp.setLetterSpacing(0.03f);
+        tp.setColor(0xFF7D97A8);
+        String tPrefix = "TEMP // ";
+        c.drawText(tPrefix, 46f, stripMidY + 5f, tp);
+        float valX = 46f + tp.measureText(tPrefix);
 
         float tempC = temp10 / 10f;
         Paint tv = new Paint(Paint.ANTI_ALIAS_FLAG);
-        tv.setTypeface(CyberStyle.fontBold(ctx));
-        tv.setTextSize(18.5f);
-        tv.setLetterSpacing(0.04f);
-        CyberStyle.drawNeonText(c, String.format(Locale.US, "%.1f°C", tempC),
-                valX, stripMidY + 6f, tv,
-                hot ? 0xFFFF96AB : CyberStyle.TEXT,
-                hot ? CyberStyle.RED : CyberStyle.CYAN, 8f, 3f, 95, 120);
+        tv.setTypeface(CyberStyle.fontMono(ctx));
+        tv.setTextSize(15.5f);
+        tv.setColor(hot ? CyberStyle.RED : CyberStyle.TEXT);
+        c.drawText(String.format(Locale.US, "%.1f°C", tempC), valX, stripMidY + 5f, tv);
 
         float tempFrac = Math.max(0.12f, Math.min(1f, (tempC - 18f) / 32f));
-        float ledW = 112f;
-        float ledX0 = W - 44f - ledW;
-        CyberStyle.drawGlowingSegmentedBar(c, ledX0, stripMidY - 8f, ledW, 16f, 10,
-                tempFrac, hot ? CyberStyle.RED : CyberStyle.CYAN, 0xFF1A2A40);
+        float ledW = 108f;
+        float ledX0 = W - 46f - ledW;
+        CyberStyle.drawGlowingSegmentedBar(c, ledX0, stripMidY - 7f, ledW, 14f, 10,
+                tempFrac, hot ? CyberStyle.RED : 0xCC50949D, 0xFF142030);
 
         // =====================================================================
-        // 6. FOOTER STRIP
+        // 6. CLEAN MONO FOOTER STRIP (WELL INSIDE ASYMMETRIC CHAMFER)
         // =====================================================================
         Paint fp = new Paint(Paint.ANTI_ALIAS_FLAG);
-        fp.setTypeface(CyberStyle.fontMedium(ctx));
-        fp.setTextSize(13f);
-        fp.setLetterSpacing(0.06f);
-        fp.setColor(0xFF7D90A8);
-        c.drawText(String.format(Locale.US, "HW DIAGNOSTICS // %.2fV", voltMv / 1000f), 30f, footY, fp);
+        fp.setTypeface(CyberStyle.fontMono(ctx));
+        fp.setTextSize(12.5f);
+        fp.setLetterSpacing(0.03f);
+        fp.setColor(0xFF6E8899);
+        c.drawText(String.format(Locale.US, "CORE %.2fV", voltMv / 1000f), 34f, footY, fp);
 
-        float rightEnd = W - 30f;
-        float hStripeW = 46f;
-        CyberStyle.drawHazardStripes(c, rightEnd - hStripeW, footY - 9.5f, rightEnd, footY - 1f, CyberStyle.RED, 5f);
-        fp.setTextAlign(Paint.Align.RIGHT);
-        c.drawText("TAP TO RE-SCAN", rightEnd - hStripeW - 8f, footY, fp);
+        float rightEnd = W - 52f;
+        CyberStyle.drawHazardStripes(c, rightEnd - 44f, footY - 9f, rightEnd, footY - 1.5f,
+                CyberStyle.quietStripeColor(), 5f);
 
         return bmp;
     }
 
     private static void drawMk2DuoHeader(Context ctx, Canvas c, int w,
-                                         String title, String subTag,
+                                         String title,
                                          String statusText, int statusCol) {
-        float rightEdge = w - 28f;
+        float leftEdge = 44f;
+        float rightEdge = w - 32f;
 
-        // Top-right crimson hazard stripes
-        float stripeW = 84f;
-        CyberStyle.drawHazardStripes(c, rightEdge - stripeW, 30f, rightEdge, 44f, CyberStyle.RED, 7.5f);
+        float stripeW = 72f;
+        CyberStyle.drawHazardStripes(c, rightEdge - stripeW, 30f, rightEdge, 41f,
+                CyberStyle.quietStripeColor(), 6.5f);
 
-        // Sub-right glowing status dot + status text
         Paint sp = new Paint(Paint.ANTI_ALIAS_FLAG);
-        sp.setTypeface(CyberStyle.fontSemiBold(ctx));
-        sp.setTextSize(15.5f);
-        sp.setLetterSpacing(0.07f);
+        sp.setTypeface(CyberStyle.fontMono(ctx));
+        sp.setTextSize(13.5f);
+        sp.setLetterSpacing(0.04f);
         sp.setTextAlign(Paint.Align.RIGHT);
-        CyberStyle.drawNeonText(c, statusText, rightEdge, 70f, sp,
-                statusCol, statusCol, 8f, 3.5f, 100, 130);
+        sp.setColor(statusCol);
+        c.drawText(statusText, rightEdge, 66f, sp);
         float stW = sp.measureText(statusText);
-        CyberStyle.drawGlowDot(c, rightEdge - stW - 11f, 64.5f, 4.2f, statusCol, 9f);
+        CyberStyle.drawGlowDot(c, rightEdge - stW - 10f, 61f, 3.8f, statusCol, 8f);
 
-        // Left glowing title clamped cleanly before hazard stripes
         Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
         tp.setTypeface(CyberStyle.fontBold(ctx));
-        float tSz = 28f;
+        float tSz = 27f;
         tp.setTextSize(tSz);
         tp.setLetterSpacing(0.06f);
-        float maxTitleW = (rightEdge - stripeW - 14f) - 28f;
+        float maxTitleW = (rightEdge - stripeW - 14f) - leftEdge;
         String out = title == null ? "" : title;
         while (tp.measureText(out) > maxTitleW && tSz > 19f) {
             tSz -= 1.5f;
@@ -284,21 +277,12 @@ public class TelemetryWidgetProvider extends AppWidgetProvider {
             }
             out = out + "…";
         }
-        CyberStyle.drawNeonText(c, out, 28f, 48f, tp,
+        CyberStyle.drawNeonText(c, out, leftEdge, 54f, tp,
                 CyberStyle.CYAN, CyberStyle.CYAN, 11f, 5f, 130, 165);
 
-        // Left subtitle micro-tag
-        Paint sub = new Paint(Paint.ANTI_ALIAS_FLAG);
-        sub.setTypeface(CyberStyle.fontMedium(ctx));
-        sub.setTextSize(14f);
-        sub.setLetterSpacing(0.06f);
-        sub.setColor(0xFF7D90A8);
-        c.drawText(subTag, 28f, 70f, sub);
-
-        // Crisp cyan header divider
         Paint div = new Paint();
-        div.setColor(0x6600E5FF);
-        c.drawRect(26f, 84f, w - 26f, 85.8f, div);
+        div.setColor(0x5550949D);
+        c.drawRect(32f, 76f, w - 32f, 77.5f, div);
     }
 
     private static void drawPowerCoreRingMk2(Context ctx, Canvas c, float cx, float cy, float r,
@@ -347,51 +331,46 @@ public class TelemetryWidgetProvider extends AppWidgetProvider {
     private static void drawVitalGlassCard(Context ctx, Canvas c,
                                            float x0, float y0, float x1, float y1,
                                            String label, String pctStr, String value,
-                                           float frac, int accentColor) {
+                                           float frac, int accentColor, boolean critical) {
         CyberStyle.drawGlassCard(c, x0, y0, x1, y1, 10f,
-                0xCC0D1829, 0xDD070E1A,
-                (accentColor & 0x00FFFFFF) | 0x66000000, 1.5f, false, accentColor);
+                0xCC0A111D, 0xDD060A12,
+                critical ? 0x88EC6458 : 0x5550949D, 1.3f, false, accentColor);
 
         Paint lbl = new Paint(Paint.ANTI_ALIAS_FLAG);
-        lbl.setTypeface(CyberStyle.fontMedium(ctx));
-        lbl.setTextSize(15.5f);
-        lbl.setLetterSpacing(0.07f);
-        lbl.setColor(0xFF8EA4BC);
-        c.drawText(label, x0 + 16f, y0 + 26f, lbl);
+        lbl.setTypeface(CyberStyle.fontMono(ctx));
+        lbl.setTextSize(13.5f);
+        lbl.setLetterSpacing(0.04f);
+        lbl.setColor(0xFF7D97A8);
+        c.drawText(label, x0 + 16f, y0 + 25f, lbl);
 
         Paint pct = new Paint(Paint.ANTI_ALIAS_FLAG);
-        pct.setTypeface(CyberStyle.fontBold(ctx));
-        pct.setTextSize(17.5f);
+        pct.setTypeface(CyberStyle.fontMono(ctx));
+        pct.setTextSize(14f);
         pct.setTextAlign(Paint.Align.RIGHT);
-        CyberStyle.drawNeonText(c, pctStr, x1 - 14f, y0 + 26f, pct,
-                accentColor, accentColor, 7f, 3f, 100, 130);
+        pct.setColor(critical ? CyberStyle.RED : 0xCC70B0BE);
+        c.drawText(pctStr, x1 - 14f, y0 + 25f, pct);
 
         Paint val = new Paint(Paint.ANTI_ALIAS_FLAG);
         val.setTypeface(CyberStyle.fontBold(ctx));
-        float sz = 26f;
+        float sz = 25f;
         val.setTextSize(sz);
         float maxW = (x1 - x0) - 30f;
         while (val.measureText(value) > maxW && sz > 17f) {
             sz -= 1f;
             val.setTextSize(sz);
         }
-        CyberStyle.drawNeonText(c, value, x0 + 16f, y1 - 28f, val,
-                CyberStyle.TEXT, accentColor, 9f, 3.5f, 95, 125);
+        val.setColor(CyberStyle.TEXT);
+        c.drawText(value, x0 + 16f, y1 - 27f, val);
 
-        // Glowing usage rail along bottom of card
-        float gx0 = x0 + 16f, gx1 = x1 - 16f, gy = y1 - 15f;
+        // Calm muted-teal rail unless critical (keeps bright cyan focused on 94% Power Core!)
+        float gx0 = x0 + 16f, gx1 = x1 - 16f, gy = y1 - 14f;
         Paint track = new Paint(Paint.ANTI_ALIAS_FLAG);
-        track.setColor(0xFF1A2A40);
-        c.drawRoundRect(new RectF(gx0, gy, gx1, gy + 5.5f), 2.8f, 2.8f, track);
+        track.setColor(0xFF162333);
+        c.drawRoundRect(new RectF(gx0, gy, gx1, gy + 5f), 2.5f, 2.5f, track);
 
         float fillEnd = gx0 + (gx1 - gx0) * Math.max(0.06f, Math.min(1f, frac));
-        Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
-        glow.setColor((accentColor & 0x00FFFFFF) | 0x88000000);
-        glow.setMaskFilter(new BlurMaskFilter(6f, BlurMaskFilter.Blur.NORMAL));
-        c.drawRoundRect(new RectF(gx0, gy - 1f, fillEnd, gy + 6.5f), 3f, 3f, glow);
-
         Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG);
-        bar.setColor(accentColor);
-        c.drawRoundRect(new RectF(gx0, gy, fillEnd, gy + 5.5f), 2.8f, 2.8f, bar);
+        bar.setColor(critical ? CyberStyle.RED : 0xCC50949D);
+        c.drawRoundRect(new RectF(gx0, gy, fillEnd, gy + 5f), 2.5f, 2.5f, bar);
     }
 }

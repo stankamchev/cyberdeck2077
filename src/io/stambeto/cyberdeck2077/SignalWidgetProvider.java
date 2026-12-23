@@ -142,19 +142,12 @@ public final class SignalWidgetProvider extends AppWidgetProvider {
                 : (s.diagnosing ? "PROBING // 8.8.8.8" : ("UPLINK: STABLE // " + shortNet));
         int statusCol = !s.online ? CyberStyle.RED : CyberStyle.CYAN;
 
-        // 2. Header: [NETWORK // UPLINK_MONITOR] + SIGNAL // BURGAS + hazard + UPLINK: STABLE
-        Paint hp = new Paint(Paint.ANTI_ALIAS_FLAG);
-        hp.setTypeface(CyberStyle.fontMedium(ctx));
-        hp.setTextSize(13f);
-        hp.setLetterSpacing(0.08f);
-        hp.setColor(0xFF7D90A8);
-        c.drawText("[NETWORK // UPLINK_MONITOR]", 28f, 31f, hp);
-
-        drawMk2Header(ctx, c, W, 58f, 70f, "SIGNAL // " + city, statusTxt, statusCol);
+        // 2. Clean Kiroshi Header (clean breathing room inside asymmetric 45° chamfer)
+        drawMk2Header(ctx, c, W, 56f, 70f, "SIGNAL // " + city, statusTxt, statusCol);
 
         float bodyTop = 80f;
-        float footY   = H - 19f;
-        float bodyBot = H - 38f;
+        float footY   = H - 28f;
+        float bodyBot = H - 46f;
         float bodyH   = Math.max(280f, bodyBot - bodyTop);
 
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -325,20 +318,16 @@ public final class SignalWidgetProvider extends AppWidgetProvider {
         // =====================================================================
         // FOOTER STRIP
         // =====================================================================
-        p.setTypeface(CyberStyle.fontMedium(ctx));
-        p.setTextSize(13f);
-        p.setLetterSpacing(0.06f);
-        p.setColor(0xFF7D90A8);
-        String footLeft = (s.isWifi ? "WI-FI UPLINK" : "CELLULAR UPLINK") + " // NC_NET_MOD v4.12 // " + s.netSub;
-        c.drawText(clip(footLeft, p, W * 0.52f), 28f, footY, p);
+        p.setTypeface(CyberStyle.fontMono(ctx));
+        p.setTextSize(12.5f);
+        p.setLetterSpacing(0.03f);
+        p.setColor(0xFF6E8899);
+        String footLeft = (s.isWifi ? "WI-FI" : "CELLULAR") + " // " + s.netSub;
+        c.drawText(clip(footLeft, p, W * 0.52f), 34f, footY, p);
 
-        float rightEnd = W - 28f;
-        float hStripeW = 54f;
-        CyberStyle.drawHazardStripes(c, rightEnd - hStripeW, footY - 10f, rightEnd, footY - 1f, CyberStyle.RED, 5.5f);
-        p.setTextAlign(Paint.Align.RIGHT);
-        p.setColor(s.diagnosing ? CyberStyle.CYAN : 0xFF9EB0C8);
-        c.drawText(s.diagnosing ? "PROBING 8.8.8.8..." : "TAP TO RUN FULL NETWORK DIAGNOSTICS",
-                rightEnd - hStripeW - 10f, footY, p);
+        float rightEnd = W - 54f;
+        CyberStyle.drawHazardStripes(c, rightEnd - 54f, footY - 9f, rightEnd, footY - 1.5f,
+                CyberStyle.quietStripeColor(), 5.5f);
         p.setTextAlign(Paint.Align.LEFT);
 
         return bmp;
@@ -536,38 +525,41 @@ public final class SignalWidgetProvider extends AppWidgetProvider {
     private static void drawMk2Header(Context ctx, Canvas c, int w, float baselineY, float dividerY,
                                       String title, String statusText, int statusCol) {
         Paint hp = new Paint(Paint.ANTI_ALIAS_FLAG);
-        hp.setTypeface(CyberStyle.fontBold(ctx));
         hp.setLetterSpacing(0.06f);
 
-        float rightCursor = w - 28f;
+        float rightCursor = w - 34f;
         float midY = baselineY - 8f;
 
         if (statusText != null && !statusText.isEmpty()) {
             hp.setTextAlign(Paint.Align.RIGHT);
-            hp.setTextSize(w < 600 ? 18f : 21f);
-            CyberStyle.drawNeonText(c, statusText, rightCursor, baselineY, hp,
-                    statusCol, statusCol, 9f, 4f, 115, 145);
+            hp.setTypeface(CyberStyle.fontMono(ctx));
+            hp.setTextSize(w < 600 ? 15.5f : 18f);
+            hp.setColor(statusCol);
+            c.drawText(statusText, rightCursor, baselineY, hp);
             rightCursor -= hp.measureText(statusText) + 12f;
         }
 
-        CyberStyle.drawGlowDot(c, rightCursor - 5.5f, midY, 5.5f, statusCol, 11f);
-        rightCursor -= 24f;
+        CyberStyle.drawGlowDot(c, rightCursor - 4.8f, midY, 4.8f, statusCol, 10f);
+        rightCursor -= 22f;
 
-        float stripeW = w >= 720 ? 96f : 56f;
+        float stripeW = w >= 720 ? 84f : 56f;
         if (rightCursor - stripeW > w * 0.42f) {
-            CyberStyle.drawHazardStripes(c, rightCursor - stripeW, midY - 6f, rightCursor, midY + 6f, CyberStyle.RED, 8f);
+            CyberStyle.drawHazardStripes(c, rightCursor - stripeW, midY - 5f, rightCursor, midY + 5f,
+                    CyberStyle.quietStripeColor(), 7.5f);
             rightCursor -= (stripeW + 16f);
         }
 
+        // Restore Rajdhani Bold for unified glowing Cyan MK.II title
+        hp.setTypeface(CyberStyle.fontBold(ctx));
         hp.setTextAlign(Paint.Align.LEFT);
-        hp.setTextSize(w < 600 ? 21f : 25f);
-        hp.setColor(CyberStyle.CYAN);
-        String out = clip(title, hp, Math.max(100f, rightCursor - 28f));
-        drawGlowText(c, out, 28f, baselineY, hp, CyberStyle.CYAN, 5f);
+        hp.setTextSize(w < 600 ? 22f : 25.5f);
+        String out = clip(title, hp, Math.max(100f, rightCursor - 34f));
+        CyberStyle.drawNeonText(c, out, 34f, baselineY, hp,
+                CyberStyle.CYAN, CyberStyle.CYAN, 11f, 5f, 130, 165);
 
         Paint div = new Paint();
-        div.setColor(0x6600E5FF);
-        c.drawRect(26f, dividerY, w - 26f, dividerY + 1.8f, div);
+        div.setColor(0x5550949D);
+        c.drawRect(32f, dividerY, w - 32f, dividerY + 1.6f, div);
     }
 
     private static void drawMk2SubPanel(Canvas c, float x0, float y0, float x1, float y1, float ch) {
@@ -620,7 +612,7 @@ public final class SignalWidgetProvider extends AppWidgetProvider {
         float gap = 5f;
         float bw = (w - gap * (count - 1)) / count;
         Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
-        glow.setColor(0x7700E5FF);
+        glow.setColor(0x775EF6FF);
         glow.setMaskFilter(new BlurMaskFilter(6f, BlurMaskFilter.Blur.NORMAL));
         Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
         for (int i = 0; i < count; i++) {
@@ -687,7 +679,7 @@ public final class SignalWidgetProvider extends AppWidgetProvider {
 
         p.setTypeface(CyberStyle.fontMedium(ctx));
         p.setTextSize(16.5f);
-        p.setColor(isDown ? 0xCC00E5FF : 0xCCFF2D55);
+        p.setColor(isDown ? 0xCC5EF6FF : 0xCCEC6458);
         c.drawText(SignalDiagnosticsManager.formatRateUnit(kbps), x, midY + (roomy ? 42f : 37f), p);
     }
 
@@ -731,7 +723,7 @@ public final class SignalWidgetProvider extends AppWidgetProvider {
 
         // Tactical oscilloscope grid (vertical + horizontal hairlines)
         Paint grid = new Paint();
-        grid.setColor(0x2800E5FF);
+        grid.setColor(0x285EF6FF);
         grid.setStrokeWidth(1f);
         for (int i = 0; i <= 4; i++) {
             float gy = gy0 + gh * (i / 4f);
@@ -798,7 +790,7 @@ public final class SignalWidgetProvider extends AppWidgetProvider {
             // Crisp peak marker cap (like Picture 05)
             if (peakIdx >= 0 && peakY < gy1 - 24f) {
                 Paint cap = new Paint(Paint.ANTI_ALIAS_FLAG);
-                cap.setColor(0xDD00E5FF);
+                cap.setColor(0xDD5EF6FF);
                 c.drawRect(px[peakIdx] - 8f, peakY - 7f, px[peakIdx] + 8f, peakY - 5f, cap);
             }
 
@@ -861,14 +853,14 @@ public final class SignalWidgetProvider extends AppWidgetProvider {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setColor(0x664B6B8E);
         c.drawRect(x0, y0 + 6f, x0 + 34f, y0 + 12f, p);
-        p.setColor(0xAA00E5FF);
+        p.setColor(0xAA5EF6FF);
         c.drawRect(x0 + 40f, y0 + 6f, x0 + 50f, y0 + 12f, p);
         p.setColor(0x554B6B8E);
         for (int i = 0; i < 6; i++) {
             c.drawRect(x0 + 58f + i * 6f, y0 + 5f, x0 + 61f + i * 6f, y0 + 13f, p);
         }
         c.drawRect(x0, y0 + 22f, x0 + Math.min(w - 14f, 88f), y0 + 25f, p);
-        p.setColor(0x8800E5FF);
+        p.setColor(0x885EF6FF);
         c.drawRect(x0, y0 + 30f, x0 + Math.min(w - 28f, 54f), y0 + 32f, p);
     }
 
@@ -897,7 +889,7 @@ public final class SignalWidgetProvider extends AppWidgetProvider {
         c.drawRect(x0, y0, x0 + 16f, y0 + 3f, p);
         c.drawRect(x0 + 20f, y0, x0 + 34f, y0 + 3f, p);
         c.drawRect(x0 + 38f, y0, x0 + w, y0 + 3f, p);
-        p.setColor(0x8800E5FF);
+        p.setColor(0x885EF6FF);
         c.drawRect(x0 + 14f, y0 + 6f, x0 + 32f, y0 + 9f, p);
         p.setColor(0x554D6E92);
         c.drawRect(x0 + 36f, y0 + 6f, x0 + w, y0 + 9f, p);

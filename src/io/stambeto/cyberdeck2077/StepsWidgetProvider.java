@@ -369,27 +369,22 @@ public final class StepsWidgetProvider extends AppWidgetProvider {
         boolean goalMet = hasData && steps >= DAILY_GOAL;
         int accentCol = !hasData ? CyberStyle.RED : CyberStyle.CYAN;
 
-        // 1. MK.II Header
+        // 1. Clean Kiroshi Header (well inside asymmetric 45° chamfer)
         Paint hp = new Paint(Paint.ANTI_ALIAS_FLAG);
-        hp.setTypeface(CyberStyle.fontMedium(ctx));
-        hp.setTextSize(12.5f);
-        hp.setLetterSpacing(0.08f);
-        hp.setColor(0xFF7D90A8);
-        c.drawText("[BIOMETRICS // ACTIVITY_TRACK]", 26f, 27f, hp);
-
         float hdrBase = 54f;
-        float hdrDiv  = 66f;
-        float rightCursor = W - 26f;
+        float hdrDiv  = 68f;
+        float rightCursor = W - 32f;
         float dotY = hdrBase - 8f;
-        CyberStyle.drawGlowDot(c, rightCursor - 6f, dotY, 6f, accentCol, 12f);
-        rightCursor -= 26f;
-        CyberStyle.drawHazardStripes(c, rightCursor - 58f, dotY - 5.5f, rightCursor, dotY + 5.5f, CyberStyle.RED, 7f);
-        rightCursor -= 70f;
+        CyberStyle.drawGlowDot(c, rightCursor - 5f, dotY, 5f, accentCol, 10f);
+        rightCursor -= 22f;
+        CyberStyle.drawHazardStripes(c, rightCursor - 52f, dotY - 5f, rightCursor, dotY + 5f,
+                CyberStyle.quietStripeColor(), 6.5f);
+        rightCursor -= 64f;
 
         hp.setTypeface(CyberStyle.fontBold(ctx));
         hp.setTextSize(23.5f);
         hp.setLetterSpacing(0.06f);
-        float maxTitleW = Math.max(120f, rightCursor - 26f);
+        float maxTitleW = Math.max(120f, rightCursor - 44f);
         String outTitle = title == null ? "" : title;
         if (hp.measureText(outTitle) > maxTitleW) {
             while (outTitle.length() > 1 && hp.measureText(outTitle + "…") > maxTitleW) {
@@ -397,16 +392,16 @@ public final class StepsWidgetProvider extends AppWidgetProvider {
             }
             outTitle = outTitle + "…";
         }
-        CyberStyle.drawNeonText(c, outTitle, 26f, hdrBase, hp,
+        CyberStyle.drawNeonText(c, outTitle, 44f, hdrBase, hp,
                 CyberStyle.CYAN, CyberStyle.CYAN, 10f, 4.5f, 125, 165);
 
         Paint div = new Paint();
-        div.setColor(0x6600E5FF);
-        c.drawRect(24f, hdrDiv, W - 24f, hdrDiv + 1.8f, div);
+        div.setColor(0x5550949D);
+        c.drawRect(30f, hdrDiv, W - 30f, hdrDiv + 1.6f, div);
 
         // Dynamic vertical layout so 2x2 scales cleanly across any launcher height
         float contentTop = hdrDiv + 10f;
-        float footY      = H - 22f;
+        float footY      = H - 28f;
         float availH     = (footY - 24f) - contentTop;
 
         float heroH  = availH * 0.44f;
@@ -538,7 +533,7 @@ public final class StepsWidgetProvider extends AppWidgetProvider {
                 CyberStyle.CYAN, CyberStyle.CYAN, 11f, 5f, 130, 170);
 
         Paint div = new Paint();
-        div.setColor(0x6600E5FF);
+        div.setColor(0x665EF6FF);
         c.drawRect(26f, dividerY, W - 26f, dividerY + 1.8f, div);
     }
 
@@ -550,7 +545,7 @@ public final class StepsWidgetProvider extends AppWidgetProvider {
         Paint redRing = new Paint(Paint.ANTI_ALIAS_FLAG);
         redRing.setStyle(Paint.Style.STROKE);
         redRing.setStrokeWidth(1.6f);
-        redRing.setColor(0x88FF2D55);
+        redRing.setColor(0x88EC6458);
         c.drawCircle(cx, cy, innerR, redRing);
 
         Paint rTick = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -558,7 +553,7 @@ public final class StepsWidgetProvider extends AppWidgetProvider {
         for (int i = 0; i < 48; i++) {
             double rad = Math.toRadians(i * 7.5 - 90.0);
             float t0 = innerR - (i % 4 == 0 ? 9f : 5f);
-            rTick.setColor(i % 4 == 0 ? 0xCCFF2D55 : 0x66FF2D55);
+            rTick.setColor(i % 4 == 0 ? 0xCCEC6458 : 0x66EC6458);
             c.drawLine(cx + (float) Math.cos(rad) * t0, cy + (float) Math.sin(rad) * t0,
                     cx + (float) Math.cos(rad) * innerR, cy + (float) Math.sin(rad) * innerR, rTick);
         }
@@ -830,7 +825,7 @@ public final class StepsWidgetProvider extends AppWidgetProvider {
         // Illuminated cyan step bars for any active hours
         if (hasData && hourly != null) {
             Paint barGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
-            barGlow.setColor(0x7700E5FF);
+            barGlow.setColor(0x775EF6FF);
             barGlow.setMaskFilter(new BlurMaskFilter(5f, BlurMaskFilter.Blur.NORMAL));
             Paint barCore = new Paint(Paint.ANTI_ALIAS_FLAG);
             Paint capP = new Paint(Paint.ANTI_ALIAS_FLAG);

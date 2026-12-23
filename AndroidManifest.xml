@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="io.stambeto.cyberdeck2077"
-    android:versionCode="16"
-    android:versionName="1.15.0">
+    android:versionCode="17"
+    android:versionName="1.16.0">
 
     <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="35" />
 
@@ -12,6 +12,7 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
@@ -31,6 +32,14 @@
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <package android:name="com.shazam.android" />
+        <package android:name="com.shazam.encore.android" />
+        <intent>
+            <action android:name="com.shazam.android.intent.actions.START_TAGGING" />
+        </intent>
+        <intent>
+            <action android:name="com.google.android.googlequicksearchbox.MUSIC_SEARCH" />
         </intent>
     </queries>
 
@@ -100,7 +109,7 @@
 
         <activity
             android:name=".WidgetDetailActivity"
-            android:exported="false"
+            android:exported="true"
             android:label="WIDGET SETTINGS"
             android:windowSoftInputMode="adjustResize|stateHidden" />
 
@@ -119,6 +128,13 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <activity
+            android:name=".SonicShardLaunchActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <activity
             android:name=".BlackwallVpnActivity"
             android:exported="false"
             android:excludeFromRecents="true"
@@ -127,7 +143,7 @@
 
         <service
             android:name=".BlackwallVpnService"
-            android:label="BLACKWALL // Net Kill"
+            android:label="BLACKWALL // Firewall"
             android:exported="false"
             android:foregroundServiceType="specialUse"
             android:permission="android.permission.BIND_VPN_SERVICE">
@@ -136,8 +152,22 @@
             </intent-filter>
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Local Blackwall privacy kill-switch VPN tunnel" />
+                android:value="Local Blackwall per-app privacy firewall and emergency airgap tunnel" />
         </service>
+
+        <receiver
+            android:name=".BlackwallDeviceAdminReceiver"
+            android:label="BLACKWALL // Vault Lock"
+            android:description="@string/desc_blackwall_admin"
+            android:exported="true"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/device_admin_blackwall" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Widget 1: Customizable Netrunner Nameplate Banner (4x1) -->
         <receiver
@@ -383,7 +413,7 @@
                 android:resource="@xml/widget_airpods_info" />
         </receiver>
 
-        <!-- Widget 16: Blackwall // Privacy Mode (4x2 resizable to 4x1 compact strip) -->
+        <!-- Widget 16: Blackwall // Security Defense Matrix (4x2 to 4x4) -->
         <receiver
             android:name=".BlackwallWidgetProvider"
             android:exported="true"
@@ -395,6 +425,9 @@
                 <action android:name="io.stambeto.cyberdeck2077.BW_DNS" />
                 <action android:name="io.stambeto.cyberdeck2077.BW_SYNC" />
                 <action android:name="io.stambeto.cyberdeck2077.BW_VPN" />
+                <action android:name="io.stambeto.cyberdeck2077.BW_STEALTH" />
+                <action android:name="io.stambeto.cyberdeck2077.BW_VAULT" />
+                <action android:name="io.stambeto.cyberdeck2077.BW_FIREWALL" />
                 <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
                 <action android:name="android.location.MODE_CHANGED" />
             </intent-filter>
@@ -433,6 +466,38 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_search_bar_info" />
+        </receiver>
+
+        <!-- Widget 20: HOLO // CHASSIS 3D Holographic Diagnostics (4x2, resizable 2x2..4x3) -->
+        <receiver
+            android:name=".HoloChassisWidgetProvider"
+            android:exported="true"
+            android:label="CYBER // Holo Chassis">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="io.stambeto.cyberdeck2077.HOLO_CHASSIS_ROTATE" />
+                <action android:name="io.stambeto.cyberdeck2077.HOLO_CHASSIS_REFRESH" />
+                <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
+                <action android:name="android.intent.action.ACTION_POWER_CONNECTED" />
+                <action android:name="android.intent.action.ACTION_POWER_DISCONNECTED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_holo_chassis_info" />
+        </receiver>
+
+        <!-- Widget 21: SONIC // SHARD Pure Cyberdeck Audio Scanner (2x2) -->
+        <receiver
+            android:name=".SonicShardWidgetProvider"
+            android:exported="true"
+            android:label="CYBER // Sonic Shard">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="io.stambeto.cyberdeck2077.REFRESH_ALL" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_sonic_shard_info" />
         </receiver>
 
         <receiver

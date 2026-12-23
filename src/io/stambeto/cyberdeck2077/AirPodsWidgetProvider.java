@@ -424,7 +424,7 @@ public final class AirPodsWidgetProvider extends AppWidgetProvider {
                 CyberStyle.CYAN, CyberStyle.CYAN, 11f, 5f, 130, 165);
 
         Paint div = new Paint();
-        div.setColor(0x6600E5FF);
+        div.setColor(0x665EF6FF);
         c.drawRect(32f, dividerY, w - 32f, dividerY + 1.8f, div);
     }
 
@@ -454,7 +454,7 @@ public final class AirPodsWidgetProvider extends AppWidgetProvider {
             tri.close();
 
             Paint tg = new Paint(Paint.ANTI_ALIAS_FLAG);
-            tg.setColor(0x8800E5FF);
+            tg.setColor(0x885EF6FF);
             tg.setMaskFilter(new BlurMaskFilter(6f, BlurMaskFilter.Blur.NORMAL));
             c.drawPath(tri, tg);
             Paint tc = new Paint(Paint.ANTI_ALIAS_FLAG);

@@ -341,30 +341,23 @@ public final class QuickTogglesWidgetProvider extends AppWidgetProvider {
         boolean netOn = wifiConn || wifiOn || cellConn;
         int activeCount = (torchOn ? 1 : 0) + (focusOn ? 1 : 0) + (netOn ? 1 : 0) + (locOn ? 1 : 0);
 
-        // 2. MK.II Header: [CYBERWARE // HUD_TOGGLES] + CYBERWARE // QUICK TOGGLES + STATUS: ACTIVE // [ 01 ]
-        Paint hp = new Paint(Paint.ANTI_ALIAS_FLAG);
-        hp.setTypeface(CyberStyle.fontMedium(ctx));
-        hp.setTextSize(13f);
-        hp.setLetterSpacing(0.08f);
-        hp.setColor(0xFF7D90A8);
-        c.drawText("[CYBERWARE // HUD_TOGGLES]", 28f, compact ? 27f : 31f, hp);
-
-        float hdrBase = compact ? 52f : 58f;
-        float hdrDiv  = compact ? 63f : 70f;
-        String statusStr = (activeCount > 0 ? "STATUS: ACTIVE // [ 0" : "STATUS: IDLE // [ 0") + activeCount + " ]";
+        // 2. Clean Kiroshi Header (clean breathing room inside asymmetric 45° chamfer)
+        float hdrBase = compact ? 52f : 56f;
+        float hdrDiv  = compact ? 64f : 70f;
+        String statusStr = (activeCount > 0 ? "ACTIVE // 0" : "IDLE // 0") + activeCount;
         drawMk2Header(ctx, c, w, hdrBase, hdrDiv, "CYBERWARE // QUICK TOGGLES",
                 statusStr, activeCount > 0 ? CyberStyle.CYAN : CyberStyle.MUTED);
 
-        // 3. 4 Full-Width MK.II Module Cards (exact match to XML hitboxes: 24..252, 265..493, 507..735, 748..976)
+        // 3. 4 Asymmetric Chamfered Module Cards (cleanly inset inside 16px outer pad)
         float cardsTop = hdrDiv + 10f;
-        float footY    = h - (compact ? 17f : 19f);
-        float cardsBot = h - (compact ? 36f : 42f);
+        float footY    = h - (compact ? 25f : 27f);
+        float cardsBot = h - (compact ? 42f : 48f);
 
-        drawModuleCardMk2(ctx, c, 24f, cardsTop, 252f, cardsBot,
+        drawModuleCardMk2(ctx, c, 32f, cardsTop, 254f, cardsBot,
                 "TORCH", "FLASHLIGHT", torchOn ? "LUMEN // HIGH" : "LUMEN // IDLE",
                 torchOn, 0);
 
-        drawModuleCardMk2(ctx, c, 265f, cardsTop, 493f, cardsBot,
+        drawModuleCardMk2(ctx, c, 268f, cardsTop, 490f, cardsBot,
                 "FOCUS", "DND MODE", focusOn ? "MUTE // ACTIVE" : "MUTE // READY",
                 focusOn, 1);
 
@@ -372,34 +365,29 @@ public final class QuickTogglesWidgetProvider extends AppWidgetProvider {
         String netSub = (wifiConn || wifiOn) ? "NET // UPLINK" : (cellConn ? "MOBILE // 5G" : "NET // UPLINK");
         String netFooter = wifiConn ? "WIFI // LOCKED"
                 : (wifiOn ? "WIFI // SCAN" : (cellConn ? "5G // ACTIVE" : "NET // OFFLINE"));
-        drawModuleCardMk2(ctx, c, 507f, cardsTop, 735f, cardsBot,
+        drawModuleCardMk2(ctx, c, 504f, cardsTop, 726f, cardsBot,
                 netTitle, netSub, netFooter,
                 netOn, (wifiConn || wifiOn) ? 4 : 2);
 
-        drawModuleCardMk2(ctx, c, 748f, cardsTop, 976f, cardsBot,
+        drawModuleCardMk2(ctx, c, 740f, cardsTop, 962f, cardsBot,
                 "LOCATION", "GPS // SAT", locOn ? "SAT // LOCKED" : "SAT // OFFLINE",
                 locOn, 3);
 
-        // 4. Footer Telemetry Strip
+        // 4. Clean Mono Footer Strip (dropped redundant TAP TO TOGGLE filler)
         Paint fp = new Paint(Paint.ANTI_ALIAS_FLAG);
-        fp.setTypeface(CyberStyle.fontSemiBold(ctx));
-        fp.setTextSize(compact ? 16f : 17.5f);
-        fp.setLetterSpacing(0.07f);
-        String amLabel = "ACTIVE MODULES // ";
-        CyberStyle.drawNeonText(c, amLabel, 28f, footY, fp, CyberStyle.CYAN, CyberStyle.CYAN, 8f, 3.5f, 110, 140);
+        fp.setTypeface(CyberStyle.fontMono(ctx));
+        fp.setTextSize(compact ? 14f : 15f);
+        fp.setLetterSpacing(0.04f);
+        String amLabel = "ACTIVE // ";
+        fp.setColor(0xFF7D97A8);
+        c.drawText(amLabel, 34f, footY, fp);
         float amW = fp.measureText(amLabel);
-        fp.setTypeface(CyberStyle.fontBold(ctx));
-        CyberStyle.drawNeonText(c, "0" + activeCount + " / 04", 28f + amW, footY, fp,
-                CyberStyle.TEXT, CyberStyle.CYAN, 8f, 3.5f, 95, 125);
+        fp.setColor(activeCount > 0 ? CyberStyle.CYAN : CyberStyle.TEXT);
+        c.drawText("0" + activeCount + " / 04", 34f + amW, footY, fp);
 
-        float rightEnd = w - 28f;
-        float hStripeW = 68f;
-        CyberStyle.drawHazardStripes(c, rightEnd - hStripeW, footY - 11f, rightEnd, footY - 1f, CyberStyle.RED, 6.5f);
-        fp.setTypeface(CyberStyle.fontMedium(ctx));
-        fp.setTextSize(compact ? 15f : 16f);
-        fp.setTextAlign(Paint.Align.RIGHT);
-        fp.setColor(0xFF9EB0C8);
-        c.drawText("TAP TO TOGGLE MODULES", rightEnd - hStripeW - 12f, footY, fp);
+        float rightEnd = w - 54f;
+        CyberStyle.drawHazardStripes(c, rightEnd - 64f, footY - 10f, rightEnd, footY - 1.5f,
+                CyberStyle.quietStripeColor(), 6.5f);
 
         return bmp;
     }
@@ -410,30 +398,32 @@ public final class QuickTogglesWidgetProvider extends AppWidgetProvider {
         hp.setTypeface(CyberStyle.fontBold(ctx));
         hp.setLetterSpacing(0.06f);
 
-        float rightCursor = w - 28f;
+        float rightCursor = w - 34f;
         float midY = baselineY - 8f;
 
         hp.setTextAlign(Paint.Align.RIGHT);
-        hp.setTextSize(20f);
-        CyberStyle.drawNeonText(c, statusText, rightCursor, baselineY, hp,
-                statusCol, CyberStyle.CYAN, 9f, 4f, 100, 130);
+        hp.setTypeface(CyberStyle.fontMono(ctx));
+        hp.setTextSize(17.5f);
+        hp.setColor(statusCol);
+        c.drawText(statusText, rightCursor, baselineY, hp);
         rightCursor -= hp.measureText(statusText) + 12f;
 
-        CyberStyle.drawGlowDot(c, rightCursor - 5.5f, midY, 5.5f, statusCol, 11f);
-        rightCursor -= 24f;
+        CyberStyle.drawGlowDot(c, rightCursor - 5f, midY, 4.8f, statusCol, 10f);
+        rightCursor -= 22f;
 
-        float stripeW = 92f;
-        CyberStyle.drawHazardStripes(c, rightCursor - stripeW, midY - 6f, rightCursor, midY + 6f, CyberStyle.RED, 8f);
+        float stripeW = 84f;
+        CyberStyle.drawHazardStripes(c, rightCursor - stripeW, midY - 5f, rightCursor, midY + 5f, CyberStyle.quietStripeColor(), 7.5f);
         rightCursor -= (stripeW + 16f);
 
+        hp.setTypeface(CyberStyle.fontBold(ctx));
         hp.setTextAlign(Paint.Align.LEFT);
-        hp.setTextSize(25f);
-        CyberStyle.drawNeonText(c, title, 28f, baselineY, hp,
+        hp.setTextSize(26f);
+        CyberStyle.drawNeonText(c, title, 48f, baselineY, hp,
                 CyberStyle.CYAN, CyberStyle.CYAN, 11f, 5f, 130, 165);
 
         Paint div = new Paint();
-        div.setColor(0x6600E5FF);
-        c.drawRect(26f, dividerY, w - 26f, dividerY + 1.8f, div);
+        div.setColor(0x5550949D);
+        c.drawRect(32f, dividerY, w - 32f, dividerY + 1.6f, div);
     }
 
     private static void drawModuleCardMk2(Context ctx, Canvas c,
@@ -461,7 +451,7 @@ public final class QuickTogglesWidgetProvider extends AppWidgetProvider {
             float gy = y0 + ch * 0.44f;
             float gr = Math.max(cw * 0.72f, ch * 0.56f);
             glow.setShader(new RadialGradient(cx, gy, gr,
-                    new int[]{0x4800E5FF, 0x1600E5FF, 0x00000000},
+                    new int[]{0x485EF6FF, 0x165EF6FF, 0x00000000},
                     new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
             c.save();
             c.clipPath(card);
@@ -476,7 +466,7 @@ public final class QuickTogglesWidgetProvider extends AppWidgetProvider {
             float rH = ch * 0.28f;
             float rMid = y0 + ch * 0.50f;
             Paint railGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
-            railGlow.setColor(0x9900E5FF);
+            railGlow.setColor(0x995EF6FF);
             railGlow.setMaskFilter(new BlurMaskFilter(6f, BlurMaskFilter.Blur.NORMAL));
             Paint railCore = new Paint(Paint.ANTI_ALIAS_FLAG);
             railCore.setColor(CyberStyle.CYAN);
@@ -561,7 +551,7 @@ public final class QuickTogglesWidgetProvider extends AppWidgetProvider {
             Paint pg = new Paint(Paint.ANTI_ALIAS_FLAG);
             pg.setStyle(Paint.Style.STROKE);
             pg.setStrokeWidth(5f);
-            pg.setColor(0x8800E5FF);
+            pg.setColor(0x885EF6FF);
             pg.setMaskFilter(new BlurMaskFilter(7f, BlurMaskFilter.Blur.NORMAL));
             c.drawRoundRect(pill, ph * 0.5f, ph * 0.5f, pg);
 
@@ -577,7 +567,7 @@ public final class QuickTogglesWidgetProvider extends AppWidgetProvider {
             RectF thumb = new RectF(px1 - thumbPad - thumbW, py0 + thumbPad, px1 - thumbPad, py1 - thumbPad);
 
             Paint tg = new Paint(Paint.ANTI_ALIAS_FLAG);
-            tg.setColor(0x9900E5FF);
+            tg.setColor(0x995EF6FF);
             tg.setMaskFilter(new BlurMaskFilter(8f, BlurMaskFilter.Blur.NORMAL));
             c.drawRoundRect(thumb, thumbH * 0.5f, thumbH * 0.5f, tg);
 
@@ -640,11 +630,11 @@ public final class QuickTogglesWidgetProvider extends AppWidgetProvider {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(1.5f);
-        p.setColor(on ? 0xAA00E5FF : 0x66516B88);
+        p.setColor(on ? 0xAA5EF6FF : 0x66516B88);
         c.drawLine(x0, y0 + len, x0, y0, p); c.drawLine(x0, y0, x0 + len, y0, p);
         c.drawLine(x0, y1 - len, x0, y1, p); c.drawLine(x0, y1, x0 + len, y1, p);
         // Right corners subtle crimson when OFF (matching Picture 07!) or cyan when ON
-        p.setColor(on ? 0xAA00E5FF : 0x88FF2D55);
+        p.setColor(on ? 0xAA5EF6FF : 0x88EC6458);
         c.drawLine(x1 - len, y0, x1, y0, p); c.drawLine(x1, y0, x1, y0 + len, p);
         c.drawLine(x1 - len, y1, x1, y1, p); c.drawLine(x1, y1, x1, y1 - len, p);
     }
@@ -653,7 +643,7 @@ public final class QuickTogglesWidgetProvider extends AppWidgetProvider {
         int col = on ? CyberStyle.CYAN : 0xFF7A94B0;
         if (on) {
             // Soft neon halo pass behind active vector glyph
-            drawModuleIconPass(c, cx, cy, scale, type, 0x8800E5FF, 6.2f, 7f);
+            drawModuleIconPass(c, cx, cy, scale, type, 0x885EF6FF, 6.2f, 7f);
         }
         drawModuleIconPass(c, cx, cy, scale, type, col, 3.2f, 0f);
     }

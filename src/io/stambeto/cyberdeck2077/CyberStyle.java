@@ -19,19 +19,28 @@ import android.util.SizeF;
 import java.util.ArrayList;
 
 public final class CyberStyle {
-    public static final int BG_MAIN = 0xFF080A10;
-    public static final int BG_DEEP = 0xFF040509;
-    public static final int PANEL   = 0xFF0E1424;
-    public static final int CONTROL = 0xFF233248;
-    public static final int TEXT    = 0xFFEBF4FA;
-    public static final int MUTED   = 0xFFA9B4C8;
-    public static final int OFF_UI  = 0xFF6B7488;
-    public static final int YELLOW  = 0xFFF2E600;
-    public static final int CYAN    = 0xFF00E5FF;
-    public static final int MAGENTA = 0xFFFF3EA5;
-    public static final int RED     = 0xFFFF2D55;
-    public static final int GREEN   = 0xFF00E5FF;
-    public static final int AMBER   = 0xFFFF2D55;
+    // Authentic Cyberpunk 2077 UI Palette Tokens (in-game main_colors.inkstyle + Kiroshi Optic)
+    public static final int BG_MAIN      = 0xFF080B12; // In-game Journal deep navy-black
+    public static final int BG_DEEP      = 0xFF05070C;
+    public static final int PANEL        = 0xFF0E1420;
+    public static final int CONTROL      = 0xFF233248;
+    public static final int TEXT         = 0xFFEBF4FA; // High-contrast (>14:1 on #080B12)
+    public static final int MUTED        = 0xFFA9B4C8;
+    public static final int OFF_UI       = 0xFF6B7488;
+    public static final int YELLOW       = 0xFFFCEE0A; // Authentic Cyber Yellow (active/objective highlight)
+    public static final int CYAN         = 0xFF5EF6FF; // Authentic In-Game Journal Cyan (softer than #00FFFF)
+    public static final int MAGENTA      = 0xFFE05AA0; // In-Game Faction Magenta
+    public static final int RED          = 0xFFEC6458; // Authentic In-Game Coral Red (alerts only; no eye strain)
+    public static final int GREEN        = 0xFF1DB866; // Authentic In-Game Danger:Low / Street Cred Green
+    public static final int AMBER        = 0xFFF0B429; // Warm warning gold
+    public static final int TEAL_FRAME   = 0xFF50949D; // Authentic Muted HUD Teal structural border
+    public static final int MAROON_FRAME = 0xFF7C2626; // Authentic In-Game Journal Maroon structural border
+
+    public static final int PALETTE_KIROSHI = 0; // Default: Muted HUD Teal (#50949D) & Slate
+    public static final int PALETTE_JOURNAL = 1; // In-Game V's Journal: Dimmed Maroon (#7C2626) & Coral
+
+    public static final String KEY_WIDGET_PALETTE = "widget_palette";
+    private static volatile int activePalette = PALETTE_KIROSHI;
 
     /** Shared Weather-style header metrics so every widget aligns identically. */
     public static final float HDR_PAD_X = 36f;
@@ -49,11 +58,56 @@ public final class CyberStyle {
     private static volatile Typeface cachedBold;
     private static volatile Typeface cachedSemiBold;
     private static volatile Typeface cachedMedium;
+    private static volatile Typeface cachedMono;
 
     private CyberStyle() {}
 
     public static SharedPreferences prefs(Context ctx) {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    public static int getWidgetPalette(Context ctx) {
+        if (ctx != null) {
+            int p = prefs(ctx).getInt(KEY_WIDGET_PALETTE, PALETTE_KIROSHI);
+            activePalette = (p == PALETTE_JOURNAL) ? PALETTE_JOURNAL : PALETTE_KIROSHI;
+        }
+        return activePalette;
+    }
+
+    public static void syncPalette(Context ctx) {
+        getWidgetPalette(ctx);
+    }
+
+    public static void setWidgetPalette(Context ctx, int paletteId) {
+        int clean = (paletteId == PALETTE_JOURNAL) ? PALETTE_JOURNAL : PALETTE_KIROSHI;
+        activePalette = clean;
+        if (ctx != null) {
+            prefs(ctx).edit().putInt(KEY_WIDGET_PALETTE, clean).apply();
+        }
+    }
+
+    public static boolean isJournalPalette() {
+        return activePalette == PALETTE_JOURNAL;
+    }
+
+    /** Quiet structural frame stroke color (never competes with foreground data). */
+    public static int frameBorderColor() {
+        return isJournalPalette() ? 0xCC913337 : 0xA650949D;
+    }
+
+    /** Subtle structural chamfer corner accent color. */
+    public static int frameCornerAccentColor() {
+        return isJournalPalette() ? 0xDDCD5850 : 0xCC5EF6FF;
+    }
+
+    /** Quiet decorative stripe tone (separated from real alert red so stripes never cause fatigue). */
+    public static int quietStripeColor() {
+        return isJournalPalette() ? 0x809E3A3C : 0x6B50949D;
+    }
+
+    /** High-priority active highlight (soft cyan in Kiroshi, cyber yellow in V's Journal). */
+    public static int activeHighlightColor() {
+        return isJournalPalette() ? YELLOW : CYAN;
     }
 
     public static String callsign(Context ctx) {
@@ -162,23 +216,24 @@ public final class CyberStyle {
         }
     }
 
-    // Legacy aliases mapped cleanly to Rajdhani weights
+    // Legacy aliases + authentic monospace telemetry pairing (Rajdhani headers + Mono telemetry)
     public static Typeface fontChakra(Context ctx) { return fontBold(ctx); }
     public static Typeface fontRajdhani(Context ctx) { return fontBold(ctx); }
-    public static Typeface fontMono(Context ctx) { return fontMedium(ctx); }
+    public static Typeface fontMono(Context ctx) {
+        Typeface tf = cachedMono;
+        if (tf != null) return tf;
+        try {
+            tf = Typeface.createFromAsset(ctx.getAssets(), "fonts/CyberMono-Medium.ttf");
+            cachedMono = tf;
+            return tf;
+        } catch (Exception e) {
+            return Typeface.MONOSPACE;
+        }
+    }
 
+    /** Asymmetric 45-degree Cyberpunk 2077 chamfer (Top-Left + Bottom-Right cut, Top-Right + Bottom-Left 90°). */
     public static Path chamferPath(float x0, float y0, float x1, float y1, float ch) {
-        Path p = new Path();
-        p.moveTo(x0 + ch, y0);
-        p.lineTo(x1 - ch, y0);
-        p.lineTo(x1, y0 + ch);
-        p.lineTo(x1, y1 - ch);
-        p.lineTo(x1 - ch, y1);
-        p.lineTo(x0 + ch, y1);
-        p.lineTo(x0, y1 - ch);
-        p.lineTo(x0, y0 + ch);
-        p.close();
-        return p;
+        return chamferPathAsym(x0, y0, x1, y1, ch, ch);
     }
 
     public static Path chamferPathAsym(float x0, float y0, float x1, float y1, float chTL, float chBR) {
@@ -228,41 +283,9 @@ public final class CyberStyle {
         return new float[]{wDp, hDp};
     }
 
-    /** Clean single-border Neon Crimson chamfered HUD frame (tight outer pad for minimal widget gap). */
+    /** Clean asymmetric 2-corner chamfered HUD frame (low-fatigue hairline border). */
     public static void drawHudPanel(Canvas c, float w, float h, float pad, float ch, float strokeW) {
-        float p = Math.min(pad, 3.5f);
-        float x0 = p, y0 = p, x1 = w - p, y1 = h - p;
-        float corner = Math.min(ch, 24f);
-        Path outer = chamferPath(x0, y0, x1, y1, corner);
-
-        Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-        fill.setShader(new LinearGradient(0, y0, 0, y1, 0xF20D1322, 0xF5060912, Shader.TileMode.CLAMP));
-        c.drawPath(outer, fill);
-
-        // Subtle CRT scanlines clipped inside panel
-        c.save();
-        c.clipPath(outer);
-        Paint scan = new Paint();
-        scan.setColor(0x0BFFFFFF);
-        for (float y = y0; y < y1; y += 6f) {
-            c.drawRect(x0, y, x1, y + 1.5f, scan);
-        }
-        c.restore();
-
-        // Single Neon Crimson Red outer border
-        Paint border = new Paint(Paint.ANTI_ALIAS_FLAG);
-        border.setStyle(Paint.Style.STROKE);
-        border.setStrokeWidth(strokeW);
-        border.setColor(RED);
-        c.drawPath(outer, border);
-
-        // Top & bottom crimson tech notch rails
-        Paint notch = new Paint(Paint.ANTI_ALIAS_FLAG);
-        notch.setColor(RED);
-        float nw = (x1 - x0) * 0.36f;
-        float nx0 = (x0 + x1 - nw) * 0.5f;
-        c.drawRect(nx0, y0 - 1.5f, nx0 + nw, y0 + strokeW * 1.15f, notch);
-        c.drawRect(nx0, y1 - strokeW * 1.15f, nx0 + nw, y1 + 1.5f, notch);
+        drawHudPanelMk2(c, w, h, pad, ch);
     }
 
     /**
@@ -289,46 +312,46 @@ public final class CyberStyle {
                                           String statusText, int statusColor,
                                           boolean drawDivider) {
         Paint hp = new Paint(Paint.ANTI_ALIAS_FLAG);
-        hp.setTypeface(fontSemiBold(ctx));
+        hp.setTypeface(fontBold(ctx));
         hp.setTextSize(textSize);
-        hp.setLetterSpacing(0.08f);
+        hp.setLetterSpacing(0.06f);
 
-        float rightCursor = w - HDR_PAD_X;
+        float padX = 32f;
+        float rightCursor = w - padX;
         float midY = baselineY - textSize * 0.30f;
 
-        // 1. Optional right-aligned status text
+        // 1. Optional right-aligned mono status text
         if (statusText != null && !statusText.isEmpty()) {
             hp.setTextAlign(Paint.Align.RIGHT);
-            hp.setTextSize(textSize - 2f);
+            hp.setTypeface(fontMono(ctx));
+            hp.setTextSize(Math.max(14f, textSize - 6f));
             hp.setColor(statusColor);
             c.drawText(statusText, rightCursor, baselineY, hp);
-            rightCursor -= hp.measureText(statusText) + 14f;
+            rightCursor -= hp.measureText(statusText) + 12f;
         }
 
-        // 2. Optional status dot
+        // 2. Optional glowing status dot
         if (drawDot) {
-            Paint dp = new Paint(Paint.ANTI_ALIAS_FLAG);
-            dp.setColor(dotColor);
-            float r = 6.5f;
-            c.drawCircle(rightCursor - r, midY, r, dp);
-            rightCursor -= (r * 2f + 16f);
+            float r = 4.8f;
+            drawGlowDot(c, rightCursor - r, midY, r, dotColor, 10f);
+            rightCursor -= (r * 2f + 14f);
         }
 
-        // 3. Optional right-aligned hazard stripes
+        // 3. Optional right-aligned quiet structural hazard stripes
         if (drawStripes) {
-            float stripeW = w >= 720f ? 116f : 72f;
+            float stripeW = w >= 720f ? 84f : 56f;
             float sx0 = rightCursor - stripeW;
-            if (sx0 > w * 0.45f) {
-                drawHazardStripes(c, sx0, midY - 6f, rightCursor, midY + 6f, stripeColor, 8.5f);
-                rightCursor = sx0 - 16f;
+            if (sx0 > w * 0.44f) {
+                drawHazardStripes(c, sx0, midY - 5f, rightCursor, midY + 5f, quietStripeColor(), 7.0f);
+                rightCursor = sx0 - 14f;
             }
         }
 
-        // 4. Left-aligned title (clamped to never collide with right elements)
+        // 4. Left-aligned glowing Cyan Rajdhani Bold title (clamped to never collide)
+        hp.setTypeface(fontBold(ctx));
         hp.setTextAlign(Paint.Align.LEFT);
         hp.setTextSize(textSize);
-        hp.setColor(CYAN);
-        float maxTitleW = Math.max(80f, rightCursor - HDR_PAD_X);
+        float maxTitleW = Math.max(80f, rightCursor - padX);
         String out = title == null ? "" : title;
         if (hp.measureText(out) > maxTitleW) {
             while (out.length() > 1 && hp.measureText(out + "…") > maxTitleW) {
@@ -336,21 +359,24 @@ public final class CyberStyle {
             }
             out = out + "…";
         }
-        c.drawText(out, HDR_PAD_X, baselineY, hp);
+        drawNeonText(c, out, padX, baselineY, hp, CYAN, CYAN, 11f, 5f, 130, 165);
 
-        // 5. Divider line
+        // 5. Clean hairline divider
         if (drawDivider) {
             Paint div = new Paint();
-            div.setColor(CONTROL);
-            c.drawRect(34f, dividerY, w - 34f, dividerY + 2.5f, div);
+            div.setColor(0x5550949D);
+            c.drawRect(28f, dividerY, w - 28f, dividerY + 1.6f, div);
         }
     }
 
     public static void drawHazardStripes(Canvas c, float x0, float y0, float x1, float y1, int color, float stripeW) {
+        // Tone down decorative stripes to the active palette's quiet structural shade so they never
+        // fight foreground telemetry or impersonate real warning alerts.
+        int quietCol = quietStripeColor();
         c.save();
         c.clipRect(new RectF(x0, y0, x1, y1));
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setColor(color);
+        p.setColor(quietCol);
         float h = y1 - y0;
         for (float x = x0 - h; x < x1 + h; x += stripeW * 2f) {
             Path sp = new Path();
@@ -398,35 +424,45 @@ public final class CyberStyle {
         }
     }
 
-    /** Dual-pass holographic neon text glow (wide ambient bloom + tight luminous core + crisp text). */
+    /**
+     * Crisp 2-pass holographic text glow:
+     * - Headings & primary values (>= 19px): luminous wide halo + tight core + crisp text
+     * - Tiny micro-captions (< 19px): razor-sharp unblurred text for all-day legibility
+     */
     public static void drawNeonText(Canvas c, String text, float x, float y, Paint base,
                                     int coreCol, int glowCol, float wideR, float tightR,
                                     int wideAlpha, int tightAlpha) {
-        if (wideR > 0.5f && wideAlpha > 0) {
-            Paint wg = new Paint(base);
-            wg.setColor((glowCol & 0x00FFFFFF) | ((wideAlpha & 0xFF) << 24));
-            wg.setMaskFilter(new BlurMaskFilter(wideR, BlurMaskFilter.Blur.NORMAL));
-            c.drawText(text, x, y, wg);
-        }
-        if (tightR > 0.5f && tightAlpha > 0) {
-            Paint tg = new Paint(base);
-            tg.setColor((glowCol & 0x00FFFFFF) | ((tightAlpha & 0xFF) << 24));
-            tg.setMaskFilter(new BlurMaskFilter(tightR, BlurMaskFilter.Blur.NORMAL));
-            c.drawText(text, x, y, tg);
+        float sz = base.getTextSize();
+        if (sz >= 19f) {
+            if (wideR > 0.5f && wideAlpha > 0) {
+                int wa = Math.min(200, Math.round(wideAlpha * 0.85f));
+                Paint wg = new Paint(base);
+                wg.setColor((glowCol & 0x00FFFFFF) | ((wa & 0xFF) << 24));
+                wg.setMaskFilter(new BlurMaskFilter(wideR * 0.90f, BlurMaskFilter.Blur.NORMAL));
+                c.drawText(text, x, y, wg);
+            }
+            if (tightR > 0.5f && tightAlpha > 0) {
+                int ta = Math.min(220, Math.round(tightAlpha * 0.88f));
+                Paint tg = new Paint(base);
+                tg.setColor((glowCol & 0x00FFFFFF) | ((ta & 0xFF) << 24));
+                tg.setMaskFilter(new BlurMaskFilter(tightR * 0.90f, BlurMaskFilter.Blur.NORMAL));
+                c.drawText(text, x, y, tg);
+            }
         }
         base.setColor(coreCol);
         c.drawText(text, x, y, base);
     }
 
-    /** Multi-pass neon bloom stroke around any Path (soft BlurMaskFilter halo + crisp luminous core). */
+    /** Crisp holographic glow stroke around any Path (for weather icons, rings, wireframes, active states). */
     public static void drawGlowPath(Canvas c, Path path, int color, float coreStroke, float glowRadius, int glowAlpha) {
         if (glowRadius > 0.5f && glowAlpha > 0) {
+            int ga = Math.min(210, Math.round(glowAlpha * 0.86f));
             Paint gp = new Paint(Paint.ANTI_ALIAS_FLAG);
             gp.setStyle(Paint.Style.STROKE);
-            gp.setStrokeWidth(coreStroke + glowRadius * 0.45f);
+            gp.setStrokeWidth(coreStroke + glowRadius * 0.42f);
             gp.setStrokeJoin(Paint.Join.MITER);
-            gp.setColor((color & 0x00FFFFFF) | ((glowAlpha & 0xFF) << 24));
-            gp.setMaskFilter(new BlurMaskFilter(glowRadius, BlurMaskFilter.Blur.NORMAL));
+            gp.setColor((color & 0x00FFFFFF) | ((ga & 0xFF) << 24));
+            gp.setMaskFilter(new BlurMaskFilter(glowRadius * 0.88f, BlurMaskFilter.Blur.NORMAL));
             c.drawPath(path, gp);
         }
         Paint cp = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -470,11 +506,12 @@ public final class CyberStyle {
         c.drawCircle(cx, cy, r, cp);
     }
 
-    /** Recessed chamfered dark-glass sub-panel with optional ambient radial glow. */
+    /** Recessed asymmetric dark-glass sub-panel with calm hairline border (subtle aura only when active). */
     public static void drawGlassCard(Canvas c, float x0, float y0, float x1, float y1, float ch,
                                      int topFill, int botFill, int borderColor, float borderW,
                                      boolean neonGlow, int glowColor) {
-        Path card = chamferPath(x0, y0, x1, y1, ch);
+        float cCut = Math.min(ch, 14f);
+        Path card = chamferPathAsym(x0, y0, x1, y1, cCut, cCut);
         Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
         bg.setShader(new LinearGradient(x0, y0, x0, y1, topFill, botFill, Shader.TileMode.CLAMP));
         c.drawPath(card, bg);
@@ -487,15 +524,15 @@ public final class CyberStyle {
             float rad = Math.max(x1 - x0, y1 - y0) * 0.65f;
             Paint bloom = new Paint(Paint.ANTI_ALIAS_FLAG);
             bloom.setShader(new RadialGradient(cx, cy, rad,
-                    new int[]{(glowColor & 0x00FFFFFF) | 0x38000000, 0x00000000},
+                    new int[]{(glowColor & 0x00FFFFFF) | 0x20000000, 0x00000000},
                     new float[]{0f, 1f}, Shader.TileMode.CLAMP));
             c.drawRect(x0, y0, x1, y1, bloom);
             c.restore();
-            drawGlowPath(c, card, borderColor, borderW, 9f, 150);
+            drawGlowPath(c, card, borderColor, Math.min(borderW, 2.0f), 5f, 85);
         } else {
             Paint st = new Paint(Paint.ANTI_ALIAS_FLAG);
             st.setStyle(Paint.Style.STROKE);
-            st.setStrokeWidth(borderW);
+            st.setStrokeWidth(Math.min(borderW, 1.5f));
             st.setColor(borderColor);
             c.drawPath(card, st);
         }
@@ -523,121 +560,119 @@ public final class CyberStyle {
     }
 
     /**
-     * MK.II Armored Cyberdeck HUD Frame (Suite 2077):
-     * - Deep obsidian-navy fill with subtle tactical grid + CRT scanlines
-     * - Outer glowing Neon Crimson stepped armor chassis with thick shoulder rails
-     * - Glowing Cyber Cyan vertical side accent rails
-     * - Crisp inset dark-cyan inner chamfer frame
+     * Authentic Cyberpunk 2077 Low-Fatigue HUD Frame:
+     * - Full edge-to-edge box fill (p = 2.0px) — zero wasted space around widgets!
+     * - Bold asymmetric 45° diagonal chamfers on Top-Left & Bottom-Right (22..30px cuts)
+     * - Deep high-opacity navy-black glass (#080B12) with whisper-subtle scanlines
+     * - Single crisp 1.8px hairline structural border in active palette tone:
+     *     • Kiroshi Optic Slate: Muted HUD Teal (#50949D)
+     *     • V's Journal Maroon : Dimmed Maroon (#7C2626)
      */
     public static void drawHudPanelMk2(Canvas c, float w, float h, float pad, float ch) {
-        float p = Math.min(pad, 5.5f);
+        float p = 2.0f;
         float x0 = p, y0 = p, x1 = w - p, y1 = h - p;
-        float corner = Math.min(ch, 24f);
-        Path outer = chamferPath(x0, y0, x1, y1, corner);
+        float corner = Math.max(22f, Math.min(30f, Math.min(w, h) * 0.085f));
+        Path outer = chamferPathAsym(x0, y0, x1, y1, corner, corner);
 
-        // 1. Deep obsidian gradient fill
+        boolean journal = isJournalPalette();
+
+        // 1. Deep navy-black glass backing (#080B12 — high opacity to stop wallpaper streaks bleeding through)
         Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-        fill.setShader(new LinearGradient(0, y0, 0, y1, 0xF50B1322, 0xF8050912, Shader.TileMode.CLAMP));
+        fill.setShader(new LinearGradient(0, y0, 0, y1,
+                journal ? 0xF20C0A10 : 0xF2080C14,
+                journal ? 0xF707060B : 0xF7060910,
+                Shader.TileMode.CLAMP));
         c.drawPath(outer, fill);
 
-        // 2. Subtle tactical grid + scanlines clipped inside outer chassis
+        // 2. Whisper-subtle horizontal optic scanlines only
         c.save();
         c.clipPath(outer);
-        Paint grid = new Paint();
-        grid.setColor(0x0E00E5FF);
-        grid.setStrokeWidth(1f);
-        for (float gx = x0 + 28f; gx < x1; gx += 32f) {
-            c.drawLine(gx, y0, gx, y1, grid);
-        }
-        for (float gy = y0 + 28f; gy < y1; gy += 32f) {
-            c.drawLine(x0, gy, x1, gy, grid);
-        }
         Paint scan = new Paint();
-        scan.setColor(0x08FFFFFF);
-        for (float y = y0; y < y1; y += 5f) {
-            c.drawRect(x0, y, x1, y + 1.2f, scan);
+        scan.setColor(0x05FFFFFF);
+        for (float y = y0; y < y1; y += 6f) {
+            c.drawRect(x0, y, x1, y + 1.1f, scan);
         }
+        Paint topSheen = new Paint(Paint.ANTI_ALIAS_FLAG);
+        topSheen.setShader(new LinearGradient(0, y0, 0, y0 + Math.min(54f, h * 0.18f),
+                journal ? 0x167C2626 : 0x1650949D, 0x00000000, Shader.TileMode.CLAMP));
+        c.drawRect(x0, y0, x1, y0 + Math.min(54f, h * 0.18f), topSheen);
         c.restore();
 
-        // 3. Outer Neon Crimson armor border with soft bloom
-        drawGlowPath(c, outer, RED, 3.2f, 8f, 165);
+        // 3. Single crisp 1.8px structural hairline border (NO red/cyan clash!)
+        Paint border = new Paint(Paint.ANTI_ALIAS_FLAG);
+        border.setStyle(Paint.Style.STROKE);
+        border.setStrokeWidth(1.8f);
+        border.setStrokeJoin(Paint.Join.MITER);
+        border.setColor(frameBorderColor());
+        c.drawPath(outer, border);
 
-        // 4. Inner dark-cyan chamfer frame inset cleanly
-        float inset = 8f;
-        Path inner = chamferPath(x0 + inset, y0 + inset, x1 - inset, y1 - inset, Math.max(8f, corner - 5f));
-        Paint inStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
-        inStroke.setStyle(Paint.Style.STROKE);
-        inStroke.setStrokeWidth(1.5f);
-        inStroke.setColor(0x6600E5FF);
-        c.drawPath(inner, inStroke);
+        // 4. Clean architectural chamfer accent lips ONLY on Top-Left & Bottom-Right 45° cut corners
+        float leg = Math.min(28f, Math.min(w, h) * 0.14f);
+        Paint lip = new Paint(Paint.ANTI_ALIAS_FLAG);
+        lip.setStyle(Paint.Style.STROKE);
+        lip.setStrokeWidth(2.6f);
+        lip.setStrokeCap(Paint.Cap.SQUARE);
+        lip.setColor(frameCornerAccentColor());
 
-        // 5. Thick glowing Crimson top & bottom armor rails
-        Paint railGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
-        railGlow.setColor(0x88FF2D55);
-        railGlow.setMaskFilter(new BlurMaskFilter(6f, BlurMaskFilter.Blur.NORMAL));
-        Paint railCore = new Paint(Paint.ANTI_ALIAS_FLAG);
-        railCore.setColor(RED);
+        Path tl = new Path();
+        tl.moveTo(x0, y0 + corner + leg * 0.65f);
+        tl.lineTo(x0, y0 + corner);
+        tl.lineTo(x0 + corner, y0);
+        tl.lineTo(x0 + corner + leg, y0);
+        c.drawPath(tl, lip);
 
-        float topRw = (x1 - x0) * 0.34f;
-        float topRx0 = (x0 + x1 - topRw) * 0.5f;
-        c.drawRect(topRx0, y0 - 2f, topRx0 + topRw, y0 + 5f, railGlow);
-        c.drawRect(topRx0, y0 - 1.5f, topRx0 + topRw, y0 + 4.5f, railCore);
+        Path br = new Path();
+        br.moveTo(x1 - corner - leg, y1);
+        br.lineTo(x1 - corner, y1);
+        br.lineTo(x1, y1 - corner);
+        br.lineTo(x1, y1 - corner - leg * 0.65f);
+        c.drawPath(br, lip);
 
-        float botRw = (x1 - x0) * 0.38f;
-        float botRx0 = (x0 + x1 - botRw) * 0.5f;
-        c.drawRect(botRx0, y1 - 5f, botRx0 + botRw, y1 + 2f, railGlow);
-        c.drawRect(botRx0, y1 - 4.5f, botRx0 + botRw, y1 + 1.5f, railCore);
-
-        // 6. Glowing Cyber Cyan vertical side accent rails
-        float sideH = (y1 - y0) * 0.36f;
-        float sideY0 = (y0 + y1 - sideH) * 0.5f;
-        Paint cyanGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
-        cyanGlow.setColor(0x8800E5FF);
-        cyanGlow.setMaskFilter(new BlurMaskFilter(6f, BlurMaskFilter.Blur.NORMAL));
-        Paint cyanCore = new Paint(Paint.ANTI_ALIAS_FLAG);
-        cyanCore.setColor(CYAN);
-
-        c.drawRect(x0 - 2f, sideY0, x0 + 4.5f, sideY0 + sideH, cyanGlow);
-        c.drawRect(x0 - 1.5f, sideY0, x0 + 3.5f, sideY0 + sideH, cyanCore);
-        c.drawRect(x1 - 4.5f, sideY0, x1 + 2f, sideY0 + sideH, cyanGlow);
-        c.drawRect(x1 - 3.5f, sideY0, x1 + 1.5f, sideY0 + sideH, cyanCore);
+        // 5. Crisp 90° precision corner ticks at Top-Right & Bottom-Left (accentuates asymmetry!)
+        Paint tick = new Paint(Paint.ANTI_ALIAS_FLAG);
+        tick.setStyle(Paint.Style.STROKE);
+        tick.setStrokeWidth(1.5f);
+        tick.setColor(journal ? 0x77943A3C : 0x7750949D);
+        float tk = 11f;
+        c.drawLine(x1 - 7f - tk, y0 + 7f, x1 - 7f, y0 + 7f, tick);
+        c.drawLine(x1 - 7f, y0 + 7f, x1 - 7f, y0 + 7f + tk, tick);
+        c.drawLine(x0 + 7f, y1 - 7f - tk, x0 + 7f, y1 - 7f, tick);
+        c.drawLine(x0 + 7f, y1 - 7f, x0 + 7f + tk, y1 - 7f, tick);
     }
 
     /**
-     * MK.II Chamfered Button with dark glass fill, crisp border, and glowing Cyan/accent corner accents.
+     * Clean asymmetric chamfered button with quiet resting border and clear active highlight.
      */
     public static void drawMk2Button(Canvas c, float x0, float y0, float x1, float y1, float ch,
                                      boolean active, int accentCol) {
-        Path p = chamferPath(x0, y0, x1, y1, ch);
+        float cCut = Math.min(ch, 12f);
+        Path p = chamferPathAsym(x0, y0, x1, y1, cCut, cCut);
         Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
         bg.setShader(new LinearGradient(x0, y0, x0, y1,
-                active ? 0xEE0D2436 : 0xE80C1626,
-                active ? 0xEE06121D : 0xE8060B14,
+                active ? 0xE60E2230 : 0xDF0B111C,
+                active ? 0xEC07121C : 0xE6070B12,
                 Shader.TileMode.CLAMP));
         c.drawPath(p, bg);
 
         Paint st = new Paint(Paint.ANTI_ALIAS_FLAG);
         st.setStyle(Paint.Style.STROKE);
-        st.setStrokeWidth(active ? 2.4f : 1.7f);
-        st.setColor(active ? accentCol : 0x99385575);
+        st.setStrokeWidth(active ? 2.0f : 1.4f);
+        st.setColor(active ? accentCol : frameBorderColor());
         c.drawPath(p, st);
 
-        // Bright glowing chamfer corner highlight brackets (TL and BR)
-        int brkCol = active ? accentCol : CYAN;
-        float bl = Math.min(20f, (y1 - y0) * 0.30f);
-        Path tl = new Path();
-        tl.moveTo(x0, y0 + ch + bl * 0.55f);
-        tl.lineTo(x0, y0 + ch);
-        tl.lineTo(x0 + ch, y0);
-        tl.lineTo(x0 + ch + bl, y0);
-        drawGlowPath(c, tl, brkCol, 2.8f, 5f, 150);
-
-        Path br = new Path();
-        br.moveTo(x1 - ch - bl, y1);
-        br.lineTo(x1 - ch, y1);
-        br.lineTo(x1, y1 - ch);
-        br.lineTo(x1, y1 - ch - bl * 0.55f);
-        drawGlowPath(c, br, brkCol, 2.8f, 5f, 150);
+        if (active) {
+            float bl = Math.min(18f, (y1 - y0) * 0.28f);
+            Paint lip = new Paint(Paint.ANTI_ALIAS_FLAG);
+            lip.setStyle(Paint.Style.STROKE);
+            lip.setStrokeWidth(2.4f);
+            lip.setColor(accentCol);
+            Path tl = new Path();
+            tl.moveTo(x0, y0 + cCut + bl * 0.55f);
+            tl.lineTo(x0, y0 + cCut);
+            tl.lineTo(x0 + cCut, y0);
+            tl.lineTo(x0 + cCut + bl, y0);
+            c.drawPath(tl, lip);
+        }
     }
 
     /**

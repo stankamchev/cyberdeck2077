@@ -93,37 +93,10 @@ public final class DockWidgetProvider extends AppWidgetProvider {
         Bitmap bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(bmp);
 
-        // Outer sleek chamfered dock housing (tight 4px pad to fill full 4x1 width)
-        float pad = 4f;
-        Path outer = CyberStyle.chamferPath(pad, pad, W - pad, H - pad, 20f);
-        Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
-        bg.setShader(new LinearGradient(0, pad, 0, H - pad, 0xF00A101E, 0xF504070E, Shader.TileMode.CLAMP));
-        c.drawPath(outer, bg);
+        // Outer sleek full-fill asymmetric 45° chamfered dock housing matching active palette
+        CyberStyle.drawHudPanelMk2(c, W, H, 2.0f, 26f);
 
-        // Subtle scanlines clipped inside dock
-        c.save();
-        c.clipPath(outer);
-        Paint scan = new Paint();
-        scan.setColor(0x0AFFFFFF);
-        for (float y = pad; y < H - pad; y += 5f) {
-            c.drawRect(pad, y, W - pad, y + 1.2f, scan);
-        }
-        c.restore();
-
-        // Outer thin cyan frame + crimson tech rail ticks on top/bottom
-        Paint outerStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
-        outerStroke.setStyle(Paint.Style.STROKE);
-        outerStroke.setStrokeWidth(2.6f);
-        outerStroke.setColor(0x9900E5FF);
-        c.drawPath(outer, outerStroke);
-
-        // Crimson center rails
-        Paint rail = new Paint(Paint.ANTI_ALIAS_FLAG);
-        rail.setColor(CyberStyle.RED);
-        c.drawRect(W * 0.34f, pad - 1f, W * 0.66f, pad + 3.5f, rail);
-        c.drawRect(W * 0.34f, H - pad - 3.5f, W * 0.66f, H - pad + 1f, rail);
-
-        // 5 Chamfered App Slots
+        // 5 Asymmetric Chamfered App Slots filling full 4x1 bar cleanly
         int activeSlot = DockStore.activeSlot(ctx);
         float marginX = 20f;
         float gap = 12f;
@@ -161,7 +134,7 @@ public final class DockWidgetProvider extends AppWidgetProvider {
                 c.clipPath(tile);
                 Paint bloom = new Paint(Paint.ANTI_ALIAS_FLAG);
                 bloom.setShader(new RadialGradient(cx, (y0 + y1) * 0.5f, slotW * 0.72f,
-                        new int[]{0x4200E5FF, 0x22FF2D55, 0x00000000},
+                        new int[]{0x425EF6FF, 0x22EC6458, 0x00000000},
                         new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
                 c.drawRect(x0, y0, x1, y1, bloom);
                 c.restore();
@@ -182,7 +155,7 @@ public final class DockWidgetProvider extends AppWidgetProvider {
             } else {
                 // Sleek recessed dark-glass tile with thin cyan hairline
                 CyberStyle.drawGlassCard(c, x0, y0, x1, y1, 14f,
-                        0xDD0B1424, 0xDD060A14, 0x6600E5FF, 1.8f, false, 0);
+                        0xDD0B1424, 0xDD060A14, 0x665EF6FF, 1.8f, false, 0);
             }
 
             // Micro slot number ("01" .. "05") top-right
@@ -210,7 +183,7 @@ public final class DockWidgetProvider extends AppWidgetProvider {
 
             // Bottom micro indicator bar
             Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG);
-            bar.setColor(active ? CyberStyle.CYAN : 0x4400E5FF);
+            bar.setColor(active ? CyberStyle.CYAN : 0x445EF6FF);
             c.drawRect(cx - 28f, y1 - 11f, cx + 28f, y1 - 8f, bar);
         }
 
@@ -349,7 +322,7 @@ public final class DockWidgetProvider extends AppWidgetProvider {
             Bitmap alpha = raw.extractAlpha();
             if (active) {
                 Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);
-                g.setColor(0x9900E5FF);
+                g.setColor(0x995EF6FF);
                 g.setMaskFilter(new BlurMaskFilter(7f, BlurMaskFilter.Blur.NORMAL));
                 c.drawBitmap(alpha, cx - s * 0.5f, cy - s * 0.5f, g);
             }

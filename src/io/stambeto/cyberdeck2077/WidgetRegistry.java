@@ -9,7 +9,7 @@ import android.content.pm.PackageManager;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Central plain-English catalog of all 18 Cyberdeck widgets for the Admin Dashboard & Detail pages. */
+/** Central plain-English catalog of all 19 Cyberdeck widgets for the Admin Dashboard & Detail pages. */
 public final class WidgetRegistry {
     public static final String CAT_ESSENTIALS = "ESSENTIALS";
     public static final String CAT_PRIVACY    = "PRIVACY & NETWORK";
@@ -78,6 +78,13 @@ public final class WidgetRegistry {
                     "• Tap anywhere on the widget to refresh the numbers immediately.",
                     TelemetryWidgetProvider.class),
 
+            new Entry("holochassis", CAT_ESSENTIALS,
+                    "Holo Chassis Diagnostics", "CYBER // Holo Chassis", "4×2 (main), 4×3 (tall), 2×2 (mini)",
+                    "Floating 3D holographic wireframe of your phone with live Battery, RAM, 5G Uplink, and Storage callouts.",
+                    "Projects a glowing 3D isometric wireframe smartphone above a holographic emitter ring with X-ray internals and live angular telemetry callouts. Turns crimson if your battery gets low or hot.",
+                    "• Tap the center 3D hologram to rotate through 4 Ripperdoc angles (including Rear X-Ray view).\n• Tap the left or right stats to refresh live telemetry immediately.\n• Resize to 4×2 for the full Ripperdoc blueprint or 2×2 for a compact mini holo emitter.",
+                    HoloChassisWidgetProvider.class),
+
             new Entry("steps", CAT_ESSENTIALS,
                     "Step Counter", "CYBER // Step Counter", "2×2 to 4×2",
                     "Daily steps, walking distance, calories burned, and goal progress.",
@@ -87,10 +94,10 @@ public final class WidgetRegistry {
 
             // --- PRIVACY & NETWORK ---
             new Entry("blackwall", CAT_PRIVACY,
-                    "Privacy Shield (Blackwall)", "CYBER // Blackwall", "4×2 (compact) to 4×4 (tall)",
-                    "One-tap privacy lockdown: GPS off, ad/tracker blocker, sync off, and optional internet kill switch.",
-                    "Protects your privacy with one button. Turning it ON switches off GPS, enables an encrypted ad & tracker blocker, and stops apps from syncing in the background — then restores everything when you turn it OFF.",
-                    "• Tap ENGAGE / DISENGAGE to turn full privacy mode on or off.\n• Tap any of the 4 switches (Location, DNS Shield, BG Sync, Net Kill) to control them one by one.\n• Resize taller (4×3 or 4×4) for the full shield & timer, or shorter (4×2) for a compact panel.",
+                    "Blackwall Security Suite", "CYBER // Blackwall", "4×2 (compact) to 4×4 (tall)",
+                    "Real phone security: Stealth radio kill, Malware DNS ICE, Vault Lock (clipboard + 2FA privacy), Per-App Firewall, and 6-point Audit.",
+                    "Hardens your phone with 4 real Android security modules plus a live 6-point Security Audit that detects hidden Wi-Fi/BLE scanning, long screen timeouts, exposed lock-screen 2FA codes, and Accessibility spyware.",
+                    "• Tap ENGAGE / DISENGAGE for full lockdown (cuts tracking radios, enables DNS ICE, wipes clipboard, hides lock-screen 2FA codes, tightens screen timeout to 30s, and starts Firewall).\n• Tap the top shield / Exposure Level to open the 6-point Security Audit and pick your Trusted Firewall Apps.\n• Tap any of the 4 tiles (STEALTH, DNS ICE, VAULT LOCK, FIREWALL) to toggle them individually.",
                     BlackwallWidgetProvider.class),
 
             new Entry("signal", CAT_PRIVACY,
@@ -122,6 +129,13 @@ public final class WidgetRegistry {
                     NeuralLoadWidgetProvider.class),
 
             // --- MEDIA & GEAR ---
+            new Entry("sonic", CAT_MEDIA,
+                    "Sonic Audio Scanner", "CYBER // Sonic Shard", "2×2",
+                    "Brand-free glowing acoustic equalizer core with 1-tap instant song identification.",
+                    "A pure Cyberdeck 2×2 audio scanner featuring a glowing 56-bar radial equalizer core, a subtle last-scan timestamp readout, and a full-width ID TRACK trigger that jumps straight into live song recognition (Shazam primary, Google Song Search fallback).",
+                    "• Tap the glowing AUDIO CORE or ID TRACK > button to identify any song playing around you in 1 tap.\n• Tap the LAST SCAN line above the button to open your song recognition history.",
+                    SonicShardWidgetProvider.class),
+
             new Entry("buds", CAT_MEDIA,
                     "Earbuds Control", "CYBER // Buds HUD", "2×2 (mini), 4×1 (strip), 4×2 (rings)",
                     "Earbuds battery, volume, and ANC / Play controls for CMF, Nothing, Sony, Rail, AirPods & more.",
@@ -244,6 +258,7 @@ public final class WidgetRegistry {
                 case "analog":     AnalogWatchWidgetProvider.updateAll(ctx, mgr, ids); break;
                 case "weather":    WeatherWidgetProvider.updateAll(ctx, mgr, ids, true); break;
                 case "vitals":     TelemetryWidgetProvider.updateAll(ctx, mgr, ids); break;
+                case "holochassis": HoloChassisWidgetProvider.updateAll(ctx, mgr, ids); break;
                 case "steps":      StepsWidgetProvider.refresh(ctx, mgr, ids); break;
                 case "blackwall":  BlackwallWidgetProvider.updateAll(ctx, mgr, ids); break;
                 case "signal":     SignalWidgetProvider.updateAll(ctx, mgr, ids, true); break;
@@ -251,6 +266,7 @@ public final class WidgetRegistry {
                 case "qr":         QrShardWidgetProvider.updateAll(ctx, mgr, ids); break;
                 case "neuralload": NeuralLoadWidgetProvider.updateAll(ctx, mgr, ids); break;
                 case "buds":       AirPodsWidgetProvider.updateAll(ctx, mgr, ids); AirPodsWidgetProvider.triggerScanAndRefresh(ctx); break;
+                case "sonic":      SonicShardWidgetProvider.updateAll(ctx, mgr, ids, false); break;
                 case "dock":       DockWidgetProvider.updateAll(ctx, mgr, ids); break;
                 case "sector":     SectorMapWidgetProvider.updateAll(ctx, mgr, ids, true); break;
                 case "neurallink": NeuralLinkWidgetProvider.updateAll(ctx, mgr, ids, -1); break;
