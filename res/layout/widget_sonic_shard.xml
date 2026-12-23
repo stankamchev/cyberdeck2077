@@ -17,25 +17,28 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
-        <View
+        <ImageView
             android:id="@+id/sonic_core_tap"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="66"
-            android:background="@android:color/transparent" />
+            android:background="@android:color/transparent"
+            android:contentDescription="Scan Audio" />
 
-        <View
+        <ImageView
             android:id="@+id/sonic_history_tap"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="11"
-            android:background="@android:color/transparent" />
+            android:background="@android:color/transparent"
+            android:contentDescription="Recent Scans" />
 
-        <View
+        <ImageView
             android:id="@+id/sonic_btn_tap"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="23"
-            android:background="@android:color/transparent" />
+            android:background="@android:color/transparent"
+            android:contentDescription="Identify Track" />
     </LinearLayout>
 </FrameLayout>

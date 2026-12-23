@@ -493,13 +493,20 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
                 c.drawCircle(sx, sy, i % 3 == 0 ? 2.8f : 1.8f, sp);
             }
         } else if (isFog) {
+            // Soft layered volumetric mist clouds (zero harsh horizontal stripes)
             Paint fp = new Paint(Paint.ANTI_ALIAS_FLAG);
-            for (int i = 0; i < 5; i++) {
-                float fy = H * (0.28f + i * 0.08f);
-                fp.setShader(new LinearGradient(0f, fy, W, fy,
-                        new int[]{0x005EF6FF, 0x2890C8DC, 0x005EF6FF},
-                        new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
-                c.drawRect(0f, fy - 12f, W, fy + 12f, fp);
+            float[][] mists = {
+                    {0.30f, 0.36f, 0.42f}, {0.68f, 0.32f, 0.46f}, {0.50f, 0.48f, 0.54f}
+            };
+            for (float[] m : mists) {
+                float mx = W * m[0], my = H * m[1], mr = W * m[2];
+                fp.setShader(new RadialGradient(mx, my, mr,
+                        new int[]{0x2E8CC8DC, 0x105EF6FF, 0x00000000},
+                        new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
+                c.save();
+                c.scale(1f, 0.38f, mx, my);
+                c.drawCircle(mx, my, mr, fp);
+                c.restore();
             }
         }
 

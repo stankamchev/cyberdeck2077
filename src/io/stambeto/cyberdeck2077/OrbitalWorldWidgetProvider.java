@@ -806,24 +806,25 @@ public final class OrbitalWorldWidgetProvider extends AppWidgetProvider {
         c.drawText(detailMode ? "SOLAR // MOON TELEMETRY" : "SOLAR // DAYLIGHT", x0 + 18f, y0 + 30f, lbl);
 
         if (!detailMode) {
-            // 1. Curved Golden Daylight Progress Arc (matching Concept 1)
-            float footerY = y1 - 38f;
-            float arcAreaH = footerY - (y0 + 36f);
-            float arcR = Math.min(w * 0.34f, arcAreaH * 0.72f);
-            float arcCy = y0 + 38f + arcR + 12f;
+            // 1. Curved Golden Daylight Progress Arc (clean spacing above Moon footer)
+            float divY = y1 - 44f;
+            float arcTop = y0 + 42f;
+            float arcAvailH = Math.max(80f, (divY - 12f) - arcTop);
+            float arcR = Math.min(w * 0.31f, arcAvailH * 0.72f);
+            float arcCy = arcTop + arcR + 4f;
             RectF oval = new RectF(cx - arcR, arcCy - arcR, cx + arcR, arcCy + arcR);
 
-            // Track arc (190° sweep from 175° to 365°)
+            // Track arc (170° clean arch from 185° up and over to 355°)
             Paint trk = new Paint(Paint.ANTI_ALIAS_FLAG);
             trk.setStyle(Paint.Style.STROKE);
             trk.setStrokeWidth(7f);
             trk.setStrokeCap(Paint.Cap.ROUND);
             trk.setColor(0x44395264);
-            c.drawArc(oval, 175f, 190f, false, trk);
+            c.drawArc(oval, 185f, 170f, false, trk);
 
             float prog = solar.isDaytime
-                    ? Math.max(0.04f, Math.min(0.98f, solar.daylightProgress))
-                    : (solar.daylightProgress > 1f ? 1f : 0.04f);
+                    ? Math.max(0.05f, Math.min(0.98f, solar.daylightProgress))
+                    : (solar.daylightProgress > 1f ? 1f : 0.05f);
 
             Paint gArc = new Paint(Paint.ANTI_ALIAS_FLAG);
             gArc.setStyle(Paint.Style.STROKE);
@@ -831,58 +832,59 @@ public final class OrbitalWorldWidgetProvider extends AppWidgetProvider {
             gArc.setStrokeCap(Paint.Cap.ROUND);
             gArc.setColor(0x55FCEE0A);
             gArc.setMaskFilter(new BlurMaskFilter(9f, BlurMaskFilter.Blur.NORMAL));
-            c.drawArc(oval, 175f, 190f * prog, false, gArc);
+            c.drawArc(oval, 185f, 170f * prog, false, gArc);
 
             Paint aCore = new Paint(Paint.ANTI_ALIAS_FLAG);
             aCore.setStyle(Paint.Style.STROKE);
             aCore.setStrokeWidth(6.5f);
             aCore.setStrokeCap(Paint.Cap.ROUND);
             aCore.setColor(COL_SOLAR_GOLD);
-            c.drawArc(oval, 175f, 190f * prog, false, aCore);
+            c.drawArc(oval, 185f, 170f * prog, false, aCore);
 
             // Live Sun Dot on arc
-            double sunAngle = Math.toRadians(175.0 + 190.0 * prog);
+            double sunAngle = Math.toRadians(185.0 + 170.0 * prog);
             float sx = cx + (float) Math.cos(sunAngle) * arcR;
             float sy = arcCy + (float) Math.sin(sunAngle) * arcR;
-            CyberStyle.drawGlowDot(c, sx, sy, 7f, 0xFFFFF4A8, 12f);
+            CyberStyle.drawGlowDot(c, sx, sy, 6.8f, 0xFFFFF4A8, 12f);
 
-            // Center readouts inside arc
+            // Center readouts cleanly nested inside arch, never colliding with Moon divider
             Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
             p.setTextAlign(Paint.Align.CENTER);
             p.setTypeface(CyberStyle.fontMono(ctx));
-            p.setTextSize(13f);
+            p.setTextSize(12.5f);
             p.setColor(0xFF9EB6C9);
             c.drawText(solar.isDaytime ? "SUNSET" : "SUNRISE", cx, arcCy - arcR * 0.44f, p);
 
             p.setTypeface(CyberStyle.fontMono(ctx));
-            p.setTextSize(20f);
+            p.setTextSize(19.5f);
             p.setColor(CyberStyle.TEXT);
-            c.drawText(solar.isDaytime ? solar.sunsetStr : solar.sunriseStr, cx, arcCy - arcR * 0.20f, p);
+            c.drawText(solar.isDaytime ? solar.sunsetStr : solar.sunriseStr, cx, arcCy - arcR * 0.16f, p);
 
             p.setTypeface(CyberStyle.fontBold(ctx));
-            p.setTextSize(28f);
-            CyberStyle.drawNeonText(c, solar.daylightStr, cx, arcCy + arcR * 0.14f, p,
+            p.setTextSize(26f);
+            CyberStyle.drawNeonText(c, solar.daylightStr, cx, arcCy + arcR * 0.16f, p,
                     COL_SOLAR_GOLD, COL_SOLAR_GLOW, 9f, 0f, 90, 0);
 
             p.setTypeface(CyberStyle.fontMono(ctx));
-            p.setTextSize(12.5f);
+            p.setTextSize(12f);
             p.setColor(0xFF7D97A8);
-            c.drawText("DAYLIGHT", cx, arcCy + arcR * 0.34f, p);
+            c.drawText("DAYLIGHT", cx, Math.min(divY - 10f, arcCy + arcR * 0.34f), p);
 
             // Divider + bottom Moon Phase strip
             Paint div = new Paint();
             div.setColor(0x3350949D);
-            c.drawRect(x0 + 16f, footerY - 12f, x1 - 16f, footerY - 10.6f, div);
+            c.drawRect(x0 + 16f, divY, x1 - 16f, divY + 1.4f, div);
 
-            float moonR = 11f;
+            float moonCy = (divY + y1) * 0.5f;
+            float moonR = 10.5f;
             Paint mp = new Paint(Paint.ANTI_ALIAS_FLAG);
             mp.setTypeface(CyberStyle.fontMono(ctx));
-            mp.setTextSize(15.5f);
+            mp.setTextSize(15f);
             mp.setColor(CyberStyle.TEXT);
             float txtW = mp.measureText(moon.phaseLabel);
             float groupLeft = cx - (moonR * 2f + 10f + txtW) * 0.5f;
-            drawMoonPhaseIcon(c, groupLeft + moonR, footerY + 12f, moonR, moon.phase01);
-            c.drawText(moon.phaseLabel, groupLeft + moonR * 2f + 10f, footerY + 17.5f, mp);
+            drawMoonPhaseIcon(c, groupLeft + moonR, moonCy, moonR, moon.phase01);
+            c.drawText(moon.phaseLabel, groupLeft + moonR * 2f + 10f, moonCy + 5.5f, mp);
         } else {
             // Detailed Solar / Moon Breakdown Mode
             Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
